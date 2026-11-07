@@ -1,0 +1,25 @@
+name: Data acquisition
+description: Propose an authoritative dataset acquisition or processing change.
+title: "data: "
+labels: [data]
+body:
+  - type: input
+    attributes:
+      label: Official source URL
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Product identity, coverage, format, size, CRS, units, and uncertainty
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Purpose, storage plan, licensing/attribution, and provenance
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Acceptance checks and rollback/failure behavior
+    validations:
+      required: true

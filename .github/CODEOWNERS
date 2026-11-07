@@ -1,0 +1,20 @@
+# Interim owner: replace with the three confirmed GitHub identities before
+# enforcing required code-owner review in branch protection.
+* @TheVicky1
+
+# Data and ephemeris owner (D1) — replace interim owner after team confirmation.
+/docs/data/ @TheVicky1
+/data/ @TheVicky1
+/services/simulator/src/simulator/contracts.py @TheVicky1
+
+# Scientific simulation owner (D2) — replace interim owner after team confirmation.
+/services/simulator/src/simulator/terrain/ @TheVicky1
+/services/simulator/src/simulator/horizon/ @TheVicky1
+/services/simulator/src/simulator/illumination/ @TheVicky1
+/services/simulator/src/simulator/communication/ @TheVicky1
+/services/simulator/tests/ @TheVicky1
+
+# Application and mission intelligence owner (D3) — replace interim owner after team confirmation.
+/apps/web/ @TheVicky1
+/services/simulator/src/simulator/mission/ @TheVicky1
+/packages/shared-contracts/ @TheVicky1

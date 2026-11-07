@@ -1,0 +1,26 @@
+name: Scientific module
+description: Plan a scientific calculation or validation increment.
+title: "scientific: "
+labels: [scientific]
+body:
+  - type: textarea
+    attributes:
+      label: Scientific question and scope
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Inputs, units, frames, and source data
+      description: Include provenance and known coverage limitations.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Method, uncertainty, and validation plan
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Acceptance criteria and risks
+    validations:
+      required: true
