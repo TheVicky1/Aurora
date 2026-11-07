@@ -1,0 +1,10 @@
+{
+  "name": "alice-in-orbitland",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "engines": { "node": ">=22 <25", "pnpm": ">=9 <10" },
+  "scripts": {
+    "web:dev": "pnpm --dir apps/web dev",
+    "web:lint": "pnpm --dir apps/web lint"
+  }
+}

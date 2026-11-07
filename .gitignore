@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+.next/
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage.xml
+htmlcov/
+
+# Local configuration and generated data
+.env
+.env.local
+data/raw/**
+data/normalized/**
+data/derived/**
+data/kernels/**
+!data/**/.gitkeep
+
+# IDE / OS
+.DS_Store
+Thumbs.db
