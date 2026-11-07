@@ -2,7 +2,13 @@
 
 Welcome. D1-05 is accepted for a **synthetic/provider-driven** terrain-horizon engine only. It is not a real-LOLA terrain result, raster adapter, SPICE solution, illumination model, communications model, or landing recommendation.
 
-Start with [the documentation index](README.md), [D1 milestone register](engineering/D1_MILESTONE_REGISTER.md), [limitations register](LIMITATIONS_AND_ASSUMPTIONS.md), and [task breakdown](TASK_BREAKDOWN.md). Read the current branch/worktree before changing it: D1-05 is intentionally uncommitted at this handoff point.
+Start with [the documentation index](README.md), [D1 milestone register](engineering/D1_MILESTONE_REGISTER.md), [limitations register](LIMITATIONS_AND_ASSUMPTIONS.md), and [task breakdown](TASK_BREAKDOWN.md). D1-05 was accepted and merged through PR #13; inspect the current `main` and your working tree before creating work.
+
+## Team ownership and parallel work
+
+Sara owns the coordinate-to-visibility track: the D1-02 kernel/UTC bridge, D2-01, D2-02, and D2-03. Harshita owns D2-04 terrain-scale statistics and uncertainty in a separate branch and PR. These tracks may proceed in parallel after both contributors read the shared-contract rules below.
+
+Sara must not start or edit Harshita's D2-04 implementation. Harshita must not edit Sara's kernel, ENU, skyline, or disk-visibility implementation. Neither contributor may change a shared public contract without first proposing the exact field names, units, coverage semantics, and compatibility impact for team review.
 
 ## Non-negotiable boundaries
 
@@ -13,9 +19,26 @@ Start with [the documentation index](README.md), [D1 milestone register](enginee
 - Do not begin illumination, Earth visibility, communications, power, or scoring until the stated predecessor PR and scientific gates are satisfied.
 - Use synthetic fixtures and analytical references until the relevant real-data and SPICE gates are resolved.
 
+## Sara's permissions and prohibited changes
+
+### Sara may
+
+- Create and push only her assigned feature branches and open one focused PR per assigned task.
+- Add code and tests for the D1-02 bridge, D2-01, D2-02, and D2-03 after their stated prerequisites are accepted.
+- Add or update the authoritative coordinate, horizon, scientific, architecture, and limitations documentation when her accepted contract changes.
+- Add synthetic/analytical fixtures created at test time; validate through the existing locked toolchain.
+
+### Sara must not
+
+- Edit Harshita's D2-04 branch, package, tests, or PR without explicit agreement.
+- Modify existing D1-03/D1-04 validation semantics, manifests, registry behavior, CI workflows, dependencies, lockfiles, repository policy, or branch protection as part of this track.
+- Modify D1-05 horizon coverage, direction, uncertainty, or serialization contracts except through a separate reviewed defect-fix PR with a reproducible failure.
+- Download kernels or NASA data; add raw/normalized/derived raster payloads; bypass `capability_unavailable`; or fabricate ephemeris/visibility values.
+- Merge, force-push, reset shared history, or change repository settings.
+
 ## Shared PR rules
 
-Create **one PR for each task below**. Do not combine D2-01 through D2-04 in one PR.
+Create **one PR for each assigned task below**. Do not combine the D1-02 bridge, D2-01, D2-02, or D2-03 in one PR. D2-04 is deliberately not Sara's task; it has its own parallel PR owned by Harshita.
 
 Every PR must include:
 
@@ -159,36 +182,11 @@ Use a validated local sky direction and a D2-02 horizon profile to model synthet
 
 ---
 
-## Phase 4 — D2-04: terrain-scale statistics and uncertainty propagation
+## Parallel work owned by Harshita — D2-04: terrain-scale statistics and uncertainty propagation
 
-**Create PR 4:** `science/d2-04-terrain-uncertainty`
+D2-04 is intentionally assigned to Harshita as a separate, parallel scientific track. It depends on the already accepted D1-03 validation foundation—not on Sara's D1-02, D2-01, D2-02, or D2-03 work—so it may proceed now in an isolated branch and PR.
 
-### Objective
-
-Define synthetic, uncertainty-aware terrain statistics across separately labelled footprint, landing ellipse, and surrounding context. Preserve uncertainty provenance rather than producing false confidence.
-
-### Deliverables
-
-- Typed synthetic input/result contracts that keep footprint, ellipse, and context distinct.
-- Tests for nodata, partial/unknown coverage, uncertainty present/absent, scale mismatch, and deterministic aggregation.
-- Documentation of which uncertainty terms are propagated and which are unavailable or intentionally excluded.
-- Compatibility with D1-03 validation reports and D1-04 manifest provenance; no duplicate ingestion/validation logic.
-
-### Must not do
-
-- Do not turn an aggregate statistic into landing safety, probability, or a site recommendation.
-- Do not fill nodata, convert unknown uncertainty to zero, or claim per-pixel LOLA accuracy.
-- Do not merge terrain scales without a separately reviewed compatibility rule.
-
-### Acceptance evidence
-
-- Synthetic tests distinguish coverage state from terrain quality and uncertainty.
-- Results retain source/scale/provenance and declare unavailable uncertainty explicitly.
-- The PR states that real scientific validation awaits approved data and reference comparisons.
-
----
-
-**Next task starts only after:** D2-04 terrain-statistics and uncertainty contracts are reviewed and accepted.
+Sara must not implement, edit, or approve a contract change in D2-04 unilaterally. Read [Harshita Day 01](Harshita%20Day%2001.md) for the authoritative D2-04 scope, permissions, validation, and handoff rules. Sara must participate in the joint interface review after D2-03 and D2-04 are accepted, before D3 planning begins.
 
 ## Strict sequence summary
 
@@ -198,13 +196,18 @@ D1-05 accepted synthetic horizon contract
   → D2-01 ENU/local geometry PR
   → D2-02 synthetic skyline integration PR
   → D2-03 synthetic disk visibility/window PR
-  → D2-04 terrain statistics/uncertainty PR
+
+Parallel, independently after D1-03:
+  → Harshita: D2-04 terrain statistics/uncertainty PR
+
+After D2-03 and D2-04 are both accepted:
+  → joint interface review
   → D3 planning gate (not automatic implementation)
 ```
 
-The sequence is intentionally linear for handoff clarity. D2-04 could later be parallelized with D2-03 only after the team explicitly agrees to do so; Sara should follow the sequence above for this handoff.
+Sara's track is intentionally linear. D2-04 is a separate parallel track with its own owner, branch, and PR; it must not be folded into Sara's D2-03 PR.
 
-## After D2-04
+## After Sara's D2-03 and Harshita's D2-04
 
 Do not begin D3 application/scoring work automatically. The current roadmap lists D3 contract export, mission constraints, UI, and comparison design, but its final scope is pending planning and depends on accepted D2 outputs. Open a planning issue/decision record first; do not invent D3 requirements.
 
@@ -213,7 +216,7 @@ Do not begin D3 application/scoring work automatically. The current roadmap list
 - [ ] Read the four Phase 0 documents.
 - [ ] Close or explicitly preserve the D1-02 kernel-manifest prerequisite before D2-03.
 - [ ] Confirm branch/worktree state before creating a branch.
-- [ ] Open only the D2 PR for the current phase.
+- [ ] Open only the D1-02/D2-01/D2-02/D2-03 PR for the current Sara phase.
 - [ ] Preserve all D1 coverage, coordinate, provenance, and governance contracts.
 - [ ] Record blocked real-data/SPICE integration honestly.
 - [ ] Run the shared validation commands and attach results to the PR.

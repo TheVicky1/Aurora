@@ -19,4 +19,4 @@
 | D3-03 | App & mission intelligence | Basic input/configuration UI | D3-01 | Accessible validation, UTC/coordinate/unit labels, unavailable-capability states. |
 | D3-04 | App & mission intelligence | Comparison/recommendation design | D3-02 | Candidate generation is geographic/data-backed; Pareto trade-offs visible. |
 
-Parallel now: D1-01, D3-01, and D2-01’s analytic test design. D2 terrain work waits for metadata/adapter; all UI consuming simulation output waits for contract review.
+Parallel now: D1-01, D3-01, and D2-01’s analytic test design. D2 terrain work waits for metadata/adapter, except synthetic D2-04 terrain statistics and uncertainty work, which may proceed from the accepted D1-03 validation foundation. Real terrain data and raster adapters remain blocked; all UI consuming simulation output waits for contract review.

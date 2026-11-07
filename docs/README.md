@@ -14,7 +14,8 @@ Read [the D1 milestone register](engineering/D1_MILESTONE_REGISTER.md) for the e
 |---|---|
 | Project entry point and local commands | [root README](../README.md) and [development guide](DEVELOPMENT_GUIDE.md) |
 | Current implementation milestones | [D1 milestone register](engineering/D1_MILESTONE_REGISTER.md) |
-| Next contributor handoff after D1-05 | [Sara Day 01](Sara%20Day%2001.md) |
+| Next contributor handoff: coordinate-to-visibility track | [Sara Day 01](Sara%20Day%2001.md) |
+| Parallel contributor handoff: terrain statistics/uncertainty | [Harshita Day 01](Harshita%20Day%2001.md) |
 | Decisions and their evidence | [decision log](DECISION_LOG.md) |
 | Public simulator models and API boundary | [simulator architecture](SIMULATOR_ARCHITECTURE.md), `services/simulator/src/simulator/contracts.py`, and `services/simulator/src/simulator/api/main.py` |
 | Coordinate, time, and frame conventions | [coordinate and time conventions](COORDINATE_AND_TIME_CONVENTIONS.md) |
