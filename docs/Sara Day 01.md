@@ -55,8 +55,8 @@ The repository task breakdown records a separate, unimplemented D1-02 dependency
 
 **Create prerequisite PR:** `science/d1-02-kernel-manifest`
 
-- Implement only the typed, pinned local kernel-manifest boundary and controlled unavailable behavior specified by the existing scientific/coordinate documents.
-- Add UTC-aware input and independent analytical/reference tests; record kernel checksums, frame/version provenance, and failure behavior.
+- Implement the typed, pinned local kernel-manifest boundary **and** UTC-to-ET adapter specified by the existing scientific/coordinate documents, including successful independent reference cases.
+- Add UTC-aware input, unavailable/error, and independent analytical/reference tests; record kernel checksums, frame/version provenance, and failure behavior.
 - Do not download kernels, call an unpinned live service, or return invented celestial positions.
 - If the required approved kernel evidence is unavailable, keep runtime use unavailable and document the blocker; do not skip directly to real disk visibility.
 

@@ -28,6 +28,7 @@ class HorizonRequestError(ValueError):
 
 
 def _finite_positive(value: float, name: str, *, allow_zero: bool = False) -> None:
+    """Require a finite scalar with the requested zero policy."""
     try:
         valid = math.isfinite(value) and (value >= 0 if allow_zero else value > 0)
     except TypeError:
@@ -38,14 +39,16 @@ def _finite_positive(value: float, name: str, *, allow_zero: bool = False) -> No
 
 
 def angular_separation_rad(observer: LunarCoordinate, terrain: LunarCoordinate) -> float:
-    """Return sphere-central separation from planetocentric coordinates."""
+    """Return small-angle-stable sphere-central separation from planetocentric coordinates."""
     latitude_o = math.radians(observer.latitude_deg)
     latitude_t = math.radians(terrain.latitude_deg)
     longitude_delta = math.radians(terrain.longitude_deg - observer.longitude_deg)
-    cosine = math.sin(latitude_o) * math.sin(latitude_t) + math.cos(latitude_o) * math.cos(
-        latitude_t
-    ) * math.cos(longitude_delta)
-    return math.acos(max(-1.0, min(1.0, cosine)))
+    half_latitude = math.sin((latitude_t - latitude_o) / 2.0)
+    half_longitude = math.sin(longitude_delta / 2.0)
+    haversine = half_latitude * half_latitude + (
+        math.cos(latitude_o) * math.cos(latitude_t) * half_longitude * half_longitude
+    )
+    return 2.0 * math.asin(min(1.0, math.sqrt(haversine)))
 
 
 def initial_bearing_deg(observer: LunarCoordinate, terrain: LunarCoordinate) -> float:
@@ -63,6 +66,7 @@ def initial_bearing_deg(observer: LunarCoordinate, terrain: LunarCoordinate) -> 
 
 
 def _angular_difference_deg(first: float, second: float) -> float:
+    """Return the smallest wrapped difference between two compass bearings."""
     return abs((first - second + 180.0) % 360.0 - 180.0)
 
 
@@ -131,6 +135,7 @@ class HorizonEngine:
         self._terrain = terrain
 
     def calculate(self, request: HorizonRequest) -> HorizonProfileResult:
+        """Validate a request and calculate one deterministic result per requested azimuth."""
         self._validate_request(request)
         directions = tuple(
             self._calculate_direction(request, azimuth) for azimuth in request.azimuths_deg
@@ -145,6 +150,7 @@ class HorizonEngine:
         )
 
     def _validate_request(self, request: HorizonRequest) -> None:
+        """Reject malformed or bypass-mutated observer and request metadata."""
         observer = request.observer
         try:
             valid_observer = (
@@ -174,6 +180,7 @@ class HorizonEngine:
     def _calculate_direction(
         self, request: HorizonRequest, azimuth_deg: float
     ) -> HorizonDirectionResult:
+        """Evaluate one provider ray, preserving incomplete and invalid evidence states."""
         support = self._terrain.samples_for_ray(
             request.observer,
             azimuth_deg,
@@ -295,6 +302,7 @@ class HorizonEngine:
         )
 
     def _validate_support(self, support: TerrainRaySupport) -> None:
+        """Reject structurally malformed provider support metadata."""
         if not isinstance(support.coverage, CoverageState):
             raise HorizonRequestError("terrain coverage must be a CoverageState value.")
         _finite_positive(support.evaluated_distance_m, "evaluated distance", allow_zero=True)
@@ -316,12 +324,23 @@ class HorizonEngine:
         valid: list[tuple[float, int, TerrainRaySample, float, float]],
     ) -> bool:
         """Verify endpoint-inclusive sampling and continuous interval support."""
+        interval_ratio = request.maximum_distance_m / request.sampling_interval_m
+        if not math.isfinite(interval_ratio) or interval_ratio > len(valid) + 1:
+            return False
+        grid_count = math.floor(interval_ratio)
+        final_grid_distance = request.sampling_interval_m * grid_count
+        expected_count = grid_count
+        if (
+            grid_count == 0
+            or request.maximum_distance_m - final_grid_distance > _DISTANCE_TOLERANCE_M
+        ):
+            expected_count += 1
+        if len(valid) != expected_count:
+            return False
         expected = _expected_sample_distances(
             request.maximum_distance_m, request.sampling_interval_m
         )
         actual = sorted(item[0] for item in valid)
-        if len(actual) != len(expected):
-            return False
         if any(
             abs(observed - required) > _DISTANCE_TOLERANCE_M
             for observed, required in zip(actual, expected)
@@ -351,6 +370,7 @@ class HorizonEngine:
         diagnostic: str,
         missing_samples: int | None = None,
     ) -> HorizonDirectionResult:
+        """Build a non-obstruction result without inventing a horizon angle."""
         return HorizonDirectionResult(
             azimuth_deg=azimuth_deg,
             coverage=coverage,

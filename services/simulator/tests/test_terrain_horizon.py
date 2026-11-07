@@ -18,6 +18,7 @@ from simulator.horizon import (
     HorizonRequestError,
     HorizonSerializationError,
 )
+from simulator.horizon.engine import angular_separation_rad
 from simulator.horizon.models import (
     DistanceInterval,
     RaySupportInterval,
@@ -163,6 +164,14 @@ def test_flat_surface_uses_spherical_geometry_and_ignores_zero_distance() -> Non
     assert result.controlling_distance_m == pytest.approx(distance, abs=1e-6)
     assert result.horizon_angle_deg == pytest.approx(
         reference_angle_deg(0.0, 0.0, distance), abs=1e-10
+    )
+
+
+def test_angular_separation_preserves_submetre_distance_precision() -> None:
+    subject = observer()
+    terrain = point_at(subject, 0.0, 1.0, 0.0)
+    assert LUNAR_REFERENCE_RADIUS_M * angular_separation_rad(subject, terrain) == pytest.approx(
+        1.0, abs=1e-9
     )
 
 
@@ -423,6 +432,19 @@ def test_contiguous_endpoint_inclusive_support_is_complete_and_order_independent
     )
     assert first_result.coverage == CoverageState.COMPLETE
     assert first_result == second_result
+
+
+def test_extreme_expected_grid_is_rejected_before_materializing_samples() -> None:
+    subject = observer()
+    support = TerrainRaySupport(
+        samples=(sample(subject, 0.0, 100.0, 0.0),),
+        coverage=CoverageState.COMPLETE,
+        evaluated_distance_m=1_000_000_000.0,
+        support_intervals=(RaySupportInterval(0.0, 1_000_000_000.0),),
+    )
+    request_value = HorizonRequest(subject, 0.0, (0.0,), 1_000_000_000.0, 0.001)
+    result = HorizonEngine(SyntheticProvider({0.0: support})).calculate(request_value).directions[0]
+    assert result.coverage == CoverageState.PARTIAL
 
 
 def test_wrong_bearing_is_invalid_and_cannot_control_the_horizon() -> None:

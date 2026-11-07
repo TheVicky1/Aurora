@@ -31,8 +31,8 @@ Read [the D1 milestone register](engineering/D1_MILESTONE_REGISTER.md) for the e
 ```text
 FastAPI/API contracts
         │
-        ├── data_validation: inspect → validate → register local terrain manifests
-        └── horizon: request a validated terrain-ray provider → sampled horizon profile
+        ├── planned integration → data_validation: inspect → validate → register local terrain manifests
+        └── planned integration → horizon: request a validated terrain-ray provider → sampled horizon profile
 ```
 
 `data_validation` does not open or serve public NASA data, and `horizon` does not discover rasters or infer coverage. A future adapter must bridge those components only after coordinate, data-permission, and scientific-acceptance gates are satisfied.
