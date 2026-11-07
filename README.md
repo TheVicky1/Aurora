@@ -1,0 +1,48 @@
+# Alice In Orbitland
+
+An uncertainty-aware lunar landing-site environmental assessment prototype for the NASA Space Apps Challenge 2026. It evaluates inputs and exposes a small scientific API foundation; it is **not** flight-certified or NASA-endorsed mission-planning software.
+
+## Status
+
+Implemented: typed FastAPI contracts and health/capability endpoints; scientific and data-governance documentation; a locked Python quality workflow; and a synthetic-only terrain validation pipeline with typed manifests, a local registry, integrity checks, GeoTIFF/BigTIFF metadata inspection, and JSON reports.
+
+Planned: authorized real-data ingestion, SPICE ephemerides, terrain-horizon calculations, solar illumination, Earth/communication visibility, and landing-site suitability scoring. None of those planned scientific calculations are implemented.
+
+## Layout
+
+- `apps/web` — reserved Next.js frontend.
+- `services/simulator` — FastAPI scientific API and domain code.
+- `packages/shared-contracts` — JSON Schema contract exports for non-Python clients.
+- `data` — ignored raw/normalized/derived products and kernels.
+- `docs` — scientific source of truth, architecture, task breakdown, and decision log.
+
+## Local setup
+
+Requires Python 3.12.x and Node.js 22 LTS or newer. The current development host did not have Python on `PATH` when this foundation was created.
+
+```powershell
+uv venv --python 3.12
+uv sync --project services/simulator --extra dev
+Push-Location services/simulator
+uv run pytest
+uv run uvicorn simulator.api.main:app --reload
+```
+
+Visit `http://127.0.0.1:8000/api/v1/health` and `/api/v1/capabilities`.
+
+For simulator quality checks:
+
+```powershell
+Push-Location services/simulator
+uv run ruff format --check .
+uv run ruff check .
+uv run pytest
+```
+
+## Terrain-data status
+
+NASA/LOLA acquisition and redistribution remain **blocked** pending product-specific clarification. The repository contains documentation, manifests, and generated synthetic tests only—never NASA raster payloads, kernels, or derived DEMs. See [the data distribution architecture](docs/data/DATA_DISTRIBUTION_ARCHITECTURE.md) and [terrain pipeline documentation](docs/engineering/TERRAIN_PIPELINE_ARCHITECTURE.md).
+
+## Safety of outputs
+
+The API deliberately returns controlled `capability_unavailable` errors for any operation needing unloaded kernels or terrain data. It never substitutes a fabricated celestial position or terrain result.

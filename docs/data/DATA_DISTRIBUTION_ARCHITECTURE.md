@@ -30,4 +30,3 @@ The application consumes a configurable `ALICE_DATA_ROOT`; public code contains 
 ## Distribution and pipeline boundary
 
 The D1-04 manifest pipeline stores only relative local storage references in its typed manifests and strips absolute local paths from exported validation reports. Registration is a structural local-record operation; it neither publishes a payload nor alters the governing acquisition or redistribution decision.
-
