@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/aurora-full-transparent.svg" alt="Aurora Logo" width="300">
+</p>
+
 # Alice In Orbitland
 
 An uncertainty-aware lunar landing-site environmental assessment prototype for the NASA Space Apps Challenge 2026. It evaluates inputs and exposes a small scientific API foundation; it is **not** flight-certified or NASA-endorsed mission-planning software.
