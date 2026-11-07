@@ -1,5 +1,7 @@
 # Development guide
 
+Read [the documentation index](README.md), [D1 milestone register](engineering/D1_MILESTONE_REGISTER.md), and [limitations register](LIMITATIONS_AND_ASSUMPTIONS.md) before changing scientific or data code.
+
 ## Toolchain
 
 - Python 3.12.x managed by `uv`; application dependencies are pinned in `services/simulator/pyproject.toml`.
@@ -20,6 +22,8 @@ uv run pytest
 uv run uvicorn simulator.api.main:app --reload
 ```
 
+The CI-pinned tool uses `uv 0.5.14`; CI itself runs `uv sync --locked --extra dev` from `services/simulator`. Run the same locked command before dependency-related changes. No Node package is required for current Python service work; the web application is reserved/planned.
+
 Use a feature branch. Do not force-push or reset shared work. Each PR states affected contracts, data dependencies, scientific assumptions, test commands/results, limitations, and follow-ups. Commit no raw data, generated products, kernels, `.env`, or credentials.
 
 Use branch names such as `data/site01-ingestion`, `science/horizon-fixtures`, `app/mission-inputs`, `docs/crs-spec`, or `chore/ci-foundation`. Use conventional, descriptive commit prefixes: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `data:`, or `chore:`. GitHub-side required review/status checks are recommendations until configured as described in `docs/engineering/GITHUB_BRANCH_PROTECTION.md`.
@@ -32,3 +36,25 @@ Use branch names such as `data/site01-ingestion`, `science/horizon-fixtures`, `a
 4. Obtain review from each owner whose module consumes the contract.
 
 Mock fixtures must be labelled synthetic and may never be represented as scientific output.
+
+## Component boundaries
+
+- `data_validation` owns structural raster inspection, manifests, reports, and local registration. It does not authorize data use, acquire files, transform coordinates, or calculate horizons.
+- `horizon` owns spherical sampled-horizon geometry over `TerrainRayProvider` evidence. It does not discover, open, merge, or resample rasters. Preserve its coverage, direction, provenance, and strict serialization contracts.
+- `contracts` and `api` own public request/response behavior. Do not expose an unavailable scientific capability by inventing output.
+
+For a terrain change, inspect the relevant architecture document first, add synthetic tests for a changed public contract, and update the authoritative document rather than duplicating a rule in several places. Treat `UNKNOWN`/`PARTIAL` coverage as a limitation, never as clear terrain.
+
+## Data-governance boundary
+
+Unapproved NASA/LOLA payloads must not be committed, uploaded to public CI artifacts, served by the API, or placed in public deployment. A successful manifest validation or registry entry is not permission to redistribute and is not scientific approval. See [data distribution architecture](data/DATA_DISTRIBUTION_ARCHITECTURE.md) and the [limitations register](LIMITATIONS_AND_ASSUMPTIONS.md).
+
+## Intended responsibility map
+
+These are future collaboration boundaries, not evidence that every capability is implemented:
+
+| Area | Intended responsibility |
+|---|---|
+| Developer 1 | NASA data, ephemeris, coordinate transformations, and DEM pipeline |
+| Developer 2 | Scientific simulation, terrain horizons, illumination, Earth visibility, communications, power, and uncertainty |
+| Developer 3 | API/application, mission profiles, scoring, recommendations, scenario comparison, and frontend integration |
