@@ -11,7 +11,8 @@ htmlcov/
 
 # Local configuration and generated data
 .env
-.env.local
+.env.*
+!.env.example
 data/raw/**
 data/normalized/**
 data/derived/**

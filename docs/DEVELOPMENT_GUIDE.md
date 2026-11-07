@@ -12,7 +12,10 @@
 uv venv --python 3.12
 uv sync --project services/simulator --extra dev
 Push-Location services/simulator
+uv lock --check
+uv run python ../../scripts/check_repository_policy.py
 uv run ruff check src tests
+uv run ruff format --check src tests
 uv run pytest
 uv run uvicorn simulator.api.main:app --reload
 ```
