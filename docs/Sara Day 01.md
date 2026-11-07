@@ -2,7 +2,7 @@
 
 Welcome. D1-05 is accepted for a **synthetic/provider-driven** terrain-horizon engine only. It is not a real-LOLA terrain result, raster adapter, SPICE solution, illumination model, communications model, or landing recommendation.
 
-Start with [the documentation index](README.md), [D1 milestone register](engineering/D1_MILESTONE_REGISTER.md), [limitations register](LIMITATIONS_AND_ASSUMPTIONS.md), and [task breakdown](TASK_BREAKDOWN.md). D1-05 is under review in PR #13; inspect the current `main`, the open PR, and your working tree before creating work.
+Start with [the documentation index](README.md), [D1 milestone register](engineering/D1_MILESTONE_REGISTER.md), [limitations register](LIMITATIONS_AND_ASSUMPTIONS.md), and [task breakdown](TASK_BREAKDOWN.md). D1-05 was accepted and merged through PR #13; inspect the current `main` and your working tree before creating work.
 
 ## Team ownership and parallel work
 
@@ -186,7 +186,7 @@ Use a validated local sky direction and a D2-02 horizon profile to model synthet
 
 D2-04 is intentionally assigned to Harshita as a separate, parallel scientific track. It depends on the already accepted D1-03 validation foundation—not on Sara's D1-02, D2-01, D2-02, or D2-03 work—so it may proceed now in an isolated branch and PR.
 
-Sara must not implement, edit, or approve a contract change in D2-04 unilaterally. Read [Harshita Day 01](Harshita%20Day%2001.md) for the authoritative D2-04 scope, permissions, validation, and handoff rules. Sara's only D2-04 responsibility is a later interface review if the two tracks need to exchange results.
+Sara must not implement, edit, or approve a contract change in D2-04 unilaterally. Read [Harshita Day 01](Harshita%20Day%2001.md) for the authoritative D2-04 scope, permissions, validation, and handoff rules. Sara must participate in the joint interface review after D2-03 and D2-04 are accepted, before D3 planning begins.
 
 ## Strict sequence summary
 
