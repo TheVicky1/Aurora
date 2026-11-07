@@ -37,8 +37,17 @@ jobs:
           version: "0.5.14"
           enable-cache: true
           cache-dependency-glob: "services/simulator/uv.lock"
-      - run: uv sync --locked --extra dev
-      - run: uv run ruff check src tests
-      - run: uv run ruff format --check src tests
-      - run: uv run pytest
-      - run: git diff --check
+      - name: Install locked dependencies
+        run: uv sync --locked --extra dev
+      - name: Verify lockfile consistency
+        run: uv lock --check
+      - name: Enforce repository data policy
+        run: python ../../scripts/check_repository_policy.py
+      - name: Lint simulator
+        run: uv run ruff check src tests
+      - name: Verify simulator formatting
+        run: uv run ruff format --check src tests
+      - name: Run simulator tests
+        run: uv run pytest
+      - name: Verify Git whitespace
+        run: git diff --check
