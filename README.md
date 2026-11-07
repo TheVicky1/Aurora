@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/aurora-full-transparent.svg" alt="Aurora Logo" width="300">
+  <img src="assets/aurora-full-transparent.svg" alt="Aurora Logo" width="450">
 </p>
 
 # Alice In Orbitland
