@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["httpx==0.28.1", "pytest==8.3.4", "ruff==0.8.4"]
+dev = ["httpx==0.28.1", "pytest==8.3.4", "ruff==0.17.3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -24,3 +24,6 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+# Ruff 0.17 introduces UP042. Its proposed StrEnum migration is marked unsafe
+# and would alter `str(EnumMember)` behavior; keep the established enum API.
+ignore = ["UP042"]
