@@ -2,12 +2,14 @@
   "schema_version": 1,
   "scope": "pending_reference_metadata_only",
   "scientific_execution_authorized": false,
-  "custody_gate": "https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6719734386",
-  "reference_gate": "https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6719734999",
+  "custody_gate": "https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6720962567",
+  "reference_gate": "https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6720963128",
   "cases": [
     {
       "case_id": "R1",
-      "input_utc": ["2017-07-14T19:46:00.000000Z"],
+      "input_utc": [
+        "2017-07-14T19:46:00.000000Z"
+      ],
       "source_url": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/str2et_c.html",
       "source_location": "Examples, first program output",
       "published_expected_et_seconds": 553333629.183727,
@@ -17,11 +19,26 @@
       "approved_absolute_tolerance_seconds": null,
       "observed_et_seconds": null,
       "status": "blocked",
-      "reason": "Kernel custody and execution deferred; tolerance not frozen by reviewer."
+      "reason": "Kernel custody and execution deferred; tolerance not frozen by reviewer.",
+      "schema_version": 1,
+      "case_revision": "preparation-v1",
+      "evidence_kind": "independent_absolute_reference",
+      "property_kind": null,
+      "source_inspected_on": "2026-11-08",
+      "source_review_status": "proposed",
+      "expected_relationship": null,
+      "proposed_absolute_tolerance_seconds": 1e-06,
+      "proposed_relative_tolerance": 0.0,
+      "tolerance_proposal_rationale": "PROPOSAL ONLY: six-decimal published rounding plus a bounded floating-point/platform allowance; reviewer must freeze or amend before execution.",
+      "planned_repetitions": 1,
+      "actual_repetitions": 0,
+      "negative_scenarios": []
     },
     {
       "case_id": "R2",
-      "input_utc": ["1999-01-01T00:00:00.000000Z"],
+      "input_utc": [
+        "1999-01-01T00:00:00.000000Z"
+      ],
       "source_url": null,
       "source_location": null,
       "published_expected_et_seconds": null,
@@ -31,11 +48,27 @@
       "approved_absolute_tolerance_seconds": null,
       "observed_et_seconds": null,
       "status": "blocked",
-      "reason": "Independent pre-J2000 expected value, tolerance and approved inputs missing."
+      "reason": "Independent pre-J2000 expected value, tolerance and approved inputs missing.",
+      "schema_version": 1,
+      "case_revision": "preparation-v1",
+      "evidence_kind": "independent_absolute_reference",
+      "property_kind": null,
+      "source_inspected_on": null,
+      "source_review_status": "pending_independent_evidence",
+      "expected_relationship": null,
+      "proposed_absolute_tolerance_seconds": null,
+      "proposed_relative_tolerance": null,
+      "tolerance_proposal_rationale": null,
+      "planned_repetitions": 1,
+      "actual_repetitions": 0,
+      "negative_scenarios": []
     },
     {
       "case_id": "R3",
-      "input_utc": ["2017-07-14T19:46:00.000000Z", "2017-07-15T01:16:00.000000+05:30"],
+      "input_utc": [
+        "2017-07-14T19:46:00.000000Z",
+        "2017-07-15T01:16:00.000000+05:30"
+      ],
       "source_url": null,
       "source_location": "Offset-equivalence property, not an independent absolute reference",
       "published_expected_et_seconds": null,
@@ -45,11 +78,27 @@
       "approved_absolute_tolerance_seconds": null,
       "observed_et_seconds": null,
       "status": "blocked",
-      "reason": "Actual-runtime equivalence execution is not authorized."
+      "reason": "Actual-runtime equivalence execution is not authorized.",
+      "schema_version": 1,
+      "case_revision": "preparation-v1",
+      "evidence_kind": "metamorphic_check",
+      "property_kind": "offset_equivalence",
+      "source_inspected_on": null,
+      "source_review_status": "proposed",
+      "expected_relationship": "Proposed same-normalized-instant comparison under the same pinned context; exact float equality requires review.",
+      "proposed_absolute_tolerance_seconds": null,
+      "proposed_relative_tolerance": null,
+      "tolerance_proposal_rationale": null,
+      "planned_repetitions": 1,
+      "actual_repetitions": 0,
+      "negative_scenarios": []
     },
     {
       "case_id": "R4",
-      "input_utc": ["2017-07-14T19:46:00.123456Z"],
+      "input_utc": [
+        "2017-07-14T19:46:00.123456Z",
+        "2017-07-15T01:16:00.123456+05:30"
+      ],
       "source_url": null,
       "source_location": null,
       "published_expected_et_seconds": null,
@@ -59,11 +108,27 @@
       "approved_absolute_tolerance_seconds": null,
       "observed_et_seconds": null,
       "status": "blocked",
-      "reason": "Independent fractional-second expected value, tolerance and inputs missing."
+      "reason": "Independent fractional-second expected value, tolerance and inputs missing.",
+      "schema_version": 1,
+      "case_revision": "preparation-v1",
+      "evidence_kind": "independent_absolute_reference",
+      "property_kind": null,
+      "source_inspected_on": null,
+      "source_review_status": "pending_independent_evidence",
+      "expected_relationship": null,
+      "proposed_absolute_tolerance_seconds": null,
+      "proposed_relative_tolerance": null,
+      "tolerance_proposal_rationale": null,
+      "planned_repetitions": 1,
+      "actual_repetitions": 0,
+      "negative_scenarios": []
     },
     {
       "case_id": "R5",
-      "input_utc": ["2016-12-31T23:59:59.000000Z", "2017-01-01T00:00:00.000000Z"],
+      "input_utc": [
+        "2016-12-31T23:59:59.000000Z",
+        "2017-01-01T00:00:00.000000Z"
+      ],
       "source_url": null,
       "source_location": "Representable endpoints only; datetime cannot express second 60",
       "published_expected_et_seconds": null,
@@ -73,11 +138,27 @@
       "approved_absolute_tolerance_seconds": null,
       "observed_et_seconds": null,
       "status": "blocked",
-      "reason": "Independent leap-boundary evidence, tolerances and approved inputs missing."
+      "reason": "Independent leap-boundary evidence, tolerances and approved inputs missing.",
+      "schema_version": 1,
+      "case_revision": "preparation-v1",
+      "evidence_kind": "metamorphic_check",
+      "property_kind": "leap_boundary",
+      "source_inspected_on": null,
+      "source_review_status": "pending_independent_evidence",
+      "expected_relationship": null,
+      "proposed_absolute_tolerance_seconds": null,
+      "proposed_relative_tolerance": null,
+      "tolerance_proposal_rationale": null,
+      "planned_repetitions": 1,
+      "actual_repetitions": 0,
+      "negative_scenarios": []
     },
     {
       "case_id": "R6",
-      "input_utc": ["2017-07-14T19:46:00.000000Z"],
+      "input_utc": [
+        "2017-07-14T19:46:00.000000Z",
+        "1999-01-01T00:00:00.000000Z"
+      ],
       "source_url": null,
       "source_location": "Fresh-worker repeatability property, not independent scientific truth",
       "published_expected_et_seconds": null,
@@ -87,7 +168,56 @@
       "approved_absolute_tolerance_seconds": null,
       "observed_et_seconds": null,
       "status": "blocked",
-      "reason": "Actual-runtime repeatability execution is not authorized."
+      "reason": "Actual-runtime repeatability execution and comparison rule are not approved; planned attempts are not actual attempts.",
+      "schema_version": 1,
+      "case_revision": "preparation-v1",
+      "evidence_kind": "metamorphic_check",
+      "property_kind": "repeatability",
+      "source_inspected_on": null,
+      "source_review_status": "proposed",
+      "expected_relationship": "PROPOSAL ONLY: 10 fresh isolated-worker attempts per input with identical pinned context; same-platform exact equality is not independent scientific truth.",
+      "proposed_absolute_tolerance_seconds": null,
+      "proposed_relative_tolerance": null,
+      "tolerance_proposal_rationale": null,
+      "planned_repetitions": 10,
+      "actual_repetitions": 0,
+      "negative_scenarios": []
+    },
+    {
+      "schema_version": 1,
+      "case_id": "R7",
+      "case_revision": "preparation-v1",
+      "evidence_kind": "negative_control",
+      "property_kind": null,
+      "input_utc": [
+        "2017-07-14T19:46:00.000000Z"
+      ],
+      "source_url": null,
+      "source_location": "Proposed negative software controls; no scientific result",
+      "source_inspected_on": null,
+      "source_review_status": "proposed",
+      "published_expected_et_seconds": null,
+      "published_decimal_places": null,
+      "expected_relationship": null,
+      "candidate_lsk_version": "naif0012.tls",
+      "proposed_absolute_tolerance_seconds": null,
+      "proposed_relative_tolerance": null,
+      "tolerance_proposal_rationale": null,
+      "approved_kernel_sha256": null,
+      "approved_absolute_tolerance_seconds": null,
+      "observed_et_seconds": null,
+      "planned_repetitions": 1,
+      "actual_repetitions": 0,
+      "negative_scenarios": [
+        "missing_kernel",
+        "wrong_kernel",
+        "unapproved_kernel",
+        "runtime_identity_mismatch",
+        "kernel_load_failure",
+        "invalid_datetime"
+      ],
+      "status": "blocked",
+      "reason": "Negative-control plan only. Metadata/error tests may run, but no real kernel loading or scientific execution is authorized."
     }
   ]
 }
