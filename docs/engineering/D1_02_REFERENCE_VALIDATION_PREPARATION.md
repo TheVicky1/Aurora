@@ -142,3 +142,13 @@ authorized operational implementation and actual reference execution. No API,
 dependency, CI, D1-03/04/05, D2-04 or scientific-availability contract changes occur.
 Windows operation stays fail-closed. D1-02 scientific/team acceptance, the separate
 ENU documentation reconciliation and D2-01 remain future gates.
+
+## Separate runner-facing preparation
+
+[Vicky's later #20 approval](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6724004194)
+permits the separate [runner-preparation layer](D1_02_REFERENCE_RUNNER_PREPARATION.md)
+and [independent-source investigation](D1_02_REFERENCE_SOURCE_INVESTIGATION.md).
+It reuses these unchanged pending records and preserves all mandatory blockers.
+Source/frozen-tolerance declarations and deterministic schedules are review
+metadata, not authenticated approval, actual results or execution authorization.
+No operational backend, real kernel or scientific comparison is connected.
