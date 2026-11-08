@@ -7,10 +7,12 @@ import hashlib
 import json
 import os
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
 
+from simulator.ephemeris import manifests
 from simulator.ephemeris.manifests import (
     MAX_KERNEL_BYTES,
     MAX_RECORD_BYTES,
@@ -21,8 +23,13 @@ from simulator.ephemeris.manifests import (
     parse_record,
     read_local,
     strict_json,
+    verify_declaration_bytes,
     verify_declarations,
     verify_local_identity,
+)
+
+POSIX_FILESYSTEM = pytest.mark.skipif(
+    os.name != "posix", reason="Requires secure POSIX descriptor-relative filesystem primitives"
 )
 
 
@@ -92,7 +99,9 @@ def make_context(tmp_path, *, manifest_change=None, approval_change=None):
     (root / "approval.json").write_bytes(approval_bytes)
     (root / "synthetic.tls").write_bytes(kernel)
     trusted = TrustedApprovalConfiguration(
-        record_path=str(root / "approval.json"),
+        record_path=str(root / "approval.json")
+        if os.name == "posix"
+        else "/operator/approval.json",
         record_sha256=hashlib.sha256(approval_bytes).hexdigest(),
         authority_login="TheVicky1",
         authority_account_id=224829651,
@@ -109,15 +118,33 @@ def assert_failure(code, action):
     assert caught.value.code == code
 
 
+def verified_context(root, trusted, *, now):
+    """Match fixture bytes portably, without invoking the POSIX filesystem boundary."""
+    return verify_declaration_bytes(
+        (root / "manifest.json").read_bytes(),
+        (root / "approval.json").read_bytes(),
+        trusted,
+        now=now,
+    )
+
+
 def test_matching_declarations_and_identity_are_not_scientific_approval(tmp_path):
     """Keep matched declarations distinct from scientific or file approval."""
     root, _, _, trusted, now = make_context(tmp_path)
-    evidence = verify_declarations(str(root / "manifest.json"), trusted, now=now)
+    evidence = verified_context(root, trusted, now=now)
     assert evidence.manifest.manifest_id == "synthetic-manifest"
-    assert verify_local_identity(str(root), evidence.manifest.kernels[0])
     assert not hasattr(evidence, "scientifically_validated")
     with pytest.raises(ValidationError):
         evidence.manifest.manifest_id = "changed"
+
+
+@POSIX_FILESYSTEM
+def test_secure_filesystem_matches_the_pure_verifier(tmp_path):
+    """Retain POSIX file verification and structural identity integration coverage."""
+    root, _, _, trusted, now = make_context(tmp_path)
+    evidence = verify_declarations(str(root / "manifest.json"), trusted, now=now)
+    assert evidence == verified_context(root, trusted, now=now)
+    assert verify_local_identity(str(root), evidence.manifest.kernels[0])
 
 
 @pytest.mark.parametrize(
@@ -251,7 +278,7 @@ def test_independent_approval_must_match_every_binding(tmp_path, mutation):
     root, _, _, trusted, now = make_context(tmp_path, approval_change=mutation)
     assert_failure(
         "approval_invalid",
-        lambda: verify_declarations(str(root / "manifest.json"), trusted, now=now),
+        lambda: verified_context(root, trusted, now=now),
     )
 
 
@@ -262,12 +289,12 @@ def test_pinned_record_and_original_manifest_bytes_cannot_be_replaced(tmp_path):
     approval_path.write_bytes(approval_path.read_bytes() + b" ")
     assert_failure(
         "integrity_mismatch",
-        lambda: verify_declarations(str(root / "manifest.json"), trusted, now=now),
+        lambda: verified_context(root, trusted, now=now),
     )
     root, _, _, trusted, now = make_context(tmp_path)
     path = root / "manifest.json"
     path.write_bytes(path.read_bytes() + b" ")
-    assert_failure("integrity_mismatch", lambda: verify_declarations(str(path), trusted, now=now))
+    assert_failure("integrity_mismatch", lambda: verified_context(root, trusted, now=now))
 
 
 @pytest.mark.parametrize("delta", [-2, 1800, 3600])
@@ -276,9 +303,7 @@ def test_operator_trust_is_half_open_and_uses_current_time(tmp_path, delta):
     root, _, _, trusted, now = make_context(tmp_path)
     assert_failure(
         "approval_expired",
-        lambda: verify_declarations(
-            str(root / "manifest.json"), trusted, now=now + timedelta(seconds=delta)
-        ),
+        lambda: verified_context(root, trusted, now=now + timedelta(seconds=delta)),
     )
 
 
@@ -303,7 +328,7 @@ def test_approval_validity_and_revocation(tmp_path, mode):
 
     root, _, _, trusted, now = make_context(tmp_path, approval_change=mutate)
     code = "approval_revoked" if mode == "revoked" else "approval_expired"
-    assert_failure(code, lambda: verify_declarations(str(root / "manifest.json"), trusted, now=now))
+    assert_failure(code, lambda: verified_context(root, trusted, now=now))
 
 
 @pytest.mark.parametrize(
@@ -345,6 +370,7 @@ def test_operator_freshness_must_not_exceed_24_hours(tmp_path, hours):
         ("manifest.json", "manifest_missing"),
     ],
 )
+@POSIX_FILESYSTEM
 def test_missing_records(tmp_path, target, code):
     """Preserve distinct errors for missing approval and manifest files."""
     root, _, _, trusted, now = make_context(tmp_path)
@@ -353,6 +379,7 @@ def test_missing_records(tmp_path, target, code):
 
 
 @pytest.mark.parametrize("kind", ["leaf_link", "ancestor_link", "directory", "fifo", "oversize"])
+@POSIX_FILESYSTEM
 def test_safe_open_rejects_symlinks_and_special_files(tmp_path, kind):
     """Reject links and special files without blocking on a FIFO."""
     root = tmp_path.resolve()
@@ -388,6 +415,7 @@ def test_safe_open_rejects_symlinks_and_special_files(tmp_path, kind):
         ("header", "manifest_invalid"),
     ],
 )
+@POSIX_FILESYSTEM
 def test_structural_kernel_checks_never_load_a_kernel(tmp_path, mode, code):
     """Check file identity failures without invoking any SPICE operation."""
     root, manifest, _, _, _ = make_context(tmp_path)
@@ -415,6 +443,7 @@ def test_manifest_runtime_identity_cannot_be_implicitly_defaulted(tmp_path, fiel
     )
 
 
+@POSIX_FILESYSTEM
 def test_actual_kernel_path_cannot_escape_through_a_symlink(tmp_path):
     """Prevent kernel inspection from following a link outside its root."""
     root, manifest, _, _, _ = make_context(tmp_path)
@@ -442,6 +471,7 @@ def test_json_length_limit_is_inclusive():
     assert_failure("manifest_invalid", lambda: strict_json(data + b" "))
 
 
+@POSIX_FILESYSTEM
 def test_kernel_header_prefix_cannot_masquerade_as_an_lsk_identifier(tmp_path):
     """Require the complete LSK identifier rather than a matching prefix."""
     root, manifest, _, _, _ = make_context(tmp_path)
@@ -450,3 +480,42 @@ def test_kernel_header_prefix_cannot_masquerade_as_an_lsk_identifier(tmp_path):
     manifest["kernels"][0]["sha256"] = hashlib.sha256(data).hexdigest()
     kernel = KernelManifest.model_validate(manifest).kernels[0]
     assert_failure("manifest_invalid", lambda: verify_local_identity(str(root), kernel))
+
+
+@pytest.mark.parametrize("name", ["nt", "unknown", "posix"])
+def test_secure_platform_detection_rejects_missing_posix_primitives(monkeypatch, name):
+    """Non-POSIX hosts and incomplete POSIX hosts have no weaker fallback."""
+    monkeypatch.setattr(manifests, "os", SimpleNamespace(name=name))
+    assert manifests.secure_platform_supported() is False
+
+
+def test_declared_posix_capabilities_are_required_for_support(monkeypatch):
+    """Both no-follow flags and descriptor-relative open support are mandatory."""
+    opener = object()
+    capabilities = dict(
+        name="posix",
+        O_DIRECTORY=1,
+        O_NOFOLLOW=2,
+        O_NONBLOCK=4,
+        open=opener,
+        supports_dir_fd={opener},
+        set_blocking=object(),
+    )
+    monkeypatch.setattr(manifests, "os", SimpleNamespace(**capabilities))
+    assert manifests.secure_platform_supported() is True
+    for missing in ("O_DIRECTORY", "O_NOFOLLOW", "O_NONBLOCK", "set_blocking", "supports_dir_fd"):
+        incomplete = {k: v for k, v in capabilities.items() if k != missing}
+        monkeypatch.setattr(manifests, "os", SimpleNamespace(**incomplete))
+        assert manifests.secure_platform_supported() is False
+
+
+def test_pure_approval_binding_still_runs_when_operational_platform_is_unsupported(
+    tmp_path, monkeypatch
+):
+    """Platform unavailability must not disable schema/hash/authority validation."""
+    root, _, _, trusted, now = make_context(tmp_path)
+    monkeypatch.setattr(manifests, "os", SimpleNamespace(name="nt"))
+    assert verified_context(root, trusted, now=now).manifest.manifest_id == "synthetic-manifest"
+    path = root / "manifest.json"
+    path.write_bytes(path.read_bytes() + b" ")
+    assert_failure("integrity_mismatch", lambda: verified_context(root, trusted, now=now))

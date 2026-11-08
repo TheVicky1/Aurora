@@ -17,6 +17,7 @@ from simulator.ephemeris.manifests import (
     StrictModel,
     TrustedApprovalConfiguration,
     absolute_components,
+    require_secure_platform,
     utc_timestamp,
     verify_declarations,
 )
@@ -62,6 +63,7 @@ class SpiceTimeSession(runtime.SingleUse):
         trusted_approval: TrustedApprovalConfiguration | None,
     ) -> None:
         """Validate fixed operator paths and copy/revalidate independent trust metadata."""
+        require_secure_platform()
         super().__init__()
         try:
             self._manifest_path = os.fspath(manifest_path)
@@ -79,12 +81,8 @@ class SpiceTimeSession(runtime.SingleUse):
     def _convert(self, value: datetime) -> TimeConversionResult:
         """Validate and correlate all phases; return only after clean shutdown."""
         self.consume()
-        try:
-            if not isinstance(value, datetime) or value.utcoffset() is None:
-                raise ValueError("aware datetime required")
-            normalized = value.astimezone(UTC)
-        except Exception as exc:
-            raise KernelTimeError("invalid_input") from exc
+        require_secure_platform()
+        normalized = normalize_utc_datetime(value)
         if self._trusted is None:
             raise KernelTimeError("approval_missing")
         try:
@@ -149,5 +147,16 @@ class SpiceTimeSession(runtime.SingleUse):
 def utc_to_et(value: datetime, *, session: SpiceTimeSession) -> TimeConversionResult:
     """Request TDB seconds past J2000, failing closed under current kernel-use gates."""
     if not isinstance(session, SpiceTimeSession):
+        require_secure_platform()
         raise KernelTimeError("invalid_input")
     return session._convert(value)
+
+
+def normalize_utc_datetime(value: datetime) -> datetime:
+    """Validate and normalize a datetime without filesystem, worker or native calls."""
+    try:
+        if not isinstance(value, datetime) or value.utcoffset() is None:
+            raise ValueError("aware datetime required")
+        return value.astimezone(UTC)
+    except Exception as exc:
+        raise KernelTimeError("invalid_input") from exc

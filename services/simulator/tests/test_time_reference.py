@@ -1,6 +1,7 @@
 """Validate blocked reference bookkeeping, never run or skip-as-pass scientific cases."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -40,4 +41,6 @@ def test_scientific_execution_is_controlled_unavailable_for_every_pending_case(c
     """Reject scientific execution for every pending reference case."""
     with pytest.raises(KernelTimeError) as caught:
         _UnavailableBackend().convert(case["input_utc"][0])
-    assert caught.value.code == "scientific_evidence_unavailable"
+    assert caught.value.code == (
+        "scientific_evidence_unavailable" if os.name == "posix" else "runtime_unavailable"
+    )

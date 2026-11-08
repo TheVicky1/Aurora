@@ -68,8 +68,22 @@ temporary harmless structure bytes, never a usable LSK or copied scientific data
 Descriptor-relative POSIX file opens reject symlink components, lexical traversal,
 absolute kernel paths, FIFOs/devices/directories and oversized files. Nonblocking
 open avoids waiting on a replaced FIFO. Kernel structure inspection is capped at
-1,048,576 bytes. Current secure filesystem/pipe implementation targets POSIX
-(the project's macOS development and Linux CI environments).
+1,048,576 bytes. The current secure filesystem/worker implementation is POSIX-only
+and requires descriptor-relative opens and no-follow/nonblocking primitives.
+Windows and other unsupported hosts deliberately fail closed with
+`KernelTimeError("runtime_unavailable")` before operational path interpretation,
+filesystem access, kernel inspection or worker startup. There is no weaker
+filesystem fallback. A secure Windows operational implementation is deferred to
+separate design and review.
+
+Pure model/JSON parsing, approval-byte binding, UTC normalization and protocol
+serialization remain platform-independent. Core CI runs the locked Python quality
+checks on Ubuntu and Windows. Ubuntu exercises the POSIX boundary; Windows checks
+the controlled unavailable boundary and applicable pure validations. Only tests
+requiring POSIX filesystem or worker-pipe primitives are platform-skipped.
+This platform boundary does not authorize kernel custody, real kernel loading,
+production UTC-to-ET conversion or independent scientific reference execution.
+D1-02 scientific acceptance and authorization for D2-01 remain blocked.
 
 An operator-reviewed digest/path pins a record but does not prove GitHub authorship
 cryptographically, resist a privileged local attacker or detect remote revocation

@@ -28,6 +28,26 @@ Reference = Annotated[str, Field(min_length=1, max_length=2048)]
 UTC_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$")
 
 
+def secure_platform_supported() -> bool:
+    """Require POSIX and the secure primitives; never infer a weaker fallback."""
+    return (
+        os.name == "posix"
+        and all(hasattr(os, flag) for flag in ("O_DIRECTORY", "O_NOFOLLOW", "O_NONBLOCK"))
+        and hasattr(os, "set_blocking")
+        and getattr(os, "open", None) in getattr(os, "supports_dir_fd", ())
+    )
+
+
+def require_secure_platform() -> None:
+    """Fail before operational path/I/O use, without coupling pure model imports."""
+    if not secure_platform_supported():
+        # Runtime imports these models. Import the shared error lazily only when
+        # an operational entry point is called, after model initialization.
+        from simulator.ephemeris.runtime import KernelTimeError
+
+        raise KernelTimeError("runtime_unavailable")
+
+
 class BoundaryFailure(Exception):
     """Private parsing/identity failure translated into the runtime error taxonomy."""
 
@@ -303,6 +323,7 @@ def read_local(path: str, *, limit: int, missing: str) -> bytes:
     O_NONBLOCK prevents FIFO/device replacement from hanging validation. Descriptor
     relative traversal prevents ancestor-renaming/symlink races from escaping roots.
     """
+    require_secure_platform()
     fd = None
     try:
         components = absolute_components(path)
@@ -339,16 +360,15 @@ class VerifiedDeclarations(StrictModel):
     trusted: TrustedApprovalConfiguration
 
 
-def verify_declarations(
-    manifest_path: str, trusted: TrustedApprovalConfiguration, *, now: datetime
-) -> VerifiedDeclarations:
-    """Match independently pinned approval bytes to manifest identity and context."""
+def _verify_approval_bytes(
+    approval_bytes: bytes, trusted: TrustedApprovalConfiguration, *, now: datetime
+) -> KernelApprovalRecord:
+    """Verify trust and approval bytes without filesystem or platform assumptions."""
     now = utc_timestamp(now)
     if not trusted.evidence_verified_at_utc <= now < trusted.trust_valid_until_utc:
         raise BoundaryFailure("approval_expired")
-    approval_bytes = read_local(
-        trusted.record_path, limit=MAX_RECORD_BYTES, missing="approval_missing"
-    )
+    if not 0 < len(approval_bytes) <= MAX_RECORD_BYTES:
+        raise BoundaryFailure("approval_invalid")
     digest = hashlib.sha256(approval_bytes).hexdigest()
     if digest != trusted.record_sha256:
         raise BoundaryFailure("integrity_mismatch")
@@ -362,7 +382,15 @@ def verify_declarations(
         or approval.authority.account_id != trusted.authority_account_id
     ):
         raise BoundaryFailure("approval_invalid")
-    manifest_bytes = read_local(manifest_path, limit=MAX_RECORD_BYTES, missing="manifest_missing")
+    return approval
+
+
+def _match_manifest_bytes(
+    manifest_bytes: bytes, approval: KernelApprovalRecord, trusted: TrustedApprovalConfiguration
+) -> VerifiedDeclarations:
+    """Match a manifest to verified approval metadata, without reading any file."""
+    if not 0 < len(manifest_bytes) <= MAX_RECORD_BYTES:
+        raise BoundaryFailure("manifest_invalid")
     manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
     manifest = parse_record(manifest_bytes, KernelManifest)
     kernel = manifest.kernels[0]
@@ -384,9 +412,37 @@ def verify_declarations(
         manifest=manifest,
         manifest_sha256=manifest_digest,
         approval=approval,
-        approval_sha256=digest,
+        approval_sha256=trusted.record_sha256,
         trusted=trusted,
     )
+
+
+def verify_declaration_bytes(
+    manifest_bytes: bytes,
+    approval_bytes: bytes,
+    trusted: TrustedApprovalConfiguration,
+    *,
+    now: datetime,
+) -> VerifiedDeclarations:
+    """Pure binding validation for already supplied bytes; never kernel-use permission."""
+    approval = _verify_approval_bytes(approval_bytes, trusted, now=now)
+    return _match_manifest_bytes(manifest_bytes, approval, trusted)
+
+
+def verify_declarations(
+    manifest_path: str, trusted: TrustedApprovalConfiguration, *, now: datetime
+) -> VerifiedDeclarations:
+    """Read records securely on POSIX, verifying approval before manifest access."""
+    require_secure_platform()
+    now = utc_timestamp(now)
+    if not trusted.evidence_verified_at_utc <= now < trusted.trust_valid_until_utc:
+        raise BoundaryFailure("approval_expired")
+    approval_bytes = read_local(
+        trusted.record_path, limit=MAX_RECORD_BYTES, missing="approval_missing"
+    )
+    approval = _verify_approval_bytes(approval_bytes, trusted, now=now)
+    manifest_bytes = read_local(manifest_path, limit=MAX_RECORD_BYTES, missing="manifest_missing")
+    return _match_manifest_bytes(manifest_bytes, approval, trusted)
 
 
 def verify_local_identity(root: str, kernel: KernelRecord) -> str:
@@ -395,6 +451,7 @@ def verify_local_identity(root: str, kernel: KernelRecord) -> str:
     This structural helper is not called by the production worker while #19 is
     deferred. Tests use temporary non-kernel bytes; no snapshots are produced.
     """
+    require_secure_platform()
     absolute_components(root)
     data = read_local(
         str(Path(root) / kernel.relative_path), limit=MAX_KERNEL_BYTES, missing="kernel_missing"

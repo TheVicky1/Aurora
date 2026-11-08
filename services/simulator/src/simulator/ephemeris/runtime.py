@@ -35,6 +35,7 @@ from simulator.ephemeris.manifests import (
     VerifiedDeclarations,
     Version,
     absolute_components,
+    require_secure_platform,
     strict_json,
     utc_timestamp,
     verify_declarations,
@@ -279,6 +280,7 @@ class _UnavailableBackend:
 
     def identity(self) -> RuntimeRequirement:
         """Import and query identity without loading kernels or calculating science."""
+        require_secure_platform()
         try:
             self._spice = importlib.import_module("spiceypy")
             return RuntimeRequirement(
@@ -293,16 +295,19 @@ class _UnavailableBackend:
 
     def inventory(self) -> tuple[tuple[str, str, str], ...]:
         """Require the newly isolated process to be empty, without clearing foreign state."""
+        require_secure_platform()
         if self._spice.ktotal("ALL") != 0:
             raise KernelTimeError("kernel_pool_contaminated")
         return ()
 
     def load(self, evidence: VerifiedDeclarations, root: str) -> str:
         """Fail before opening/copying/loading kernel bytes; no opt-in bypass exists."""
+        require_secure_platform()
         raise KernelTimeError("scientific_evidence_unavailable")
 
     def convert(self, value: str) -> float:
         """Real scientific conversion is not authorized by #18."""
+        require_secure_platform()
         raise KernelTimeError("scientific_evidence_unavailable")
 
     def cleanup(self) -> None:
@@ -463,6 +468,7 @@ class WorkerClient:
 
     def start(self) -> None:
         """Start only the fixed installed module; never execute request-supplied commands."""
+        require_secure_platform()
         try:
             source_root = str(Path(__file__).resolve().parents[2])
             launcher = (
@@ -486,6 +492,7 @@ class WorkerClient:
 
     def _transfer(self, *, read: bool, data: bytes = b"", size: int = 0, deadline: float) -> bytes:
         """Enforce an absolute deadline on partial reads/writes, including pipe stalls."""
+        require_secure_platform()
         stream = self.process.stdout if read else self.process.stdin
         result = bytearray()
         position = 0
@@ -526,6 +533,7 @@ class WorkerClient:
 
     def finish(self, *, deadline: float) -> None:
         """Require clean process exit and EOF: reject extra frames or diagnostics."""
+        require_secure_platform()
         self.process.stdin.close()
         try:
             code = self.process.wait(timeout=max(0, deadline - time.monotonic()))
@@ -592,6 +600,7 @@ def envelope(session_id: str, message_type: str, **fields: object) -> Envelope:
 
 def worker_main() -> int:
     """Fixed subprocess entry point, with no operational backend injection option."""
+    require_secure_platform()
     return _serve(sys.stdin.buffer, sys.stdout.buffer, _UnavailableBackend())
 
 

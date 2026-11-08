@@ -16,12 +16,18 @@ concurrency:
 
 jobs:
   simulator-quality:
-    name: Simulator quality (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.check-name }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12"]
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.12"
+            check-name: Simulator quality (Python 3.12)
+          - os: windows-2025
+            python-version: "3.12"
+            check-name: Simulator quality (Windows, Python 3.12)
     defaults:
       run:
         working-directory: services/simulator
@@ -42,12 +48,12 @@ jobs:
       - name: Verify lockfile consistency
         run: uv lock --check
       - name: Enforce repository data policy
-        run: python ../../scripts/check_repository_policy.py
+        run: uv run python ../../scripts/check_repository_policy.py
       - name: Lint simulator
         run: uv run ruff check src tests
       - name: Verify simulator formatting
         run: uv run ruff format --check src tests
       - name: Run simulator tests
-        run: uv run pytest
+        run: uv run pytest -ra
       - name: Verify Git whitespace
         run: git diff --check
