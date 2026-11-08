@@ -16,6 +16,8 @@ This is the authoritative register of known engineering and scientific limits. A
 | L-10 | NASA product-specific redistribution permission unresolved | Data architecture | BLOCKED | Product pages/citation requests are not a grant to redistribute raw/derived products. Resolve by product-owner or governing-record clarification. | Acquisition under project workflow, public Git/API/artifacts |
 | L-11 | No illumination, Earth visibility, communications, power, or suitability implementation | Planned modules | NOT VERIFIED | These require separate models, inputs, and validation; geometric Earth visibility is not an RF link budget. | Mission recommendations |
 | L-12 | DEM resolution cannot establish sub-resolution hazards | Future terrain assessment | OPEN | A DEM cannot prove boulder safety or landing safety below its effective resolution. Resolve with appropriate hazard data/model and validation. | Landing-safety claims |
+| L-13 | D2-04 has no spatial uncertainty propagation | D2-04 terrain statistics | PARTIALLY VALIDATED | The implementation preserves supplied per-sample vertical-uncertainty metadata but does not assume independent errors, spatial covariance, datum/interpolation uncertainty, or confidence intervals. Resolve with reviewed source-specific uncertainty and correlation evidence. | Quantitative uncertainty or confidence claims |
+| L-14 | D2-04 does not validate scope geometry or sample weighting | D2-04 terrain statistics | OPEN | Scope labels preserve caller intent, but the package does not verify footprint/ellipse/context membership, area coverage, or representative weights. Its mean is unweighted over supplied samples. Resolve with a reviewed geometry-aware terrain adapter and sampling/weighting model. | Area-representative terrain claims |
 
 ## Standing assumptions
 
@@ -23,5 +25,6 @@ This is the authoritative register of known engineering and scientific limits. A
 - Raw, normalized, and derived unapproved NASA raster products remain private and out of Git, public CI artifacts, API responses, and deployment. Synthetic fixtures are the only repository raster inputs.
 - Unknown or missing terrain support is never treated as flat terrain, clear visibility, illumination, or communications availability.
 - The current component boundary is intentional: D1-03 validates structure, D1-04 orchestrates local validation/registration, and D1-05 consumes provider evidence rather than opening rasters.
+- D2-04 summaries are separate synthetic footprint, landing-ellipse, and context descriptions. They are not cross-scale merges, continuous-coverage proofs, landing-safety results, probabilities, or recommendations.
 
 Future work must cite this register and update an item only with the stated evidence. No owner or deadline is assigned here.

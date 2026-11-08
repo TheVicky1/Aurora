@@ -13,7 +13,7 @@
 | D2-01 | Scientific simulation | ENU transforms and analytic geometry tests | D1-02 | Axis/pole/wrap tests and documented tolerances. |
 | D2-02 | Scientific simulation | Curvature-aware terrain skyline prototype | D1-03, D2-01 | Synthetic terrain test cases; sampling/convergence evidence. |
 | D2-03 | Scientific simulation | Disk visibility and time-window aggregation | D2-01, D2-02 | Partial-disk edge cases; timestep sensitivity test. |
-| D2-04 | Scientific simulation | Terrain-scale statistics and uncertainty propagation | D1-03 | Separate footprint/ellipse/context; no-data behavior tests. |
+| D2-04 | Scientific simulation | Terrain-scale statistics and uncertainty propagation | D1-03 | Implemented synthetic/provider-driven per-scope summaries with explicit coverage, provenance, native scale, and uncertainty-metadata limits; no-data/partial/unknown/invalid behavior and strict JSON tests. No source merging, real-data claim, safety, or probability result. |
 | D3-01 | App & mission intelligence | Review/lock JSON Schema contract export | D-002 | Generated schema consumed by a TypeScript fixture without drift. |
 | D3-02 | App & mission intelligence | Mission configuration and hard-constraint evaluator | D3-01, D2-03/D2-04 | Exclusion explanations; no score means probability. |
 | D3-03 | App & mission intelligence | Basic input/configuration UI | D3-01 | Accessible validation, UTC/coordinate/unit labels, unavailable-capability states. |
