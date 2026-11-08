@@ -1,0 +1,7 @@
+{
+  "coordinate_validation": true,
+  "reason": "No verified SPICE kernel manifest or terrain dataset is configured.",
+  "spice_ephemeris": false,
+  "terrain_horizon": false,
+  "utc_validation": true
+}

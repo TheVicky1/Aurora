@@ -6,8 +6,8 @@
 | Body-fixed frame | `MOON_ME`, version tied to loaded SPICE frame kernel | Do not mix with `IAU_MOON` without an explicit transform/version record. |
 | Local frame | East-North-Up at observer position | Define East/North numerically from the chosen body model and test poles. |
 | Terrain | source CRS retained; explicit transformation to body-fixed/local ENU | Never assume a GeoTIFF CRS. |
-| Time input | offset-aware ISO 8601 | Naive timestamps are rejected. |
-| Computation epoch | UTC input recorded; convert to SPICE ET only inside adapter | Store both input UTC and conversion/kernel context. |
+| Time input | ISO 8601 UTC (`Z` or `+00:00`) | Naive and non-UTC offsets are rejected at the API boundary. A client converts selected local/IANA time to UTC before submission. |
+| Computation epoch | UTC input recorded; convert to SPICE ET only inside adapter | Store the UTC instant, selected display timezone, and conversion/kernel context separately. |
 | Angles | degrees in request/response, radians only within documented calculations | Label every serialized field. |
 | Length | metres internally; ephemeris distance explicitly kilometres in `CelestialPosition` | No implicit conversion. |
 

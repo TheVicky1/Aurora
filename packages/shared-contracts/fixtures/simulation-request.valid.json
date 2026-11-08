@@ -1,0 +1,19 @@
+{
+  "coordinate": {
+    "frame": "MOON_ME",
+    "height_m": 2.0,
+    "latitude_deg": -89.5,
+    "longitude_deg": 45.0
+  },
+  "configuration": {
+    "ephemeris_provider": "spice",
+    "observer_height_m": 1.5,
+    "step_seconds": 300,
+    "terrain_dataset_id": null
+  },
+  "mission": {
+    "duration_hours": 24.0,
+    "id": "short_lander"
+  },
+  "start_time_utc": "2026-11-13T01:30:00Z"
+}

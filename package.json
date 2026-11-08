@@ -4,6 +4,7 @@
   "packageManager": "pnpm@9.15.4",
   "engines": { "node": ">=22 <25", "pnpm": ">=9 <10" },
   "scripts": {
+    "contracts:check": "node --experimental-strip-types packages/shared-contracts/consumer-fixtures/simulator-contract.fixture.ts",
     "web:dev": "pnpm --dir apps/web dev",
     "web:lint": "pnpm --dir apps/web lint"
   }
