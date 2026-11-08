@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "scope": "pending_reference_metadata_only",
+  "scientific_execution_authorized": false,
+  "custody_gate": "https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6719734386",
+  "reference_gate": "https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6719734999",
+  "cases": [
+    {
+      "case_id": "R1",
+      "input_utc": ["2017-07-14T19:46:00.000000Z"],
+      "source_url": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/str2et_c.html",
+      "source_location": "Examples, first program output",
+      "published_expected_et_seconds": 553333629.183727,
+      "published_decimal_places": 6,
+      "candidate_lsk_version": "naif0012.tls",
+      "approved_kernel_sha256": null,
+      "approved_absolute_tolerance_seconds": null,
+      "observed_et_seconds": null,
+      "status": "blocked",
+      "reason": "Kernel custody and execution deferred; tolerance not frozen by reviewer."
+    },
+    {
+      "case_id": "R2",
+      "input_utc": ["1999-01-01T00:00:00.000000Z"],
+      "source_url": null,
+      "source_location": null,
+      "published_expected_et_seconds": null,
+      "published_decimal_places": null,
+      "candidate_lsk_version": "naif0012.tls",
+      "approved_kernel_sha256": null,
+      "approved_absolute_tolerance_seconds": null,
+      "observed_et_seconds": null,
+      "status": "blocked",
+      "reason": "Independent pre-J2000 expected value, tolerance and approved inputs missing."
+    },
+    {
+      "case_id": "R3",
+      "input_utc": ["2017-07-14T19:46:00.000000Z", "2017-07-15T01:16:00.000000+05:30"],
+      "source_url": null,
+      "source_location": "Offset-equivalence property, not an independent absolute reference",
+      "published_expected_et_seconds": null,
+      "published_decimal_places": null,
+      "candidate_lsk_version": "naif0012.tls",
+      "approved_kernel_sha256": null,
+      "approved_absolute_tolerance_seconds": null,
+      "observed_et_seconds": null,
+      "status": "blocked",
+      "reason": "Actual-runtime equivalence execution is not authorized."
+    },
+    {
+      "case_id": "R4",
+      "input_utc": ["2017-07-14T19:46:00.123456Z"],
+      "source_url": null,
+      "source_location": null,
+      "published_expected_et_seconds": null,
+      "published_decimal_places": null,
+      "candidate_lsk_version": "naif0012.tls",
+      "approved_kernel_sha256": null,
+      "approved_absolute_tolerance_seconds": null,
+      "observed_et_seconds": null,
+      "status": "blocked",
+      "reason": "Independent fractional-second expected value, tolerance and inputs missing."
+    },
+    {
+      "case_id": "R5",
+      "input_utc": ["2016-12-31T23:59:59.000000Z", "2017-01-01T00:00:00.000000Z"],
+      "source_url": null,
+      "source_location": "Representable endpoints only; datetime cannot express second 60",
+      "published_expected_et_seconds": null,
+      "published_decimal_places": null,
+      "candidate_lsk_version": "naif0012.tls",
+      "approved_kernel_sha256": null,
+      "approved_absolute_tolerance_seconds": null,
+      "observed_et_seconds": null,
+      "status": "blocked",
+      "reason": "Independent leap-boundary evidence, tolerances and approved inputs missing."
+    },
+    {
+      "case_id": "R6",
+      "input_utc": ["2017-07-14T19:46:00.000000Z"],
+      "source_url": null,
+      "source_location": "Fresh-worker repeatability property, not independent scientific truth",
+      "published_expected_et_seconds": null,
+      "published_decimal_places": null,
+      "candidate_lsk_version": "naif0012.tls",
+      "approved_kernel_sha256": null,
+      "approved_absolute_tolerance_seconds": null,
+      "observed_et_seconds": null,
+      "status": "blocked",
+      "reason": "Actual-runtime repeatability execution is not authorized."
+    }
+  ]
+}
