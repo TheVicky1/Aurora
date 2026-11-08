@@ -88,8 +88,9 @@ D1-02 scientific acceptance and authorization for D2-01 remain blocked.
 An operator-reviewed digest/path pins a record but does not prove GitHub authorship
 cryptographically, resist a privileged local attacker or detect remote revocation
 instantly. No online approval fetch occurs. Actual custody/authority verification,
-validity dates and a future race-safe private snapshot implementation still need
-[Issue #19's operational authorization](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6719734386).
+validity dates and real private snapshot use still need evidence-based review.
+[Issue #19's later software authorization](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6724003390)
+permits the dormant implementation described below, while real payload use remains gated.
 No real approval records or private configuration are committed.
 
 ### Single-use worker lifecycle and protocol
@@ -220,6 +221,25 @@ runtime context and approval/revocation evidence. No scientific limitation close
 
 The #20 R1–R7 evidence/harness preparation is a separate PR. This module does not
 change reference fixtures, approve tolerances, execute references or permit D2-01.
+
+### D1-02 operational software — dormant backend
+
+[Vicky's next #19 approval](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6724003390)
+permits the internal `operational` loader/snapshot/backend implementation described
+in the [operational boundary guide](engineering/D1_02_OPERATIONAL_BOUNDARY.md).
+It is exercised through the accepted worker with a native double and temporary
+non-kernel bytes only. It reuses the pinned declaration verifier, checks private
+filesystem ownership and byte identity, and withholds output after stale approval,
+inventory, runtime or cleanup failures. The guide records exact interfaces, secure
+storage restrictions, conservative LSK screening and crash-residue limitations.
+
+The production worker remains `_UnavailableBackend`: no registration, enablement
+flag, protocol change or real kernel use is added. Earlier statements that no
+production snapshot/loader/converter is available remain true; the dormant
+implementation is engineering preparation, not activation or scientific evidence.
+The metadata-only `preparation` and `reference_evidence` interfaces are unchanged.
+Real use, payload snapshots and scientific execution still require explicit
+#19/#20 evidence-based review. Windows remains operationally unavailable.
 
 ### Reference evidence and downstream gates
 
