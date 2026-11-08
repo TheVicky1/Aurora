@@ -49,6 +49,20 @@ def test_simulation_rejects_non_utc_timestamp_before_availability_check() -> Non
     assert "must be expressed in UTC" in response.text
 
 
+def test_simulation_rejects_a_numeric_timestamp_string_before_availability_check() -> None:
+    response = TestClient(app).post(
+        "/api/v1/simulations",
+        json={
+            "coordinate": {"latitude_deg": -89.5, "longitude_deg": 45.0},
+            "start_time_utc": "1654646400",
+            "mission": {"id": "short_lander", "duration_hours": 24.0},
+        },
+    )
+
+    assert response.status_code == 422
+    assert "must be an ISO 8601 UTC timestamp" in response.text
+
+
 @pytest.mark.parametrize("latitude", [True, "-89.5"])
 def test_simulation_rejects_json_values_outside_the_public_schema(latitude: object) -> None:
     response = TestClient(app).post(

@@ -49,7 +49,7 @@
           "type": "string"
         },
         "request_coordinate": {
-          "$ref": "#/$defs/LunarCoordinate"
+          "$ref": "#/$defs/LunarCoordinate-Output"
         }
       },
       "required": [
@@ -96,12 +96,14 @@
         }
       },
       "required": [
+        "status",
+        "service",
         "version"
       ],
       "title": "HealthResponse",
       "type": "object"
     },
-    "LunarCoordinate": {
+    "LunarCoordinate-Input": {
       "additionalProperties": false,
       "description": "Planetocentric latitude/positive-east longitude in the Moon_ME frame.",
       "properties": {
@@ -137,6 +139,44 @@
       "title": "LunarCoordinate",
       "type": "object"
     },
+    "LunarCoordinate-Output": {
+      "additionalProperties": false,
+      "description": "Planetocentric latitude/positive-east longitude in the Moon_ME frame.",
+      "properties": {
+        "frame": {
+          "const": "MOON_ME",
+          "default": "MOON_ME",
+          "title": "Frame",
+          "type": "string"
+        },
+        "height_m": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Height M",
+          "type": "number"
+        },
+        "latitude_deg": {
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "title": "Latitude Deg",
+          "type": "number"
+        },
+        "longitude_deg": {
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "title": "Longitude Deg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "latitude_deg",
+        "longitude_deg",
+        "height_m",
+        "frame"
+      ],
+      "title": "LunarCoordinate",
+      "type": "object"
+    },
     "MissionKind": {
       "enum": [
         "solar_rover",
@@ -167,7 +207,7 @@
       "title": "MissionProfile",
       "type": "object"
     },
-    "SimulationConfiguration": {
+    "SimulationConfiguration-Input": {
       "additionalProperties": false,
       "properties": {
         "ephemeris_provider": {
@@ -205,14 +245,58 @@
       "title": "SimulationConfiguration",
       "type": "object"
     },
-    "SimulationRequest": {
+    "SimulationConfiguration-Output": {
+      "additionalProperties": false,
+      "properties": {
+        "ephemeris_provider": {
+          "const": "spice",
+          "default": "spice",
+          "title": "Ephemeris Provider",
+          "type": "string"
+        },
+        "observer_height_m": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Observer Height M",
+          "type": "number"
+        },
+        "step_seconds": {
+          "default": 300,
+          "maximum": 86400,
+          "minimum": 1,
+          "title": "Step Seconds",
+          "type": "integer"
+        },
+        "terrain_dataset_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terrain Dataset Id"
+        }
+      },
+      "required": [
+        "observer_height_m",
+        "step_seconds",
+        "terrain_dataset_id",
+        "ephemeris_provider"
+      ],
+      "title": "SimulationConfiguration",
+      "type": "object"
+    },
+    "SimulationRequest-Input": {
       "additionalProperties": false,
       "properties": {
         "configuration": {
-          "$ref": "#/$defs/SimulationConfiguration"
+          "$ref": "#/$defs/SimulationConfiguration-Input"
         },
         "coordinate": {
-          "$ref": "#/$defs/LunarCoordinate"
+          "$ref": "#/$defs/LunarCoordinate-Input"
         },
         "mission": {
           "$ref": "#/$defs/MissionProfile"
@@ -220,6 +304,7 @@
         "start_time_utc": {
           "description": "An offset-aware ISO 8601 instant expressed in UTC (+00:00 or Z).",
           "format": "date-time",
+          "pattern": "(?:Z|\\+00:00)$",
           "title": "Start Time Utc",
           "type": "string"
         }
@@ -232,6 +317,35 @@
       "title": "SimulationRequest",
       "type": "object"
     },
+    "SimulationRequest-Output": {
+      "additionalProperties": false,
+      "properties": {
+        "configuration": {
+          "$ref": "#/$defs/SimulationConfiguration-Output"
+        },
+        "coordinate": {
+          "$ref": "#/$defs/LunarCoordinate-Output"
+        },
+        "mission": {
+          "$ref": "#/$defs/MissionProfile"
+        },
+        "start_time_utc": {
+          "description": "An offset-aware ISO 8601 instant expressed in UTC (+00:00 or Z).",
+          "format": "date-time",
+          "pattern": "(?:Z|\\+00:00)$",
+          "title": "Start Time Utc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "coordinate",
+        "start_time_utc",
+        "mission",
+        "configuration"
+      ],
+      "title": "SimulationRequest",
+      "type": "object"
+    },
     "SimulationResult": {
       "additionalProperties": false,
       "properties": {
@@ -240,7 +354,7 @@
           "type": "string"
         },
         "request": {
-          "$ref": "#/$defs/SimulationRequest"
+          "$ref": "#/$defs/SimulationRequest-Output"
         },
         "simulation_id": {
           "format": "uuid",
@@ -262,6 +376,8 @@
         }
       },
       "required": [
+        "simulation_id",
+        "status",
         "request",
         "warnings",
         "limitation"
@@ -285,7 +401,7 @@
       "$ref": "#/$defs/HealthResponse"
     },
     "simulation_request": {
-      "$ref": "#/$defs/SimulationRequest"
+      "$ref": "#/$defs/SimulationRequest-Input"
     },
     "simulation_result": {
       "$ref": "#/$defs/SimulationResult"

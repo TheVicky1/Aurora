@@ -19,6 +19,7 @@ from simulator.contracts import (
     HealthResponse,
     HorizonProfile,
     LunarCoordinate,
+    SimulationConfiguration,
     SimulationRequest,
 )
 
@@ -49,8 +50,25 @@ def test_schema_has_a_stable_identity_version_and_public_models() -> None:
         "simulation_request",
         "simulation_result",
     }
-    assert schema["$defs"]["SimulationRequest"]["additionalProperties"] is False
-    assert schema["$defs"]["LunarCoordinate"]["additionalProperties"] is False
+    assert schema["$defs"]["SimulationRequest-Input"]["additionalProperties"] is False
+    assert schema["$defs"]["LunarCoordinate-Input"]["additionalProperties"] is False
+
+
+def test_schema_distinguishes_optional_request_defaults_from_required_response_defaults() -> None:
+    schema = build_public_api_contract_schema()
+    definitions = schema["$defs"]
+
+    assert "configuration" not in definitions["SimulationRequest-Input"]["required"]
+    assert "height_m" not in definitions["LunarCoordinate-Input"].get("required", [])
+    assert {"status", "service", "version"} <= set(definitions["HealthResponse"]["required"])
+    assert {"simulation_id", "status"} <= set(definitions["SimulationResult"]["required"])
+    assert {"height_m", "frame"} <= set(definitions["LunarCoordinate-Output"]["required"])
+
+
+def test_schema_restricts_client_timestamp_strings_to_utc_suffixes() -> None:
+    schema = build_public_api_contract_schema()
+    timestamp = schema["$defs"]["SimulationRequest-Input"]["properties"]["start_time_utc"]
+    assert timestamp["pattern"] == r"(?:Z|\+00:00)$"
 
 
 def test_consumer_fixtures_validate_against_the_canonical_models() -> None:
@@ -80,6 +98,20 @@ def test_utc_field_rejects_a_non_utc_offset() -> None:
     request["start_time_utc"] = "2026-11-12T20:30:00-05:00"
     with pytest.raises(ValidationError, match="must be expressed in UTC"):
         SimulationRequest.model_validate(request)
+
+
+def test_utc_field_rejects_a_numeric_timestamp_string_before_availability_checks() -> None:
+    request = json.loads((FIXTURE_DIRECTORY / "simulation-request.valid.json").read_text())
+    request["start_time_utc"] = "1654646400"
+    with pytest.raises(ValidationError, match="must be an ISO 8601 UTC timestamp"):
+        SimulationRequest.model_validate(request)
+
+
+def test_step_seconds_accepts_an_integral_json_number_without_coercing_other_types() -> None:
+    assert SimulationConfiguration(step_seconds=300.0).step_seconds == 300
+    for invalid_value in (True, "300", 300.5):
+        with pytest.raises(ValidationError):
+            SimulationConfiguration(step_seconds=invalid_value)
 
 
 @pytest.mark.parametrize("invalid_value", [True, "-89.5", float("nan"), float("inf")])

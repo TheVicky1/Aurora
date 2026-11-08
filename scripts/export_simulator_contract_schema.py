@@ -21,7 +21,7 @@ def main() -> None:
     )
     temporary_path = OUTPUT_PATH.with_suffix(".schema.tmp")
     try:
-        temporary_path.write_text(rendered, encoding="utf-8")
+        temporary_path.write_text(rendered, encoding="utf-8", newline="\n")
         temporary_path.replace(OUTPUT_PATH)
     finally:
         temporary_path.unlink(missing_ok=True)

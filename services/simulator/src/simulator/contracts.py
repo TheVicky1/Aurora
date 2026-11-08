@@ -18,7 +18,7 @@ PositiveFiniteNumber = Annotated[FiniteNumber, Field(gt=0.0)]
 class ContractModel(BaseModel):
     """Public contract base: reject unknown keys and JSON-incompatible numerics."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
 
 class MissionKind(str, Enum):
@@ -48,11 +48,20 @@ class SimulationConfiguration(ContractModel):
     terrain_dataset_id: str | None = None
     ephemeris_provider: Literal["spice"] = "spice"
 
+    @field_validator("step_seconds", mode="before")
+    @classmethod
+    def normalize_integer_json_number(cls, value: object) -> object:
+        """Accept a JSON number only when its floating representation is integral."""
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        return value
+
 
 class SimulationRequest(ContractModel):
     coordinate: LunarCoordinate
     start_time_utc: datetime = Field(
-        description="An offset-aware ISO 8601 instant expressed in UTC (+00:00 or Z)."
+        description="An offset-aware ISO 8601 instant expressed in UTC (+00:00 or Z).",
+        json_schema_extra={"pattern": r"(?:Z|\+00:00)$"},
     )
     mission: MissionProfile
     configuration: SimulationConfiguration = Field(default_factory=SimulationConfiguration)
@@ -60,13 +69,21 @@ class SimulationRequest(ContractModel):
     @field_validator("start_time_utc", mode="before")
     @classmethod
     def timestamp_must_be_iso_datetime(cls, value: object) -> object:
-        if not isinstance(value, (datetime, str)):
+        """Reject non-ISO strings before Pydantic can coerce them to datetimes."""
+        if isinstance(value, datetime):
+            return value
+        if not isinstance(value, str):
             raise ValueError("start_time_utc must be an ISO 8601 UTC timestamp")
+        try:
+            datetime.fromisoformat(value)
+        except ValueError as error:
+            raise ValueError("start_time_utc must be an ISO 8601 UTC timestamp") from error
         return value
 
     @field_validator("start_time_utc")
     @classmethod
     def timestamp_must_be_aware(cls, value: datetime) -> datetime:
+        """Require the parsed instant to be explicitly represented in UTC."""
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("start_time_utc must include a UTC offset")
         if value.utcoffset() != timedelta(0):
@@ -97,6 +114,7 @@ class CelestialPosition(ContractModel):
     @field_validator("epoch_utc")
     @classmethod
     def epoch_must_be_utc(cls, value: datetime) -> datetime:
+        """Require result epochs to be explicitly represented in UTC."""
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("epoch_utc must include a UTC offset")
         if value.utcoffset() != timedelta(0):

@@ -5,7 +5,7 @@ Read [the documentation index](README.md), [D1 milestone register](engineering/D
 ## Toolchain
 
 - Python 3.12.x managed by `uv`; application dependencies are pinned in `services/simulator/pyproject.toml`.
-- Node 22–24 with pnpm 9 for the future web client. The current host has Node 24.15.0 but pnpm could not resolve the registry during inspection.
+- Node 22.6–24 with pnpm 9 for the future web client and the TypeScript contract check. The current host has Node 24.15.0 but pnpm could not resolve the registry during inspection.
 - Ruff and pytest are the service checks. GitHub Actions reproduces those checks on Python 3.12.
 
 ## Commands

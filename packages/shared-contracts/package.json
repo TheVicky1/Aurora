@@ -6,6 +6,6 @@
     "check": "node --experimental-strip-types consumer-fixtures/simulator-contract.fixture.ts"
   },
   "engines": {
-    "node": ">=22 <25"
+    "node": ">=22.6 <25"
   }
 }
