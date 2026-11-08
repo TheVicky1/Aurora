@@ -163,6 +163,22 @@ def test_secure_filesystem_matches_the_pure_verifier(tmp_path):
         b"{" + b" " * MAX_RECORD_BYTES + b"}",
         b'{"x":' + b"[" * 1500,
     ],
+    # Pytest exports the node ID in PYTEST_CURRENT_TEST. Raw oversized payloads
+    # exceed Windows' environment-variable limit before the test can execute.
+    ids=[
+        "empty",
+        "array",
+        "null",
+        "trailing-garbage",
+        "invalid-utf8",
+        "duplicate-key",
+        "nested-duplicate-key",
+        "nan",
+        "infinity",
+        "numeric-overflow",
+        "oversized",
+        "deeply-nested",
+    ],
 )
 def test_bounded_json_rejects_ambiguous_or_unsafe_values(data):
     """Reject malformed, ambiguous and nonfinite JSON before model validation."""
