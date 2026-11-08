@@ -26,6 +26,15 @@ POSIX = pytest.mark.skipif(os.name != "posix", reason="Requires secure POSIX sna
 NON_KERNEL = b"KPL/LSK\nSOFTWARE STRUCTURE TEST ONLY; NOT A SPICE KERNEL\n"
 
 
+def test_operational_nodeids_remain_bounded(request):
+    """Skipped tests also enter PYTEST_CURRENT_TEST on Windows during teardown."""
+    for item in request.session.items:
+        if Path(item.path).name == Path(__file__).name:
+            length = len(item.nodeid.encode("utf-16-le")) // 2
+            if length > 512:
+                pytest.fail(f"Operational test node ID exceeds 512 UTF-16 units: {length}")
+
+
 class NativeDouble:
     """Record delegation and mutate an imaginary pool; never import or call SPICE."""
 
@@ -254,6 +263,16 @@ def test_snapshot_mutation_is_rejected(tmp_path, point):
         b"KPL/LSK\npath_symbols = ('x')",
         b"KPL/LSK\nPATH_VALUES = ('x')",
         b"KPL/LSK\n" + b"x" * manifests.MAX_KERNEL_BYTES,
+    ],
+    ids=[
+        "empty",
+        "meta-header",
+        "leading-space",
+        "nul-byte",
+        "transitive-load",
+        "path-symbols",
+        "path-values",
+        "oversized",
     ],
 )
 def test_snapshot_rejects_unsupported_structure_before_filesystem(tmp_path, data):
