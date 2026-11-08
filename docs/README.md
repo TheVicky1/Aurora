@@ -23,6 +23,7 @@ Read [the D1 milestone register](engineering/D1_MILESTONE_REGISTER.md) for the e
 | D1-03 raster validation | [terrain validation architecture](engineering/TERRAIN_VALIDATION_ARCHITECTURE.md), [validation rules](engineering/TERRAIN_VALIDATION_RULES.md), and [synthetic fixtures](engineering/SYNTHETIC_TERRAIN_FIXTURES.md) |
 | D1-04 local ingestion/registration | [terrain pipeline architecture](engineering/TERRAIN_PIPELINE_ARCHITECTURE.md), [manifest schema](engineering/TERRAIN_DATASET_MANIFEST_SCHEMA.md), and [registry](engineering/TERRAIN_DATASET_REGISTRY.md) |
 | D1-05 horizon contract | [terrain horizon model](architecture/TERRAIN_HORIZON_MODEL.md) and `services/simulator/src/simulator/horizon/` |
+| D2-04 synthetic terrain statistics | [terrain statistics model](architecture/TERRAIN_STATISTICS_MODEL.md) and `services/simulator/src/simulator/terrain_statistics/` |
 | Data acquisition, provenance, and distribution | [data distribution architecture](data/DATA_DISTRIBUTION_ARCHITECTURE.md), [usage decision](data/LOLA_DATA_USAGE_AND_ATTRIBUTION.md), and [data source register](DATA_SOURCE_REGISTER.md) |
 | Known limitations and blockers | [limitations register](LIMITATIONS_AND_ASSUMPTIONS.md) |
 | CI/repository policy | [CI/CD architecture](engineering/CI_CD_ARCHITECTURE.md) and [development guide](DEVELOPMENT_GUIDE.md) |
