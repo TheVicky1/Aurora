@@ -1,0 +1,11 @@
+{
+  "name": "@alice-in-orbitland/shared-contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --experimental-strip-types consumer-fixtures/simulator-contract.fixture.ts"
+  },
+  "engines": {
+    "node": ">=22.6 <25"
+  }
+}

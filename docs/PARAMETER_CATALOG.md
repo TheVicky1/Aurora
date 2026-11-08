@@ -3,7 +3,7 @@
 | Parameter | Definition / unit | Source & method | Status / verification |
 |---|---|---|---|
 | Site coordinate | planetocentric deg, height m | user input in `MOON_ME` | Input validation implemented; pole tests pending. |
-| UTC epoch | offset-aware time | user input → SPICE ET | Input validation implemented; ET reference test pending. |
+| UTC epoch | ISO 8601 UTC instant (`Z`/`+00:00`) | client local/IANA selection → UTC request → SPICE ET | UTC input validation implemented; ET reference test pending. Local display timezone is a planner preference, not lunar metadata. |
 | Sun/Earth azimuth/elevation | local ENU direction, deg | SPICE state + local frame | Requires kernels; compare to independently configured Horizons. |
 | Disk visible fraction | fraction [0,1] | disk/terrain-horizon intersection | Requires DEM and angular radii; analytic edge tests pending. |
 | Illumination windows | time and duration | time-series aggregation | Requires ephemeris, DEM, sampling sensitivity test. |

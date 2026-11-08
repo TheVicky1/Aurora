@@ -24,7 +24,7 @@ Start with the [documentation index](docs/README.md), then read the [D1 mileston
 
 ## Local setup
 
-Requires Python 3.12.x and Node.js 22 LTS or newer. The current development host did not have Python on `PATH` when this foundation was created.
+Requires Python 3.12.x and Node.js 22.6+ (or newer LTS). The current development host did not have Python on `PATH` when this foundation was created.
 
 ```powershell
 uv venv --python 3.12
