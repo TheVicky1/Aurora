@@ -223,12 +223,21 @@ change reference fixtures, approve tolerances, execute references or permit D2-0
 
 ### Reference evidence and downstream gates
 
-`tests/fixtures/time_reference_cases.json` retains pending R1–R6 metadata, not
+`tests/fixtures/time_reference_cases.json` retains pending R1–R7 metadata, not
 executable scientific fixtures. The published NAIF R1 expected value is labeled
 as such; observed results, approved checksums and tolerances remain null. R2/R4/R5
 lack independently reviewed expected values/tolerances. Tests validate this
 blocked bookkeeping and controlled errors, without running or skipping scientific
 conversions. [Vicky has not frozen even the proposed R1 tolerance](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6719734999).
+
+[Vicky's #20 preparation approval](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6720963128)
+permits the internal `reference_evidence` models and metadata-only assessment.
+The [reference preparation guide](engineering/D1_02_REFERENCE_VALIDATION_PREPARATION.md)
+defines exact fields, proposed R1–R7 matrix, source/tolerance distinctions,
+blocked/metadata-failed outcomes and unchanged scientific gates. Proposed tolerances
+are separate from the still-null approved tolerance fields. Observations and actual
+execution counts remain absent/zero. This preparation does not call the runtime,
+depend on #19 preparation types, or authorize scientific execution.
 
 Contract approval, software verification and scientific/team acceptance are three
 different gates. D1-02 is not complete. D2-01 cannot start until actual authorized
