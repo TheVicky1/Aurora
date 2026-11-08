@@ -10,6 +10,7 @@ From the repository root:
 
 ```powershell
 pnpm install --frozen-lockfile
+# In a separate terminal: Push-Location services/simulator; uv run uvicorn --app-dir src simulator.api.main:app --reload
 pnpm web:dev
 pnpm web:lint
 pnpm web:typecheck
@@ -24,8 +25,13 @@ them with `pnpm web:contracts`; never hand-edit that directory.
 
 ## API origin
 
-The client calls same-origin `/api/v1/*` endpoints by default. A deployment that
-places the simulator behind another origin must set the public
-`NEXT_PUBLIC_SIMULATOR_API_BASE_URL` at build time and provide an explicitly
-reviewed CORS policy. Do not place credentials in this value or in client-side
-environment variables.
+For local development, the Next.js server proxies same-origin `/api/v1/*`
+requests to `http://127.0.0.1:8000`, so the browser does not need a CORS policy.
+Set the server-only `SIMULATOR_INTERNAL_ORIGIN` before `pnpm web:dev` if the
+local simulator uses another HTTP(S) origin; it must be an origin, not a path or
+URL containing credentials.
+
+A deployment that deliberately connects the browser to a different API origin
+must set `NEXT_PUBLIC_SIMULATOR_API_BASE_URL` at build time and configure an
+explicitly reviewed backend CORS policy. Do not place credentials in either
+value or any client-side environment variable.

@@ -14,7 +14,7 @@
     "contracts:check": "pnpm contracts:generate && git diff --exit-code -- src/generated"
   },
   "engines": {
-    "node": ">=22.6 <25"
+    "node": ">=22.22.2 <25"
   },
   "dependencies": {
     "@js-joda/core": "6.3.2",

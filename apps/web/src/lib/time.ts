@@ -11,11 +11,17 @@ type TimezoneDataProvider = typeof ZoneRulesProvider & {
   getTzdbData?: () => { version?: unknown };
 };
 
+let bundledZoneIds: ReadonlySet<string> | undefined;
+
+function hasBundledZoneId(timeZone: string): boolean {
+  bundledZoneIds ??= new Set(ZoneId.getAvailableZoneIds());
+  return bundledZoneIds.has(timeZone);
+}
+
 export function availableTimeZones(): string[] {
   const bundledZones = ZoneId.getAvailableZoneIds();
-  const bundledZoneSet = new Set(bundledZones);
   const nativeZones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  return [...new Set([...bundledZones, ...nativeZones.filter((zone) => bundledZoneSet.has(zone))])].sort();
+  return [...new Set([...bundledZones, ...nativeZones.filter(hasBundledZoneId)])].sort();
 }
 
 export function defaultTimeZone(): string {
@@ -43,6 +49,9 @@ function utcString(local: LocalDateTime, zone: ZoneId, offset: ZoneOffset): stri
 export function resolveLocalTime(localValue: string, timeZone: string, selectedOffset?: string): TimeResolution {
   try {
     const local = parseLocalDateTime(localValue);
+    if (!hasBundledZoneId(timeZone)) {
+      return { kind: "invalid", message: "Choose an IANA timezone identifier from the list." };
+    }
     const zone = ZoneId.of(timeZone);
     const offsets = zone.rules().validOffsets(local);
 

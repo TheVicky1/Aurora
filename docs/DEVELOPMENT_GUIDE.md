@@ -5,7 +5,7 @@ Read [the documentation index](README.md), [D1 milestone register](engineering/D
 ## Toolchain
 
 - Python 3.12.x managed by `uv`; application dependencies are pinned in `services/simulator/pyproject.toml`.
-- Node 22.6–24 with pnpm 9 for the future web client and the TypeScript contract check. The current host has Node 24.15.0 but pnpm could not resolve the registry during inspection.
+- Node 22.22.2–24 with pnpm 9 for the web client and TypeScript contract check. The minimum reflects the locked lint, test, and browser-simulation toolchain; the current host has Node 24.15.0.
 - Ruff and pytest are the service checks. GitHub Actions reproduces those checks on Python 3.12.
 
 ## Commands
@@ -19,15 +19,19 @@ uv run python ../../scripts/check_repository_policy.py
 uv run ruff check src tests
 uv run ruff format --check src tests
 uv run pytest
-uv run uvicorn simulator.api.main:app --reload
+uv run uvicorn --app-dir src simulator.api.main:app --reload
 ```
 
 The CI-pinned tool uses `uv 0.5.14`; CI itself runs `uv sync --locked --extra dev` from `services/simulator`. Run the same locked command before dependency-related changes.
 
-The D3-03 web client is a pnpm workspace package. From the repository root, use
-`pnpm install --frozen-lockfile`, then run `pnpm web:contracts`, `pnpm web:lint`,
-`pnpm web:typecheck`, `pnpm web:test`, and `pnpm web:build`. Never hand-edit the
-generated client types; regenerate them from the canonical schema instead.
+The D3-03 web client is a pnpm workspace package. Start the simulator with the
+command above, then from the repository root use `pnpm install --frozen-lockfile`
+and `pnpm web:dev`. The Next.js development server proxies same-origin
+`/api/v1/*` requests to `http://127.0.0.1:8000` by default. Set the server-only
+`SIMULATOR_INTERNAL_ORIGIN` when the local simulator uses a different origin.
+Then run `pnpm web:contracts`, `pnpm web:lint`, `pnpm web:typecheck`,
+`pnpm web:test`, and `pnpm web:build`. Never hand-edit the generated client
+types; regenerate them from the canonical schema instead.
 
 Use a feature branch. Do not force-push or reset shared work. Each PR states affected contracts, data dependencies, scientific assumptions, test commands/results, limitations, and follow-ups. Commit no raw data, generated products, kernels, `.env`, or credentials.
 

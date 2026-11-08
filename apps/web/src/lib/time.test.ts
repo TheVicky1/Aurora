@@ -33,6 +33,7 @@ describe("resolveLocalTime", () => {
 
   it("rejects an invalid timezone without falling back to a fixed offset", () => {
     expect(resolveLocalTime("2026-11-13T01:30", "Mars/Olympus_Mons")).toMatchObject({ kind: "invalid" });
+    expect(resolveLocalTime("2026-11-13T01:30", "+05:30")).toMatchObject({ kind: "invalid" });
   });
 
   it("exposes a full IANA-compatible zone list from bundled rules", () => {

@@ -24,14 +24,14 @@ Start with the [documentation index](docs/README.md), then read the [D1 mileston
 
 ## Local setup
 
-Requires Python 3.12.x and Node.js 22.6+ (or newer LTS). The current development host did not have Python on `PATH` when this foundation was created.
+Requires Python 3.12.x and Node.js 22.22.2–24. The current development host did not have Python on `PATH` when this foundation was created.
 
 ```powershell
 uv venv --python 3.12
 uv sync --project services/simulator --extra dev
 Push-Location services/simulator
 uv run pytest
-uv run uvicorn simulator.api.main:app --reload
+uv run uvicorn --app-dir src simulator.api.main:app --reload
 ```
 
 Visit `http://127.0.0.1:8000/api/v1/health` and `/api/v1/capabilities`.
