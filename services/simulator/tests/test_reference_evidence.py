@@ -601,3 +601,49 @@ def test_r7_reports_cannot_claim_missing_absolute_or_property_evidence(catalog, 
         ReferenceAssessment.model_validate(
             report.model_dump() | {"blockers": tuple(sorted(set(report.blockers) | {blocker}))}
         )
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59.999999-01:00"],
+    ids=["utc-underflow", "utc-overflow"],
+)
+@pytest.mark.parametrize(
+    "entry", ["case-constructor", "case-model", "assessment-model", "assessment-json"]
+)
+def test_direct_model_boundaries_report_unrepresentable_utc_as_validation_error(
+    catalog, value, entry
+):
+    """Direct callers must not depend on the catalog parser to contain overflow."""
+    if entry.startswith("case"):
+        fields = catalog.cases[0].model_dump() | {"input_utc": (value,)}
+    else:
+        fields = assess_reference_case(catalog.cases[0]).model_dump() | {
+            "normalized_utc_inputs": (value,)
+        }
+    with pytest.raises(ValidationError, match="representable UTC instant required"):
+        if entry == "case-constructor":
+            ReferenceCase(**fields)
+        elif entry == "case-model":
+            ReferenceCase.model_validate(fields)
+        elif entry == "assessment-model":
+            ReferenceAssessment.model_validate(fields)
+        else:
+            ReferenceAssessment.model_validate_json(json.dumps(fields))
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("0001-01-01T01:00:00+01:00", "0001-01-01T00:00:00.000000Z"),
+        ("9999-12-31T22:59:59.999999-01:00", "9999-12-31T23:59:59.999999Z"),
+    ],
+    ids=["utc-minimum", "utc-maximum"],
+)
+def test_representable_boundary_instants_are_preserved(catalog, value, expected):
+    """Overflow containment must not reject the adjacent valid datetime limits."""
+    case = ReferenceCase.model_validate(catalog.cases[0].model_dump() | {"input_utc": (value,)})
+    report = assess_reference_case(case)
+    assert report.normalized_utc_inputs == (expected,)
+    assert report.assessment_status == "blocked"
+    assert_no_science(report)

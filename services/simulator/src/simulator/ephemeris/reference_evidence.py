@@ -61,7 +61,10 @@ def _instant(value: str) -> datetime:
     """Normalize representable aware inputs without a kernel or UTC/ET assumption."""
     if not UTC_INPUT.fullmatch(value) or value.endswith("-00:00"):
         raise ValueError("explicit offset timestamp required")
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(UTC)
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(UTC)
+    except OverflowError:
+        raise ValueError("representable UTC instant required") from None
 
 
 class ReferenceCase(VersionedRecord):
