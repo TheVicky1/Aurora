@@ -12,3 +12,146 @@
 | Length | metres internally; ephemeris distance explicitly kilometres in `CelestialPosition` | No implicit conversion. |
 
 Kernel-pool state must be explicit and scoped. A simulation records the kernel manifest checksums and frame/kernel versions that generated it.
+
+## D1-02 Kernel/Time Bridge — software boundary only
+
+The [v1.0 contract](https://github.com/TheVicky1/Aurora/issues/18) and
+[Vicky's software-only approval](https://github.com/TheVicky1/Aurora/issues/18#issuecomment-6719733795)
+define the internal `simulator.ephemeris` package. This is separate from the
+historical D1-02 terrain pre-acquisition review. It does not change public models
+or enable simulation. `utc_to_et(value: datetime, *, session: SpiceTimeSession)`
+rejects naive/invalid timestamps, normalizes offsets to UTC with microseconds, and
+consumes the session on every attempt. ET's declared unit is **TDB seconds past
+J2000**, with negative values valid. Python datetime cannot represent second 60.
+
+**Scientific execution is unavailable.** The current production backend only
+queries binding/toolkit identity and empty kernel inventory. It contains no
+kernel loader, snapshot creator, time conversion, acquisition mechanism, backend
+selection option or environment override to enable one. It cannot return a
+successful conversion. Lifecycle success tests use an internal safe double whose
+arbitrary numeric tokens are explicitly not independent ET references.
+
+### Strict records and independent trust
+
+All records are frozen, reject unknown fields/coercions/duplicate JSON keys and
+nonfinite values, and use lowercase 64-character SHA-256 values. Identifiers use
+`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`; versions are 1–64 printable ASCII characters;
+references are 1–2,048 characters. Manifest and approval input is limited to
+65,536 original UTF-8 bytes before parsing; hashing is over those original bytes.
+
+- Manifest v1: `schema_version`, `manifest_id`, `manifest_version`,
+  `intended_use="utc_to_et"`, explicit `runtime` and exactly one `kernels` entry.
+- Runtime: explicit `binding="spiceypy"`, `binding_version="8.3.0"`, and exact
+  `toolkit_version`. The expected toolkit identity is compared with actual runtime
+  output, not inferred from the binding version.
+- Kernel: `kernel_id`, `kernel_version`, `role="LSK"`, `relative_path`, `sha256`,
+  `load_order=0`, HTTPS `source_url`, `custody_reference`, `approval_reference`.
+  Other roles/meta-kernels/transitive loads are unsupported.
+- Separate approval v1: `record_id`, GitHub `authority`, `approval_source`,
+  `approved_at_utc`, `valid_from_utc`, `valid_until_utc`, `status`, revocation
+  timestamp/reference, exact manifest identity/version/byte hash, kernel
+  identity/version/hash/source/custody, intended use, and runtime context.
+- Operator trust configuration supplies an absolute `record_path`, pinned
+  `record_sha256`, `TheVicky1` / account `224829651`, evidence-verification UTC and
+  trust expiry. Manifest metadata cannot supply this configuration. Trust lasts
+  at most 24 hours; record/config validity uses current UTC, not conversion epoch.
+  Validity intervals are half-open; revoked records always fail.
+
+Verification checks fresh operator trust, safely reads and hashes approval bytes,
+validates authority/revocation/validity, then binds manifest bytes and all kernel,
+purpose and runtime metadata. This produces matched **declarations**, not verified
+kernel bytes or scientific approval. The structural `verify_local_identity`
+helper separately checks bounded file bytes/hash/header, without loading them;
+the production worker does not call it while custody is deferred. Tests use
+temporary harmless structure bytes, never a usable LSK or copied scientific data.
+
+Descriptor-relative POSIX file opens reject symlink components, lexical traversal,
+absolute kernel paths, FIFOs/devices/directories and oversized files. Nonblocking
+open avoids waiting on a replaced FIFO. Kernel structure inspection is capped at
+1,048,576 bytes. Current secure filesystem/pipe implementation targets POSIX
+(the project's macOS development and Linux CI environments).
+
+An operator-reviewed digest/path pins a record but does not prove GitHub authorship
+cryptographically, resist a privileged local attacker or detect remote revocation
+instantly. No online approval fetch occurs. Actual custody/authority verification,
+validity dates and a future race-safe private snapshot implementation still need
+[Issue #19's operational authorization](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6719734386).
+No real approval records or private configuration are committed.
+
+### Single-use worker lifecycle and protocol
+
+The parent uses the current Python executable in isolated mode, a fixed module
+entry point/source root and private stdin/stdout pipes; requests cannot supply a
+command or backend. Untrusted Python path settings/current-directory imports are
+excluded. The session admits one attempt atomically, including concurrent callers.
+
+| Phase | Absolute monotonic deadline |
+|---|---:|
+| Startup through ready | 10 seconds |
+| Conversion through cleanup/result | 10 seconds |
+| Shutdown acknowledgement and exit | 2 seconds |
+| Termination grace before force-kill | 1 second |
+| Final force-kill reap | 1 second |
+
+Pipe reads/writes retain each phase's original deadline despite partial progress.
+Process creation is performed by Python/OS subprocess facilities; an OS-level
+process-creation stall cannot itself be preempted by pipe deadlines. No successful
+result is released unless the complete lifecycle finishes within its checks.
+
+Each message is a four-byte unsigned big-endian length plus 1–65,536 bytes of
+strict UTF-8 JSON. All messages require `protocol_version=1`, canonical lowercase
+UUID `session_id` and fresh per-request `request_id`; responses must correlate both
+IDs and phase. Unknown fields, replay, malformed frames, unsolicited/trailing
+output and oversized payloads fail. Stdout carries frames only; stderr is
+discarded, and caller errors never include raw backend text or private paths.
+
+| Message | Additional fields |
+|---|---|
+| initialize | absolute `manifest_path`, `kernel_root`, `trusted_approval` |
+| ready | binding/version/toolkit identity, `initial_kernel_count=0` |
+| convert | `utc_datetime` exactly `YYYY-MM-DDTHH:MM:SS.ffffffZ` |
+| converted | matching UTC, finite `et_seconds`, provenance, `cleanup_verified=true` |
+| shutdown | none |
+| stopped | `kernel_count=0`, `snapshot_removed=true` |
+| error | stable code and sanitized message of at most 512 characters |
+
+State order is initialize → ready → one convert → converted → shutdown → stopped
+→ clean exit/EOF. The double-driven state machine checks initially empty inventory,
+exactly one `(snapshot, TEXT, empty source)` entry before/after conversion, then
+empty inventory and snapshot removal. Cleanup also covers partial load failures.
+Any contamination/cleanup failure rejects output. The parent withholds provisional
+results until shutdown acknowledgement, zero exit status and EOF without extra
+output; it checks UTC and all provenance against independently matched metadata.
+Every failure closes channels, terminates/escalates as necessary and reaps the
+owned process. Failed sessions are never reused. Failed containment overrides a
+provisional result or earlier error.
+
+The internal result carries original input offset, normalized UTC, TDB/J2000
+labels and manifest/kernel/approval identities and hashes, approval source and
+verification time, actual binding/toolkit identity, and
+`scientific_validation_status="not_established_by_this_conversion"`. Even a future
+executed conversion cannot establish scientific acceptance merely by producing
+this record. No result currently comes from the production backend.
+
+`KernelTimeError` codes cover invalid input, missing/malformed/unsupported manifest,
+unsafe path, missing kernel, integrity mismatch, missing/invalid/expired/revoked
+approval, unavailable/mismatched runtime, load failure, pool contamination,
+cleanup/conversion failure, nonfinite result, worker timeout/crash/protocol/
+termination failure, consumed session and unavailable scientific evidence. These
+are internal errors; the public API remains unchanged and unavailable.
+
+### Reference evidence and downstream gates
+
+`tests/fixtures/time_reference_cases.json` retains pending R1–R6 metadata, not
+executable scientific fixtures. The published NAIF R1 expected value is labeled
+as such; observed results, approved checksums and tolerances remain null. R2/R4/R5
+lack independently reviewed expected values/tolerances. Tests validate this
+blocked bookkeeping and controlled errors, without running or skipping scientific
+conversions. [Vicky has not frozen even the proposed R1 tolerance](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6719734999).
+
+Contract approval, software verification and scientific/team acceptance are three
+different gates. D1-02 is not complete. D2-01 cannot start until actual authorized
+reference execution and team acceptance; Vicky then requires a **separate small
+documentation reconciliation PR** before its implementation branch
+([Issue #21 decision](https://github.com/TheVicky1/Aurora/issues/21#issuecomment-6719735638)).
+No ENU reconciliation or D2-01/D2-02/D2-03 implementation is folded into D1-02.

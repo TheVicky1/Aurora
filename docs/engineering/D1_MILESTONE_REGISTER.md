@@ -6,6 +6,7 @@ This is the evidence-backed handoff record for D1-01 through D1-05. “Complete�
 |---|---|---|---|
 | D1-01 — South-polar LOLA investigation | VERIFIED as documentation/research; no payload acquired | [dataset assessment](../data/LOLA_DATASET_ASSESSMENT.md), D-005/D-008 | Yes, for provenance research only |
 | D1-02 — pre-acquisition review | PARTIALLY VERIFIED; acquisition is blocked | assessment discrepancy register, D-010 through D-016 | Yes, do not download/redistribute under project workflow |
+| D1-02 — Kernel/Time Bridge (separate engineering task) | SOFTWARE-ONLY IMPLEMENTATION FOR REVIEW; scientific acceptance BLOCKED | [Contract #18](https://github.com/TheVicky1/Aurora/issues/18), `simulator.ephemeris`, focused software tests, [time boundary](../COORDINATE_AND_TIME_CONVENTIONS.md#d1-02-kerneltime-bridge--software-boundary-only) | No downstream acceptance: kernel custody #19 and scientific references #20 remain blocked |
 | D1-03 — synthetic terrain validation | VERIFIED for synthetic fixtures | `simulator.data_validation`, [validation architecture](TERRAIN_VALIDATION_ARCHITECTURE.md), tests | Yes, for structural validation work |
 | D1-04 — local validation pipeline and registry | VERIFIED for local/synthetic inputs | `pipeline.py`, `manifests.py`, `registry.py`, pipeline tests | Yes, for private approved data only after gates |
 | D1-05 — terrain horizon engine | VERIFIED for synthetic/provider-driven geometry | `simulator.horizon`, horizon tests, [horizon model](../architecture/TERRAIN_HORIZON_MODEL.md) | Yes, within documented limitations |
@@ -27,6 +28,18 @@ This is the evidence-backed handoff record for D1-01 through D1-05. “Complete�
 **Completed evidence.** The near-field-only restriction, reference-sphere/DE421 context, 80 m and 240 m candidates, staged sizes, and a product-by-product permission matrix are documented in [LOLA_DATA_USAGE_AND_ATTRIBUTION.md](../data/LOLA_DATA_USAGE_AND_ATTRIBUTION.md), [LOLA_COORDINATE_REFERENCE.md](../data/LOLA_COORDINATE_REFERENCE.md), and [LOLA_PROPOSED_DOWNLOAD_MANIFEST.md](../data/LOLA_PROPOSED_DOWNLOAD_MANIFEST.md).
 
 **Acceptance status.** **PARTIALLY VERIFIED / BLOCKED.** No product-specific redistribution authorization was located. The project decision is not to acquire, mirror, publish, or host raster payloads until clarification. A public page is not a redistribution grant.
+
+## D1-02 — Kernel/Time Bridge (software-only)
+
+The separate D1-02 Kernel/Time Bridge introduces bounded strict manifest/approval
+records, independent operator-pinned trust, local identity inspection, aware UTC
+validation, single-use isolated worker protocol and fail-closed runtime identity
+checks. Production loading, snapshots and conversion remain unavailable under
+[Vicky's current approval](https://github.com/TheVicky1/Aurora/issues/18#issuecomment-6719733795).
+Safe backend-double tests exercise lifecycle/error behavior; pending reference
+metadata is not executed scientific evidence. This work does not reopen the
+historical D1-02 terrain review or close L-03. D2-01 remains gated on scientific
+execution/team acceptance and a later separate documentation reconciliation PR.
 
 ## D1-03 — synthetic terrain validation foundation
 
