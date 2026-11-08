@@ -1,12 +1,12 @@
 # Simulator architecture
 
-The design is a modular monolith: a reserved TypeScript web application will call a Python FastAPI service; the service contains explicit scientific-domain adapters. It does not claim a deployed database, cache, asynchronous job system, or completed frontend.
+The design is a modular monolith: a TypeScript web configuration client calls a Python FastAPI service; the service contains explicit scientific-domain adapters. It does not claim a deployed database, cache, asynchronous job system, or a completed scientific-results frontend.
 
 ## Current implementation versus planned flow
 
 Implemented today: canonical Pydantic contracts/API availability responses, `data_validation` structural raster validation plus a local in-memory registry, and a separate `horizon` package that computes a sampled spherical horizon from a caller-provided terrain-ray provider. The provider/raster bridge is deliberately not implemented.
 
-The following diagram is an intended architecture, not a claim that ephemeris, illumination, communication, power, mission ranking, or a web client are implemented.
+The following diagram is an intended architecture, not a claim that ephemeris, illumination, communication, power, mission ranking, or a scientific-results interface are implemented. D3-03 implements only the validated configuration-input boundary and API-backed unavailable states.
 
 ```mermaid
 flowchart TD

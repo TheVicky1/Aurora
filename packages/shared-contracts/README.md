@@ -14,8 +14,9 @@ uv run python ../../scripts/export_simulator_contract_schema.py
 drifts from the canonical models. The `fixtures/` directory contains synthetic,
 validated payload examples for client work. The dependency-free TypeScript fixture
 imports and checks the generated schema rather than copying models. Run it with
-`npm run contracts:check`; Core CI runs the same Node 24 command. D3-03 will add
-compiler checks for its actual client types and components.
+`npm run contracts:check`; Core CI runs the same Node 24 command. D3-03 generates
+its client types from this artifact and validates request and availability payloads
+at runtime.
 
 The schema catalog names payload models but is not itself an HTTP payload. Clients
 must submit `start_time_utc` as an offset-aware UTC ISO 8601 value (`Z` or `+00:00`)
