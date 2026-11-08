@@ -22,3 +22,15 @@
 | D-018 | 2026-11-07 | Establish synthetic terrain validation before any data acquisition. | Deterministic, temporary GeoTIFF fixtures exercise inspection, integrity, layer alignment, and multi-scale metadata checks without NASA data. | Accepted |
 | D-019 | 2026-11-07 | Use a local manifest-based terrain pipeline and registry. | Separates storage-independent identity, structural validation, governance, and registration without introducing a database or network dependency. | Accepted |
 | D-020 | 2026-11-08 | Adopt north-clockwise terrain-horizon azimuths: 0° north, 90° east, in public degrees. | Matches the established local ENU interpretation and standard navigation convention. Counter-clockwise mathematical angles remain internal-only where required. Future consumers must serialize the convention with horizon results. | Accepted |
+| D-021 | 2026-11-08 | Pin `spiceypy==8.3.0` as a simulator runtime dependency in a separate runtime-prerequisite PR, outside Sara's D1-02 implementation track. | [TheVicky1's explicit approval](https://github.com/TheVicky1/Aurora/issues/16#issuecomment-6719058417) authorizes the dependency/lockfile exception, minimal documentation, and engineering runtime verification using Python 3.12 and CI-pinned uv 0.5.14. | Approved prerequisite scope; implementation remains subject to PR review |
+
+The runtime prerequisite does not implement or accept the **D1-02 Kernel/Time Bridge**
+(kernel-manifest loader and UTC-to-ET adapter), and does not alter the historical
+D1-02 pre-acquisition review. Installing the binding or reporting its CSPICE toolkit
+identity is engineering evidence only, not scientific time-conversion verification.
+No kernels are downloaded or loaded by this prerequisite. Approved local kernel
+custody, pinned checksums/provenance, reviewed manifest/adapter boundaries, and
+successful independent reference cases remain required for bridge acceptance.
+L-03 remains unverified; all other scientific/data-governance limitation statuses are unchanged;
+simulation operations remain fail-closed with `capability_unavailable`, and the
+existing `MOON_ME` and public contracts remain unchanged.

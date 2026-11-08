@@ -7,6 +7,7 @@ dependencies = [
   "fastapi==0.115.6",
   "pydantic==2.10.4",
   "rasterio==1.4.3",
+  "spiceypy==8.3.0",
   "uvicorn[standard]==0.34.0",
 ]
 
