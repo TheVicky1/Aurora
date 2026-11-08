@@ -6,7 +6,7 @@ This is the evidence-backed handoff record for D1-01 through D1-05. “Complete�
 |---|---|---|---|
 | D1-01 — South-polar LOLA investigation | VERIFIED as documentation/research; no payload acquired | [dataset assessment](../data/LOLA_DATASET_ASSESSMENT.md), D-005/D-008 | Yes, for provenance research only |
 | D1-02 — pre-acquisition review | PARTIALLY VERIFIED; acquisition is blocked | assessment discrepancy register, D-010 through D-016 | Yes, do not download/redistribute under project workflow |
-| D1-02 — Kernel/Time Bridge (separate engineering task) | SOFTWARE-ONLY boundary merged in #26; #19 preparation subject to review; scientific acceptance BLOCKED | [Contract #18](https://github.com/TheVicky1/Aurora/issues/18), [merged PR #26](https://github.com/TheVicky1/Aurora/pull/26), `simulator.ephemeris`, focused software tests, [time boundary](../COORDINATE_AND_TIME_CONVENTIONS.md#d1-02-kerneltime-bridge--software-boundary-only) | No downstream acceptance: real kernel custody/use #19 and scientific references #20 remain blocked |
+| D1-02 — Kernel/Time Bridge (separate engineering task) | SOFTWARE-ONLY boundary #26 and preparation #28/#29 merged; dormant operational follow-up requires review; scientific acceptance BLOCKED | [Contract #18](https://github.com/TheVicky1/Aurora/issues/18), [merged PR #26](https://github.com/TheVicky1/Aurora/pull/26), `simulator.ephemeris`, focused software tests, [operational boundary](D1_02_OPERATIONAL_BOUNDARY.md) | No downstream acceptance: real kernel custody/use #19 and scientific references #20 remain blocked |
 | D1-03 — synthetic terrain validation | VERIFIED for synthetic fixtures | `simulator.data_validation`, [validation architecture](TERRAIN_VALIDATION_ARCHITECTURE.md), tests | Yes, for structural validation work |
 | D1-04 — local validation pipeline and registry | VERIFIED for local/synthetic inputs | `pipeline.py`, `manifests.py`, `registry.py`, pipeline tests | Yes, for private approved data only after gates |
 | D1-05 — terrain horizon engine | VERIFIED for synthetic/provider-driven geometry | `simulator.horizon`, horizon tests, [horizon model](../architecture/TERRAIN_HORIZON_MODEL.md) | Yes, within documented limitations |
@@ -45,9 +45,17 @@ execution/team acceptance and a later separate documentation reconciliation PR.
 adds metadata-only preparation configuration, custody-declaration binding and a
 sanitized unavailable report. Even fully matching supplied declarations cannot
 verify actual kernel bytes, custody or runtime, authorize loading/snapshots or
-enable conversion. The preparation implementation requires focused PR review;
+enable conversion. This preparation was merged through focused PR #28;
 real custody/use evidence and all scientific gates remain unresolved. The #20
-validation-evidence preparation remains separate and is not included in this work.
+validation-evidence preparation is merged separately through #29.
+
+[The next #19 approval](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6724003390)
+authorizes the [dormant operational implementation](D1_02_OPERATIONAL_BOUNDARY.md):
+secure private snapshots and a native backend tested through the existing worker
+with non-kernel bytes and a native double. This follow-up requires PR review; it
+does not activate the fixed production worker or authorize real input handling.
+Actual custody/use, snapshot-residue policy, independent references and scientific
+execution/team acceptance remain gates. No D2 work or scientific claim is implied.
 
 ## D1-03 — synthetic terrain validation foundation
 
