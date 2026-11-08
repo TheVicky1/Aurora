@@ -22,7 +22,12 @@ uv run pytest
 uv run uvicorn simulator.api.main:app --reload
 ```
 
-The CI-pinned tool uses `uv 0.5.14`; CI itself runs `uv sync --locked --extra dev` from `services/simulator`. Run the same locked command before dependency-related changes. No Node package is required for current Python service work; the web application is reserved/planned.
+The CI-pinned tool uses `uv 0.5.14`; CI itself runs `uv sync --locked --extra dev` from `services/simulator`. Run the same locked command before dependency-related changes.
+
+The D3-03 web client is a pnpm workspace package. From the repository root, use
+`pnpm install --frozen-lockfile`, then run `pnpm web:contracts`, `pnpm web:lint`,
+`pnpm web:typecheck`, `pnpm web:test`, and `pnpm web:build`. Never hand-edit the
+generated client types; regenerate them from the canonical schema instead.
 
 Use a feature branch. Do not force-push or reset shared work. Each PR states affected contracts, data dependencies, scientific assumptions, test commands/results, limitations, and follow-ups. Commit no raw data, generated products, kernels, `.env`, or credentials.
 

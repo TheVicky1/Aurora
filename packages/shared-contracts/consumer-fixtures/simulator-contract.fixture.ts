@@ -1,8 +1,8 @@
 /**
  * A dependency-free TypeScript consumer fixture for D3-01.
  *
- * D3-03 will type-check this file once the frontend toolchain exists. It imports
- * the generated source of truth instead of declaring hand-maintained API types.
+ * D3-03 type-checks this file through the frontend toolchain. It imports the
+ * generated source of truth instead of declaring hand-maintained API types.
  */
 import simulatorApiSchema from "../simulator-api-v1.schema.json" with { type: "json" };
 

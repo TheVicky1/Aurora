@@ -30,11 +30,11 @@ There is no deployment workflow, release workflow, container build, frontend CI,
 
 ### Core CI
 
-- **VERIFIED — reproducibility:** `uv sync --locked --extra dev` at [quality.yml:40](../../.github/workflows/quality.yml#L40) rejects dependency/lock divergence. Python is restricted to 3.12 in [pyproject.toml:5](../../services/simulator/pyproject.toml#L5). The workflow pins uv 0.5.14 at [quality.yml:36](../../.github/workflows/quality.yml#L36).
+- **VERIFIED — reproducibility:** `uv sync --locked --extra dev` at [quality.yml:77](../../.github/workflows/quality.yml#L77) rejects dependency/lock divergence. Python is restricted to 3.12 in [pyproject.toml:5](../../services/simulator/pyproject.toml#L5). The workflow pins uv 0.5.14 at [quality.yml:73](../../.github/workflows/quality.yml#L73).
 - **VERIFIED — test scope:** only `services/simulator` runs. The existing tests cover API/contracts and synthetic terrain validation/pipeline cases; they do not prove real LOLA validity, reference ephemerides, horizons, units beyond existing contracts, or frontend behavior. Synthetic fixtures are deliberate and contain no NASA payloads ([DATA_VALIDATION_CI_STRATEGY.md](DATA_VALIDATION_CI_STRATEGY.md)).
 - **VERIFIED — cancellation limitation:** concurrency includes `${{ github.ref }}`. It cancels obsolete runs on the *same* PR/ref but cannot ensure a PR remains green after another PR merges. There is no merge queue or post-merge integration suite beyond the push-to-main run.
 - **INFERRED — cache risk:** setup-uv cache keys include `uv.lock`, which is appropriate. A corrupt cache should be invalidated by uv's hashes, but no cache-poisoning exercise was performed.
-- **Gap:** `apps/web` has only a reserved README and root `package.json` exposes `web:lint`; no lockfile, install, lint, type-check, test, or build executes in Actions. A future frontend can merge broken code if its directory becomes active before workflow coverage is added.
+- **Resolved by D3-03:** at the time of this audit, `apps/web` had only a reserved README and root `package.json` exposed `web:lint`; no lockfile, install, lint, type-check, test, or build executed in Actions. D3-03 adds the locked pnpm workspace, generated-contract verification, lint, type-check, test, and build to Core CI. This historical audit finding is no longer open.
 
 ### CodeQL and the incident
 

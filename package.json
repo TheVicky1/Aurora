@@ -6,6 +6,10 @@
   "scripts": {
     "contracts:check": "node --experimental-strip-types packages/shared-contracts/consumer-fixtures/simulator-contract.fixture.ts",
     "web:dev": "pnpm --dir apps/web dev",
-    "web:lint": "pnpm --dir apps/web lint"
+    "web:lint": "pnpm --dir apps/web lint",
+    "web:typecheck": "pnpm --dir apps/web typecheck",
+    "web:test": "pnpm --dir apps/web test",
+    "web:build": "pnpm --dir apps/web build",
+    "web:contracts": "pnpm --dir apps/web contracts:check"
   }
 }

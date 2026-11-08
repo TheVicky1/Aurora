@@ -8,13 +8,13 @@ An uncertainty-aware lunar landing-site environmental assessment prototype for t
 
 ## Status
 
-Implemented: typed FastAPI contracts and health/capability endpoints; scientific and data-governance documentation; a locked Python quality workflow; a synthetic-only terrain validation pipeline with typed manifests, a local registry, integrity checks, GeoTIFF/BigTIFF metadata inspection, and JSON reports; and a synthetic/provider-driven spherical terrain-horizon engine with explicit coverage, direction, provenance, uncertainty, and strict serialization contracts.
+Implemented: typed FastAPI contracts and health/capability endpoints; a contract-validated mission-configuration client with global IANA civil-time handling; scientific and data-governance documentation; locked Python and web quality workflows; a synthetic-only terrain validation pipeline with typed manifests, a local registry, integrity checks, GeoTIFF/BigTIFF metadata inspection, and JSON reports; and a synthetic/provider-driven spherical terrain-horizon engine with explicit coverage, direction, provenance, uncertainty, and strict serialization contracts.
 
 Planned: authorized real-data adapter integration, SPICE ephemerides, solar illumination, Earth/communication visibility, and landing-site suitability scoring. The horizon engine is not connected to real lunar rasters and must not be represented as real-LOLA validation.
 
 ## Layout
 
-- `apps/web` — reserved Next.js frontend.
+- `apps/web` — Next.js mission-configuration client. It sends validated inputs and renders only API-backed availability states; it performs no scientific calculation.
 - `services/simulator` — FastAPI scientific API and domain code.
 - `packages/shared-contracts` — JSON Schema contract exports for non-Python clients.
 - `data` — ignored raw/normalized/derived products and kernels.

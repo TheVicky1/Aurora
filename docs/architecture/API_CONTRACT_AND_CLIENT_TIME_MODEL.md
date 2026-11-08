@@ -19,8 +19,9 @@ artifact. A change to a public Pydantic model therefore requires the artifact,
 fixtures, consumer review, and this document to be reviewed together. Do not
 hand-maintain a competing TypeScript model. The D3-01 consumer fixture imports and
 checks the generated schema with the repository's pinned Node 24 runtime in Core
-CI. D3-03 will add TypeScript compiler checks when it introduces actual client
-types and components.
+CI. D3-03 generates its client types from the same catalog, validates API payloads
+with that catalog at runtime, and type-checks, tests, and builds the actual Next.js
+components in Core CI.
 
 All public contract models reject unknown keys, boolean/string numeric coercion,
 and non-finite numeric values. This makes runtime validation match the generated
@@ -48,14 +49,15 @@ timestamp or another offset is invalid at the API boundary. This makes the
 calculation instant reproducible and avoids a hidden civil-time conversion before
 future UTC-to-ET/SPICE work.
 
-A future client provides the human-friendly layer:
+The D3-03 client provides the human-friendly layer:
 
 1. Default the display timezone to the browser's resolved IANA timezone, if one is
    available.
-2. Let the planner search and select any timezone exposed by
-   `Intl.supportedValuesOf("timeZone")`; do not ship a short, regional list or use
-   abbreviations such as `EST` as identifiers.
-3. Display choices as an IANA identifier plus a localized place label and the
+2. Let the planner search and select the full bundled IANA timezone catalogue;
+   browser `Intl.supportedValuesOf("timeZone")` data may assist discovery but must
+   not add an identifier that the pinned conversion rules cannot resolve. Do not
+   ship a short, regional list or use abbreviations such as `EST` as identifiers.
+3. Display choices as an IANA identifier plus a human-readable place label and the
    offset that applies to the selected date, for example `America/New_York — UTC−05:00`.
 4. Convert the selected local civil time plus selected IANA zone to one UTC instant
    before forming `SimulationRequest`.
@@ -79,6 +81,12 @@ the input with an explanation. If it occurs twice, it must require the planner t
 choose the intended offset/occurrence before converting to UTC. A displayed label
 always includes the date-specific UTC offset, even when a friendly abbreviation is
 also shown.
+
+D3-03 uses pinned bundled IANA timezone rules for conversion and as the reviewed
+zone-list fallback, while using browser `Intl` data when available for discovery.
+It displays the bundled IANA release version next to the time controls for
+reproducibility and does not silently fall back to a fixed offset if a requested
+zone cannot be resolved.
 
 ## D3-03 UI state requirements
 
