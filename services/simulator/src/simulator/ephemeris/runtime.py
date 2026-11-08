@@ -79,6 +79,7 @@ class KernelTimeError(Exception):
     """Stable sanitized internal error; never includes paths, backend text or payloads."""
 
     def __init__(self, code: KernelTimeErrorCode) -> None:
+        """Expose only known stable codes as sanitized caller-facing messages."""
         if code not in get_args(KernelTimeErrorCode):
             raise ValueError("unknown kernel/time error code")
         self.code = code
@@ -241,6 +242,7 @@ def _read_frame(stream: BinaryIO) -> Envelope:
     """Read worker-side frames; parent watchdog supplies the external deadline."""
 
     def exact(size: int) -> bytes:
+        """Read one bounded frame component or reject premature EOF."""
         result = bytearray()
         while len(result) < size:
             chunk = stream.read(size - len(result))
@@ -456,6 +458,7 @@ class WorkerClient:
     """One owned subprocess, bounded nonblocking pipe I/O and unconditional reaping."""
 
     def __init__(self) -> None:
+        """Begin without an owned process; failed startup can safely be closed."""
         self.process = None
 
     def start(self) -> None:
@@ -561,6 +564,7 @@ class SingleUse:
     """Consume a session atomically, including simultaneous callers and invalid attempts."""
 
     def __init__(self) -> None:
+        """Create a lock and unconsumed state for atomic admission."""
         self._lock = Lock()
         self._used = False
 

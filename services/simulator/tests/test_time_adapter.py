@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -170,6 +171,7 @@ def install_child(monkeypatch, mode):
             script += "sys.exit(status)"
 
     def launch(command, **kwargs):
+        """Launch the selected safe test worker and track it for reaping checks."""
         assert command[0] == sys.executable
         assert command[1:3] == ["-I", "-c"]
         process = original([sys.executable, "-I", "-c", script], **kwargs)
@@ -181,6 +183,7 @@ def install_child(monkeypatch, mode):
 
 
 def test_worker_transcript_preserves_negative_token_and_exact_provenance(tmp_path):
+    """Transport a negative double token with exact matched provenance."""
     root, _, _, trusted, now = make_context(tmp_path)
     backend = SafeBackend()
     status, messages = transcript(requests(root, trusted), backend)
@@ -212,6 +215,7 @@ def test_worker_transcript_preserves_negative_token_and_exact_provenance(tmp_pat
     ],
 )
 def test_worker_withholds_result_on_every_backend_failure(tmp_path, mode, code):
+    """Withhold conversion output after backend or containment failures."""
     root, _, _, trusted, _ = make_context(tmp_path)
     backend = SafeBackend(mode)
     status, messages = transcript(requests(root, trusted), backend)
@@ -227,6 +231,7 @@ def test_worker_withholds_result_on_every_backend_failure(tmp_path, mode, code):
     "mutation", ["wrong_session", "duplicate_request", "wrong_phase", "stopid"]
 )
 def test_worker_rejects_replay_and_out_of_order_requests(tmp_path, mutation):
+    """Reject wrong-session, replayed and out-of-order worker messages."""
     root, _, _, trusted, _ = make_context(tmp_path)
     messages = requests(root, trusted)
     if mutation == "wrong_session":
@@ -253,6 +258,7 @@ def test_worker_rejects_replay_and_out_of_order_requests(tmp_path, mutation):
     ],
 )
 def test_worker_rejects_incomplete_and_oversized_frames(data):
+    """Reject invalid length prefixes and truncated worker frames."""
     with pytest.raises(KernelTimeError) as caught:
         runtime._read_frame(io.BytesIO(data))
     assert caught.value.code == "worker_protocol_error"
@@ -274,6 +280,7 @@ def test_worker_rejects_incomplete_and_oversized_frames(data):
     ],
 )
 def test_wire_messages_have_exact_types_and_no_ambiguous_time_formats(mutation):
+    """Reject noncanonical protocol types, identifiers and UTC timestamps."""
     message = runtime.envelope(str(uuid4()), "convert", utc_datetime="1999-01-01T00:00:00.000000Z")
     data = message.model_dump()
     data.update(mutation)
@@ -284,6 +291,7 @@ def test_wire_messages_have_exact_types_and_no_ambiguous_time_formats(mutation):
 
 @pytest.mark.parametrize("value", [None, "2000-01-01", 0, datetime(2000, 1, 1)])
 def test_invalid_inputs_consume_session_and_never_spawn(tmp_path, monkeypatch, value):
+    """Consume invalid attempts without launching a child process."""
     root, _, _, trusted, _ = make_context(tmp_path)
     monkeypatch.setattr(runtime.WorkerClient, "start", lambda _: pytest.fail("must not spawn"))
     current = session(root, trusted)
@@ -296,6 +304,7 @@ def test_invalid_inputs_consume_session_and_never_spawn(tmp_path, monkeypatch, v
 
 
 def test_missing_trust_is_unavailable_and_cannot_be_self_declared(tmp_path):
+    """Reject a session without independently supplied trust configuration."""
     current = session(tmp_path.resolve(), None)
     with pytest.raises(KernelTimeError) as caught:
         utc_to_et(datetime.now(UTC), session=current)
@@ -303,6 +312,7 @@ def test_missing_trust_is_unavailable_and_cannot_be_self_declared(tmp_path):
 
 
 def test_invalid_session_and_normalization_overflow(tmp_path):
+    """Reject invalid sessions and datetime normalization overflow."""
     with pytest.raises(KernelTimeError) as caught:
         utc_to_et(datetime.now(UTC), session=None)
     assert caught.value.code == "invalid_input"
@@ -319,6 +329,7 @@ def test_actual_child_protocol_preserves_utc_offset_microseconds_and_prej2000(
     monkeypatch,
     offset,
 ):
+    """Preserve valid input offsets and microseconds across a real child."""
     root, _, _, trusted, _ = make_context(tmp_path)
     processes = install_child(monkeypatch, "ok")
     utc = datetime(1999, 1, 1, 0, 0, 0, 123456, tzinfo=UTC)
@@ -346,6 +357,7 @@ def test_actual_child_protocol_preserves_utc_offset_microseconds_and_prej2000(
     ],
 )
 def test_actual_child_bad_responses_never_return_a_result(tmp_path, monkeypatch, mode, code):
+    """Reject malformed child responses, altered provenance and failed exits."""
     root, _, _, trusted, _ = make_context(tmp_path)
     processes = install_child(monkeypatch, mode)
     with pytest.raises(KernelTimeError) as caught:
@@ -358,6 +370,7 @@ def test_actual_child_bad_responses_never_return_a_result(tmp_path, monkeypatch,
 def test_actual_worker_timeouts_kill_and_reap_without_provisional_success(
     tmp_path, monkeypatch, mode
 ):
+    """Bound stalled workers and reap them without releasing a result."""
     root, _, _, trusted, _ = make_context(tmp_path)
     processes = install_child(monkeypatch, mode)
     monkeypatch.setattr(runtime, "TERMINATION_GRACE", 0.1)
@@ -376,9 +389,11 @@ def test_actual_worker_timeouts_kill_and_reap_without_provisional_success(
 
 
 def test_simultaneous_attempts_cannot_reuse_a_session():
+    """Allow exactly one concurrent caller to consume a session."""
     current = runtime.SingleUse()
 
     def attempt(_):
+        """Attempt concurrent consumption and retain the stable outcome."""
         try:
             current.consume()
             return "consumed"
@@ -392,6 +407,7 @@ def test_simultaneous_attempts_cannot_reuse_a_session():
 
 
 def test_production_worker_remains_unavailable_even_for_matching_synthetic_records(tmp_path):
+    """Keep matching synthetic metadata from enabling production science."""
     root, _, _, trusted, _ = make_context(tmp_path)
     with pytest.raises(KernelTimeError) as caught:
         utc_to_et(datetime.now(UTC), session=session(root, trusted))
@@ -399,6 +415,7 @@ def test_production_worker_remains_unavailable_even_for_matching_synthetic_recor
 
 
 def test_production_backend_cannot_load_or_convert_and_never_creates_snapshots():
+    """Keep production loading, conversion and snapshots unavailable."""
     backend = runtime._UnavailableBackend()
     for action in (lambda: backend.load(None, "/unused"), lambda: backend.convert("unused")):
         with pytest.raises(KernelTimeError) as caught:
@@ -408,7 +425,10 @@ def test_production_backend_cannot_load_or_convert_and_never_creates_snapshots()
 
 
 def test_native_import_and_runtime_identity_errors_are_controlled(monkeypatch):
+    """Sanitize missing native-runtime failures into a stable error."""
+
     def missing(_):
+        """Simulate a missing binding without exposing private import details."""
         raise ImportError("private error")
 
     monkeypatch.setattr(runtime.importlib, "import_module", missing)
@@ -418,6 +438,8 @@ def test_native_import_and_runtime_identity_errors_are_controlled(monkeypatch):
 
 
 def test_failed_containment_is_not_swallowed(monkeypatch):
+    """Report a worker that cannot be confirmed terminated."""
+
     class Process:
         stdin = io.BytesIO()
         stdout = io.BytesIO()
@@ -443,6 +465,7 @@ def test_failed_containment_is_not_swallowed(monkeypatch):
 
 
 def test_trailing_worker_requests_are_rejected_even_after_shutdown_ack(tmp_path):
+    """Reject trailing requests after the shutdown acknowledgement."""
     root, _, _, trusted, _ = make_context(tmp_path)
     messages = requests(root, trusted)
     status, responses = transcript(messages + [messages[-1]], SafeBackend())
@@ -451,6 +474,7 @@ def test_trailing_worker_requests_are_rejected_even_after_shutdown_ack(tmp_path)
 
 
 def test_bool_zero_and_integer_cleanup_acknowledgements_are_not_accepted():
+    """Reject boolean counts and integer substitutes for cleanup flags."""
     common = dict(protocol_version=1, session_id=str(uuid4()), request_id=str(uuid4()))
     candidates = [
         dict(
@@ -470,6 +494,8 @@ def test_bool_zero_and_integer_cleanup_acknowledgements_are_not_accepted():
 
 
 def test_native_identity_mismatch_is_not_reported_as_valid_runtime(monkeypatch):
+    """Reject an installed binding with an unapproved version."""
+
     class WrongBinding:
         __version__ = "0.0.0"
 
@@ -484,6 +510,7 @@ def test_native_identity_mismatch_is_not_reported_as_valid_runtime(monkeypatch):
 
 
 def test_production_conversion_does_not_inspect_or_copy_kernel_bytes(tmp_path, monkeypatch):
+    """Stop production conversion before kernel inspection or copying."""
     root, _, _, trusted, _ = make_context(tmp_path)
     (root / "synthetic.tls").unlink()
     before = set(root.iterdir())
@@ -494,6 +521,7 @@ def test_production_conversion_does_not_inspect_or_copy_kernel_bytes(tmp_path, m
 
 
 def test_unicode_and_recursive_protocol_payloads_are_controlled():
+    """Reject malformed Unicode, recursive JSON and nonfinite payloads."""
     for payload in [b"\xff", b'{"x":1,"x":2}', b'{"x":1e999}', b'{"x":' + b"[" * 1500]:
         with pytest.raises(KernelTimeError) as caught:
             runtime.decode_message(payload)
@@ -501,6 +529,8 @@ def test_unicode_and_recursive_protocol_payloads_are_controlled():
 
 
 def test_broken_timezone_object_cannot_leak_an_uncontrolled_error(tmp_path):
+    """Sanitize exceptions from a caller-supplied timezone implementation."""
+
     class BrokenTimezone(tzinfo):
         def utcoffset(self, value):
             raise RuntimeError("private caller error")
@@ -512,6 +542,8 @@ def test_broken_timezone_object_cannot_leak_an_uncontrolled_error(tmp_path):
 
 
 def test_cleanup_failure_overrides_an_earlier_conversion_error(tmp_path):
+    """Prioritize failed cleanup over an earlier backend conversion error."""
+
     class BrokenTwice(SafeBackend):
         def convert(self, value):
             raise RuntimeError("conversion failure")
@@ -526,6 +558,7 @@ def test_cleanup_failure_overrides_an_earlier_conversion_error(tmp_path):
 
 
 def test_unexpected_transport_error_is_controlled_and_process_is_closed(tmp_path, monkeypatch):
+    """Sanitize unexpected transport errors and still close the client."""
     closed = []
 
     class BrokenTransport(runtime.WorkerClient):
@@ -541,3 +574,35 @@ def test_unexpected_transport_error_is_controlled_and_process_is_closed(tmp_path
         utc_to_et(datetime.now(UTC), session=session(root, trusted))
     assert caught.value.code == "worker_protocol_error"
     assert closed == [True]
+
+
+@pytest.mark.parametrize("fold", [0, 1])
+def test_repeated_local_hour_preserves_the_selected_utc_instant(tmp_path, monkeypatch, fold):
+    """Both DST folds are valid aware inputs and must survive result validation."""
+    root, _, _, trusted, _ = make_context(tmp_path)
+    processes = install_child(monkeypatch, "ok")
+    value = datetime(2026, 11, 1, 1, 30, 0, 123456, tzinfo=ZoneInfo("America/New_York"), fold=fold)
+    result = utc_to_et(value, session=session(root, trusted))
+    assert result.utc_datetime == value.astimezone(UTC)
+    assert result.utc_datetime.hour == 5 + fold
+    assert result.input_datetime.fold == fold
+    assert result.input_datetime.utcoffset() == value.utcoffset()
+    assert all(p.poll() == 0 for p in processes)
+
+
+def test_result_still_rejects_a_different_utc_instant_during_a_repeated_hour(tmp_path):
+    """UTC normalization must not weaken the guard against an altered instant."""
+    from pydantic import ValidationError
+
+    from simulator.ephemeris.time_adapter import TimeConversionResult
+
+    root, _, _, trusted, now = make_context(tmp_path)
+    evidence = verify_declarations(str(root / "manifest.json"), trusted, now=now)
+    value = datetime(2026, 11, 1, 1, 30, tzinfo=ZoneInfo("America/New_York"), fold=1)
+    with pytest.raises(ValidationError, match="input instant mismatch"):
+        TimeConversionResult(
+            input_datetime=value,
+            utc_datetime=value.astimezone(UTC) - timedelta(hours=1),
+            et_seconds=-123.25,
+            provenance=runtime._provenance(evidence, evidence.manifest.runtime),
+        )

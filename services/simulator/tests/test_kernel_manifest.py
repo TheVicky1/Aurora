@@ -110,6 +110,7 @@ def assert_failure(code, action):
 
 
 def test_matching_declarations_and_identity_are_not_scientific_approval(tmp_path):
+    """Keep matched declarations distinct from scientific or file approval."""
     root, _, _, trusted, now = make_context(tmp_path)
     evidence = verify_declarations(str(root / "manifest.json"), trusted, now=now)
     assert evidence.manifest.manifest_id == "synthetic-manifest"
@@ -137,6 +138,7 @@ def test_matching_declarations_and_identity_are_not_scientific_approval(tmp_path
     ],
 )
 def test_bounded_json_rejects_ambiguous_or_unsafe_values(data):
+    """Reject malformed, ambiguous and nonfinite JSON before model validation."""
     assert_failure("manifest_invalid", lambda: strict_json(data))
 
 
@@ -151,6 +153,7 @@ def test_bounded_json_rejects_ambiguous_or_unsafe_values(data):
     ],
 )
 def test_strict_schema_version(version, code):
+    """Reject coerced schema versions and distinguish unsupported integers."""
     assert_failure(
         code, lambda: parse_record(json.dumps({"schema_version": version}).encode(), KernelManifest)
     )
@@ -173,6 +176,7 @@ def test_strict_schema_version(version, code):
     ],
 )
 def test_manifest_paths_reject_traversal_and_unexpected_types(tmp_path, path):
+    """Reject unsafe paths and non-LSK declarations before accessing files."""
     _, manifest, _, _, _ = make_context(tmp_path)
     manifest["kernels"][0]["relative_path"] = path
     assert_failure(
@@ -198,6 +202,7 @@ def test_manifest_paths_reject_traversal_and_unexpected_types(tmp_path, path):
     ],
 )
 def test_kernel_fields_are_strict(tmp_path, key, value):
+    """Reject invalid kernel identity, integrity and provenance fields."""
     _, manifest, _, _, _ = make_context(tmp_path)
     manifest["kernels"][0][key] = value
     assert_failure(
@@ -207,6 +212,7 @@ def test_kernel_fields_are_strict(tmp_path, key, value):
 
 @pytest.mark.parametrize("mode", ["empty", "duplicate", "conflict", "extra", "runtime"])
 def test_exact_one_lsk_and_no_unreviewed_fields(tmp_path, mode):
+    """Enforce one LSK and reject duplicate, conflicting or extra declarations."""
     _, manifest, _, _, _ = make_context(tmp_path)
     if mode == "empty":
         manifest["kernels"] = []
@@ -241,6 +247,7 @@ def test_exact_one_lsk_and_no_unreviewed_fields(tmp_path, mode):
     ],
 )
 def test_independent_approval_must_match_every_binding(tmp_path, mutation):
+    """Require every approved identity and context field to match the manifest."""
     root, _, _, trusted, now = make_context(tmp_path, approval_change=mutation)
     assert_failure(
         "approval_invalid",
@@ -249,6 +256,7 @@ def test_independent_approval_must_match_every_binding(tmp_path, mutation):
 
 
 def test_pinned_record_and_original_manifest_bytes_cannot_be_replaced(tmp_path):
+    """Detect changes to pinned approval or original manifest bytes."""
     root, _, _, trusted, now = make_context(tmp_path)
     approval_path = root / "approval.json"
     approval_path.write_bytes(approval_path.read_bytes() + b" ")
@@ -264,6 +272,7 @@ def test_pinned_record_and_original_manifest_bytes_cannot_be_replaced(tmp_path):
 
 @pytest.mark.parametrize("delta", [-2, 1800, 3600])
 def test_operator_trust_is_half_open_and_uses_current_time(tmp_path, delta):
+    """Reject trust before its start and at or beyond its expiry."""
     root, _, _, trusted, now = make_context(tmp_path)
     assert_failure(
         "approval_expired",
@@ -275,7 +284,10 @@ def test_operator_trust_is_half_open_and_uses_current_time(tmp_path, delta):
 
 @pytest.mark.parametrize("mode", ["expired", "future", "revoked"])
 def test_approval_validity_and_revocation(tmp_path, mode):
+    """Reject future, expired and revoked approvals independently of trust."""
+
     def mutate(a):
+        """Build the requested synthetic approval-validity failure."""
         now = datetime.now(UTC).replace(microsecond=0)
         if mode == "expired":
             a["valid_from_utc"] = (now - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
@@ -307,6 +319,7 @@ def test_approval_validity_and_revocation(tmp_path, mode):
     ],
 )
 def test_approval_records_reject_unreviewed_or_incoherent_metadata(tmp_path, mutation):
+    """Reject inconsistent approval histories and unsupported metadata."""
     _, _, approval, _, _ = make_context(tmp_path)
     mutation(approval)
     assert_failure(
@@ -317,6 +330,7 @@ def test_approval_records_reject_unreviewed_or_incoherent_metadata(tmp_path, mut
 
 @pytest.mark.parametrize("hours", [0, -1, 24.001])
 def test_operator_freshness_must_not_exceed_24_hours(tmp_path, hours):
+    """Enforce positive operator trust freshness of no more than 24 hours."""
     _, _, _, trusted, _ = make_context(tmp_path)
     values = trusted.model_dump()
     values["trust_valid_until_utc"] = trusted.evidence_verified_at_utc + timedelta(hours=hours)
@@ -332,6 +346,7 @@ def test_operator_freshness_must_not_exceed_24_hours(tmp_path, hours):
     ],
 )
 def test_missing_records(tmp_path, target, code):
+    """Preserve distinct errors for missing approval and manifest files."""
     root, _, _, trusted, now = make_context(tmp_path)
     (root / target).unlink()
     assert_failure(code, lambda: verify_declarations(str(root / "manifest.json"), trusted, now=now))
@@ -339,6 +354,7 @@ def test_missing_records(tmp_path, target, code):
 
 @pytest.mark.parametrize("kind", ["leaf_link", "ancestor_link", "directory", "fifo", "oversize"])
 def test_safe_open_rejects_symlinks_and_special_files(tmp_path, kind):
+    """Reject links and special files without blocking on a FIFO."""
     root = tmp_path.resolve()
     original = root / "file"
     original.write_bytes(b"safe")
@@ -373,6 +389,7 @@ def test_safe_open_rejects_symlinks_and_special_files(tmp_path, kind):
     ],
 )
 def test_structural_kernel_checks_never_load_a_kernel(tmp_path, mode, code):
+    """Check file identity failures without invoking any SPICE operation."""
     root, manifest, _, _, _ = make_context(tmp_path)
     path = root / "synthetic.tls"
     if mode == "missing":
@@ -390,6 +407,7 @@ def test_structural_kernel_checks_never_load_a_kernel(tmp_path, mode, code):
 
 @pytest.mark.parametrize("field", ["binding", "binding_version", "toolkit_version"])
 def test_manifest_runtime_identity_cannot_be_implicitly_defaulted(tmp_path, field):
+    """Require an explicitly declared binding and toolkit context."""
     _, manifest, _, _, _ = make_context(tmp_path)
     del manifest["runtime"][field]
     assert_failure(
@@ -398,6 +416,7 @@ def test_manifest_runtime_identity_cannot_be_implicitly_defaulted(tmp_path, fiel
 
 
 def test_actual_kernel_path_cannot_escape_through_a_symlink(tmp_path):
+    """Prevent kernel inspection from following a link outside its root."""
     root, manifest, _, _, _ = make_context(tmp_path)
     target = root / "synthetic.tls"
     target.unlink()
@@ -409,6 +428,7 @@ def test_actual_kernel_path_cannot_escape_through_a_symlink(tmp_path):
 
 
 def test_approval_schema_version_is_not_conflated_with_missing_approval():
+    """Distinguish unsupported approval schemas from unavailable records."""
     assert_failure(
         "schema_unsupported",
         lambda: parse_record(b'{"schema_version":2}', KernelApprovalRecord),
@@ -416,12 +436,14 @@ def test_approval_schema_version_is_not_conflated_with_missing_approval():
 
 
 def test_json_length_limit_is_inclusive():
+    """Accept the exact JSON size limit and reject one additional byte."""
     data = b"{}" + b" " * (MAX_RECORD_BYTES - 2)
     assert strict_json(data) == {}
     assert_failure("manifest_invalid", lambda: strict_json(data + b" "))
 
 
 def test_kernel_header_prefix_cannot_masquerade_as_an_lsk_identifier(tmp_path):
+    """Require the complete LSK identifier rather than a matching prefix."""
     root, manifest, _, _, _ = make_context(tmp_path)
     data = b"KPL/LSK-NOT-THE-IDENTIFIER\nsoftware test only"
     (root / "synthetic.tls").write_bytes(data)

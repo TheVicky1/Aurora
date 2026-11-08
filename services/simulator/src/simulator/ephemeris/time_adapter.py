@@ -46,7 +46,7 @@ class TimeConversionResult(StrictModel):
         """Result UTC must represent the unchanged input instant at a zero offset."""
         if self.utc_datetime.utcoffset().total_seconds() != 0:
             raise ValueError("normalized UTC required")
-        if self.input_datetime != self.utc_datetime:
+        if self.input_datetime.astimezone(UTC) != self.utc_datetime:
             raise ValueError("input instant mismatch")
         return self
 
@@ -61,6 +61,7 @@ class SpiceTimeSession(runtime.SingleUse):
         kernel_root: Path,
         trusted_approval: TrustedApprovalConfiguration | None,
     ) -> None:
+        """Validate fixed operator paths and copy/revalidate independent trust metadata."""
         super().__init__()
         try:
             self._manifest_path = os.fspath(manifest_path)

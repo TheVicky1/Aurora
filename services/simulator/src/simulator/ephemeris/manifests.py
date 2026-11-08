@@ -32,6 +32,7 @@ class BoundaryFailure(Exception):
     """Private parsing/identity failure translated into the runtime error taxonomy."""
 
     def __init__(self, code: str) -> None:
+        """Retain a private stable code for translation at the runtime boundary."""
         self.code = code
         super().__init__(code)
 
@@ -234,6 +235,7 @@ def strict_json(data: bytes, *, code: str = "manifest_invalid") -> dict:
     """Bounded UTF-8 JSON with duplicate-key/nonfinite rejection at every depth."""
 
     def pairs(items: list[tuple[str, object]]) -> dict:
+        """Reject duplicate keys in each object, including nested objects."""
         result = {}
         for key, value in items:
             if key in result:
@@ -242,9 +244,11 @@ def strict_json(data: bytes, *, code: str = "manifest_invalid") -> dict:
         return result
 
     def constant(_: str) -> None:
+        """Reject nonstandard JSON NaN and infinity constants."""
         raise ValueError("nonfinite constant")
 
     def finite_float(value: str) -> float:
+        """Reject numeric overflow to infinity during JSON parsing."""
         result = float(value)
         if not math.isfinite(result):
             raise ValueError("nonfinite float")
