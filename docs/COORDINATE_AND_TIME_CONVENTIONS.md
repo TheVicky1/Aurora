@@ -154,6 +154,73 @@ cleanup/conversion failure, nonfinite result, worker timeout/crash/protocol/
 termination failure, consumed session and unavailable scientific evidence. These
 are internal errors; the public API remains unchanged and unavailable.
 
+### D1-02 operational preparation — metadata only
+
+[Vicky's #19 preparation approval](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6720962567)
+permits `simulator.ephemeris.preparation`, not actual kernel use. The entry point is
+`assess_preparation(*, now, configuration_bytes=None, manifest_bytes=None,
+approval_bytes=None, trusted_approval=None) -> PreparationReport`. Callers supply
+record bytes and independently pinned trust explicitly. No path is opened, no
+URL is fetched, no kernel is inspected/copied/snapshotted/loaded, no runtime is
+queried and no worker is started. There is no operational enablement flag.
+
+The new internal v1 records reuse the existing strict/frozen schemas:
+
+| Record | Fields and meaning |
+|---|---|
+| `PreparationConfiguration` | `schema_version=1`, `configuration_id`, explicit `manifest_path`, `kernel_root`, nullable `custody`. Paths use the accepted POSIX lexical contract only: this does not verify their existence, access controls, containment, or exclusion from Git. |
+| `CustodyDeclaration` | `schema_version=1`, opaque `record_id` matching the kernel's `custody_reference`, existing `manifest`/`kernel` identity models, `runtime`, `intended_use="utc_to_et"`, `approval_record_id`, configurable `custodian`/`independent_verifier` identifiers, `lawful_copy_reference`, `custody_chain_reference`, `verification_reference`, opaque `private_storage_reference`. |
+| `MatchedRecordSummary` | `schema_version=1`, matched `manifest` identity, `approval_record_id`, actual supplied approval-byte `approval_record_sha256`, declared `runtime_requirement`. No private paths or custody contents. |
+| `PreparationReport` | `schema_version=1`, UTC `assessed_at_utc`, `platform_supported`, original valid `configuration_sha256` or null, nullable `matched_records`, `custody_declaration_matched`, sorted unique `blockers`, and the fixed unavailable/not-verified statuses below. |
+
+All three supplied byte records are bounded to 65,536 bytes. Configuration rejects
+duplicate keys, nonfinite/recursive JSON, unknown fields, unsupported versions,
+coercion and unsafe lexical paths. Assessment time must be aware; invalid time
+raises sanitized `KernelTimeError("invalid_input")`. Missing/invalid configuration
+produces `configuration_missing`/`configuration_invalid`; unsupported configuration
+schema uses `configuration_schema_unsupported`. Missing or invalid record/trust
+bytes retain the accepted
+`manifest_missing`, `manifest_invalid`, `approval_missing`, `approval_invalid`,
+`approval_expired`, `approval_revoked`, `integrity_mismatch` and schema diagnostics.
+The supplied trust model is copied and revalidated before use, with serialization/
+caller-timezone exceptions contained as `approval_invalid`, including the
+existing fixed repository approval-authority policy and half-open freshness limit.
+
+The existing pure byte verifier binds approval and manifest identity, original-byte
+hashes, source/custody references, purpose and runtime declarations. The custody
+declaration must match every repeated identity, the approval-record ID and kernel
+custody reference. Its absence/mismatch is explicit as
+`custody_declaration_missing`/`custody_declaration_mismatch`. Role identifiers must
+differ case-insensitively; different labels do not prove independent people.
+Reference contents are not verified or fetched. Declared paths, hashes, lawful
+custody, source compatibility and runtime compatibility remain review material.
+
+Reports never authorize operation, even when every declaration matches:
+
+- `operation_status="unavailable"` and mandatory `operational_review_required`;
+- `kernel_identity_status="not_inspected"`;
+- `runtime_identity_status="not_queried"`;
+- `scientific_validation_status="not_performed"`.
+
+The configuration digest identifies supplied metadata bytes, not a kernel. Reports
+omit configuration paths, custody-role identifiers and evidence-reference contents.
+Raw configuration and validation errors may contain private input; callers must
+not publish them. The assessment returns stable codes without raw exception text.
+Reports reject contradictory identity/platform diagnostics and operational-ready
+claims. Inputs remain separately reviewable; matched declarations are not durable
+approval, cryptographic authority proof or current remote-revocation evidence.
+
+Preparation is pure and portable on Windows, where operational support remains
+false with `runtime_unavailable` in the report. `SpiceTimeSession`/`utc_to_et` retain
+their existing non-POSIX error boundary. No runtime/session code is changed.
+The candidate `naif0012.tls` and official NAIF source remain proposals, not supplied
+or approved inputs. Before any real local use, review must establish actual source/
+version, lawful custody, real SHA-256, custodian/verifier, private storage, intended
+runtime context and approval/revocation evidence. No scientific limitation closes.
+
+The #20 R1–R7 evidence/harness preparation is a separate PR. This module does not
+change reference fixtures, approve tolerances, execute references or permit D2-01.
+
 ### Reference evidence and downstream gates
 
 `tests/fixtures/time_reference_cases.json` retains pending R1–R6 metadata, not
