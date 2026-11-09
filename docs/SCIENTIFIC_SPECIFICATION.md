@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-Alice In Orbitland is an environmental decision-support prototype for lunar sites, initially south-polar. It must distinguish physical environmental measurements, data quality, mission suitability, and touchdown success probability. Only the first two input-validation capabilities are implemented in this increment; no environmental quantity is currently calculated.
+Aurora is an environmental decision-support prototype for lunar sites (developed by Team Alice in Orbitland), initially south-polar. It must distinguish physical environmental measurements, data quality, mission suitability, and touchdown success probability. Only the first two input-validation capabilities are implemented in this increment; no environmental quantity is currently calculated.
 
 ## Baseline conventions
 

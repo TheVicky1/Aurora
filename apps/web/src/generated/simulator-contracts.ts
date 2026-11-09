@@ -44,7 +44,7 @@ export type Warnings = string[];
 /**
  * Catalog of canonical request and response contracts. Each top-level field names one HTTP payload model; the catalog itself is not sent over HTTP.
  */
-export interface AliceInOrbitlandSimulatorAPIContractCatalog {
+export interface AuroraSimulatorAPIContractCatalog {
   capability_response: CapabilityResponse;
   capability_unavailable_response: CapabilityUnavailableResponse;
   health_response: HealthResponse;

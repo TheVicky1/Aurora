@@ -1,1 +1,1 @@
-"""Alice In Orbitland scientific simulation service."""
+"""Aurora scientific simulation service."""

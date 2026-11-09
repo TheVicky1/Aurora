@@ -414,7 +414,7 @@
     "capability_response",
     "capability_unavailable_response"
   ],
-  "title": "Alice In Orbitland Simulator API contract catalog",
+  "title": "Aurora Simulator API contract catalog",
   "type": "object",
   "x-contract-version": 1
 }

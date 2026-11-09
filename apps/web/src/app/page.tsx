@@ -138,7 +138,7 @@ export default function MissionConfigurationPage() {
   return (
     <main className="shell">
       <header className="hero">
-        <p className="eyebrow">Alice In Orbitland · D3-03</p>
+        <p className="eyebrow">Aurora · Team Alice in Orbitland · D3-03</p>
         <h1>Mission configuration</h1>
         <p>Configure a reproducible request. This interface does not calculate terrain, SPICE, or mission results in the browser.</p>
       </header>

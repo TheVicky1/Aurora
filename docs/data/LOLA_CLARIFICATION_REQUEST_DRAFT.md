@@ -6,7 +6,7 @@
 
 Hello Dr. Mazarico,
 
-We are building a student research prototype that will locally evaluate terrain-dependent solar and Earth visibility at lunar south-polar sites. Before acquiring the products below, we would appreciate confirmation of the following. We will not mirror, publish, or serve raster payloads unless you identify permission to do so.
+We are building Aurora, a research prototype developed by Team Alice in Orbitland that will locally evaluate terrain-dependent solar and Earth visibility at lunar south-polar sites. Before acquiring the products below, we would appreciate confirmation of the following. We will not mirror, publish, or serve raster payloads unless you identify permission to do so.
 
 - Site01 / Connecting Ridge `Site01_final_adj_5mpp_*` suite (product 78)
 - `LDEM_80S_80MPP_ADJ` and associated count/effective-resolution/error products (product 90)
@@ -22,4 +22,4 @@ We have inspected metadata only and will keep the raw source immutable, with che
 
 Regards,
 
-Alice In Orbitland team
+Team Alice in Orbitland (Project Aurora)
