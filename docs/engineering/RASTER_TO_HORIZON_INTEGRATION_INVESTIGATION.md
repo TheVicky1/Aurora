@@ -125,7 +125,7 @@ reviewed windowed/statistical design is required before production ingestion
 | Identify | Existence, optional exact size/SHA-256, source URL, and version are checked. | Structured integrity findings (`validate_integrity`). |
 | Inspect/validate | Manifest, D1-03, optional uncertainty and multiscale checks execute. | `PipelineReport` findings and coverage. |
 | Register | No fatal report/manifest errors are accepted. | In-memory manifest or `RegistryError`. |
-| Report | Absolute paths are stripped from finding observations. | JSON-ready local report. |
+| Report | `PipelineReport.to_dict()` removes only observation keys named `path`. Absolute `storage_reference` values and paths embedded in open-failure messages can remain. | JSON-ready local report; it is not a complete redaction boundary. |
 
 `TerrainDatasetManifest` includes identity, spatial/file/scientific/provenance/
 governance metadata and `synthetic` (`data_validation/manifests.py`). Its
@@ -173,12 +173,24 @@ and metres above the 1,737,400 m reference sphere (`contracts.py::LunarCoordinat
 clockwise from north. Distances are metres along the reference-sphere arc and
 are independently reconstructed by the engine.
 
+The current contract is non-negative: `LunarCoordinate.height_m` rejects values
+below zero, request validation requires a non-negative observer height, and
+`apparent_elevation_deg` rejects negative terrain elevation. Consequently, a
+future adapter must reject a dataset or sample that requires signed elevation
+below the reference sphere unless a separate contract-and-geometry decision
+changes that rule. Supporting signed heights is not proposed or authorized here.
+
 `COMPLETE` needs endpoint-inclusive positions over `(0, maximum_distance_m]`,
 continuous support from zero through endpoint, no missing/invalid samples or
 intervals, and an evaluated extent matching verified support
 (`HorizonEngine._has_complete_evidence`). Otherwise known data is `PARTIAL` and
 provisional; unknown/no valid data is `UNKNOWN` without an angle; malformed
-support is `INVALID` (`HorizonEngine._calculate_direction`). Tests cover gaps,
+support metadata is rejected with `HorizonRequestError` by
+`HorizonEngine._validate_support`, rather than returned as a direction result.
+An explicitly declared `CoverageState.INVALID`, or a direction with no valid
+samples after invalid distance/bearing evidence, can produce an `INVALID`
+direction result in `HorizonEngine._calculate_direction`. Adapter callers must
+handle `HorizonRequestError` separately. Tests cover gaps,
 endpoints, wrong bearings, longitude wraparound, polar behavior, uncertainty,
 and strict JSON in `tests/test_terrain_horizon.py`.
 
@@ -217,6 +229,7 @@ obtains a raster path or manifest.
 | Frame identity/time dependence | Literal `MOON_ME`; no realized transform. | Pin/verify compatible DE421 FK/PCK/ephemeris identity. |
 | Affine, row direction, pixel centre/corner | Coefficients are inspected, not sampled. | Test acquired-file inverse mapping and pixel convention. |
 | Datum, sign, and elevation units | Manifest/tag fields are informational. | Prove compatibility with D1-05 reference sphere; fail closed otherwise. |
+| Signed elevation below the reference sphere | Existing coordinate and geometry contracts reject negative height. | Reject such input unless a separate contract/geometry decision authorizes it; test negative-height rejection and any future signed-height policy explicitly. |
 | Antimeridian and poles | D1-05 spherical cases are tested. | Independently define projected-raster/pole conversion behavior. |
 | Resampling, nodata, edges, seams | Provider-controlled but absent. | Versioned method; no interpolation across gaps; emit missing intervals. |
 | Raster resolution vs ray interval | Native resolution is provenance only. | Define supported interval/effective-resolution rule and limitations. |
@@ -287,6 +300,9 @@ Use generated synthetic GeoTIFFs only:
 7. Aligned uncertainty sampling; unavailable uncertainty remains null.
 8. Full manifest-resolution-to-horizon integration while retaining all existing
    D1-05 regression tests unchanged.
+9. Negative-height rejection under the current contract; if signed elevations
+   are ever proposed, separately review and test their coordinate, geometry, and
+   uncertainty semantics before permitting them.
 
 ### Scientific validation
 
