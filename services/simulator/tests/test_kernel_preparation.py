@@ -146,6 +146,73 @@ def assert_unavailable(report):
     assert report.blockers == tuple(sorted(set(report.blockers)))
 
 
+def governance(context, *, status="pending", permissions=None, lifecycle=None):
+    """Build synthetic governance metadata only; it never describes real custody."""
+    kernel = context["manifest"]["kernels"][0]
+    evidence = {
+        "schema_version": 1,
+        "custody_reference": "fixture-custody",
+        "status": status,
+        "custodian": None,
+        "independent_verifier": None,
+        "acquisition_source_url": None,
+        "supplied_at_utc": None,
+        "byte_size": None,
+        "custodian_sha256": None,
+        "custody_chain_reference": None,
+        "restricted_evidence_channel_reference": None,
+        "independently_verified_at_utc": None,
+        "independent_verifier_sha256": None,
+        "verification_reference": None,
+    }
+    if status in {"supplied", "independently_verified"}:
+        evidence.update(
+            custodian="fixture-custodian",
+            independent_verifier="fixture-verifier",
+            acquisition_source_url=kernel["source_url"],
+            supplied_at_utc="2026-01-01T11:00:00Z",
+            byte_size=47,
+            custodian_sha256=kernel["sha256"],
+            custody_chain_reference="fixture-no-transfer",
+            restricted_evidence_channel_reference="fixture-channel",
+        )
+    if status == "independently_verified":
+        evidence.update(
+            independently_verified_at_utc="2026-01-01T11:30:00Z",
+            independent_verifier_sha256=kernel["sha256"],
+            verification_reference="fixture-not-independent-evidence",
+        )
+    operations = {
+        "schema_version": 1,
+        "authority_reference": None,
+        "acquisition_or_supply": "deferred",
+        "private_storage": "deferred",
+        "integrity_inspection": "deferred",
+        "ephemeral_snapshot": "deferred",
+        "native_loading": "deferred",
+        "scientific_execution": "deferred",
+    }
+    if permissions:
+        operations.update(permissions)
+    accountability = {
+        "schema_version": 1,
+        "revocation_owner": None,
+        "revocation_responsibility_reference": None,
+        "crash_residue_owner": None,
+        "crash_residue_inspection_reference": None,
+        "cleanup_owner": None,
+        "cleanup_responsibility_reference": None,
+    }
+    if lifecycle:
+        accountability.update(lifecycle)
+    return {
+        "schema_version": 1,
+        "custody_evidence": evidence,
+        "operation_permissions": operations,
+        "lifecycle": accountability,
+    }
+
+
 def test_matched_declarations_never_authorize_or_verify_operation(context):
     """A syntactically complete plan is not approved custody or kernel identity."""
     report = assess_preparation(**arguments(context))
@@ -164,6 +231,153 @@ def test_completely_missing_preparation_reports_every_missing_input(context):
     assert {"configuration_missing", "manifest_missing", "approval_missing"} <= set(report.blockers)
     assert report.matched_records is None
     assert report.custody_declaration_matched is False
+
+
+@pytest.mark.parametrize(
+    "status,expectation",
+    [
+        ("pending", "pending"),
+        ("supplied", "supplied"),
+        ("independently_verified", "independently_verified"),
+    ],
+)
+def test_governance_evidence_stages_are_auditable_but_never_operational(
+    context, status, expectation
+):
+    """Pending or complete synthetic declarations retain the unavailable boundary."""
+    context["configuration"]["governance"] = governance(context, status=status)
+    if status != "independently_verified":
+        context["configuration"]["custody"] = None
+    report = assess_preparation(**arguments(context))
+    assert report.governance_status == expectation
+    assert_unavailable(report)
+
+
+def test_pending_governance_represents_selected_roles_or_partial_evidence(context):
+    """K-C can retain no roles, selected roles, or incomplete supplied facts honestly."""
+    value = governance(context)
+    evidence = value["custody_evidence"]
+    evidence.update(custodian="fixture-custodian", independent_verifier="fixture-verifier")
+    context["configuration"]["custody"] = None
+    context["configuration"]["governance"] = value
+    assert assess_preparation(**arguments(context)).governance_status == "pending"
+    evidence["custodian_sha256"] = context["manifest"]["kernels"][0]["sha256"]
+    assert assess_preparation(**arguments(context)).governance_status == "pending"
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda value: value["custody_evidence"].update(
+            custodian="fixture-verifier", independent_verifier="fixture-verifier"
+        ),
+        lambda value: value["custody_evidence"].update(
+            independently_verified_at_utc="2026-01-01T11:30:00Z",
+            independent_verifier_sha256=None,
+        ),
+        lambda value: value["custody_evidence"].update(
+            status="independently_verified",
+            independently_verified_at_utc="2026-01-01T11:30:00Z",
+            independent_verifier_sha256="0" * 64,
+            verification_reference="fixture-verification",
+        ),
+    ],
+    ids=["same-roles", "incomplete-verification", "digest-mismatch"],
+)
+def test_invalid_event_evidence_is_not_relabelled_as_pending(context, mutate):
+    """Contradictory role or digest claims are invalid rather than silently deferred."""
+    value = governance(context, status="independently_verified")
+    mutate(value)
+    context["configuration"]["custody"] = None
+    context["configuration"]["governance"] = value
+    report = assess_preparation(**arguments(context))
+    assert "configuration_invalid" in report.blockers
+    assert report.governance_status == "not_declared"
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("acquisition_source_url", "http://example.invalid/not-secure"),
+        ("byte_size", 0),
+        ("byte_size", 1.0),
+        ("restricted_evidence_channel_reference", "/private/channel"),
+    ],
+    ids=["non-https-source", "zero-byte-size", "float-byte-size", "private-channel-path"],
+)
+def test_event_evidence_rejects_invalid_future_facts(context, field, value):
+    """A pending state preserves absence, never malformed evidence or a private path."""
+    declaration = governance(context, status="supplied")
+    declaration["custody_evidence"][field] = value
+    context["configuration"]["custody"] = None
+    context["configuration"]["governance"] = declaration
+    report = assess_preparation(**arguments(context))
+    assert "configuration_invalid" in report.blockers
+
+
+def test_permitted_operations_need_an_explicit_authority_reference(context):
+    """A completed custody claim cannot make an operation permission implicit."""
+    declaration = governance(
+        context,
+        status="independently_verified",
+        permissions={"native_loading": "permitted"},
+    )
+    context["configuration"]["governance"] = declaration
+    report = assess_preparation(**arguments(context))
+    assert "configuration_invalid" in report.blockers
+
+
+def test_accountability_owner_and_reference_are_indivisible(context):
+    """A named cleanup owner without an opaque procedure reference is invalid."""
+    declaration = governance(
+        context,
+        lifecycle={"cleanup_owner": "fixture-cleanup"},
+    )
+    context["configuration"]["custody"] = None
+    context["configuration"]["governance"] = declaration
+    report = assess_preparation(**arguments(context))
+    assert "configuration_invalid" in report.blockers
+
+
+def test_one_declared_permission_cannot_imply_other_operations_or_enable_runtime(context):
+    """A permission is individual and needs verified evidence, a binding and authority."""
+    value = governance(
+        context,
+        status="independently_verified",
+        permissions={
+            "authority_reference": "fixture-permission",
+            "integrity_inspection": "permitted",
+        },
+    )
+    context["configuration"]["governance"] = value
+    report = assess_preparation(**arguments(context))
+    assert_unavailable(report)
+    assert value["operation_permissions"]["native_loading"] == "deferred"
+    assert value["operation_permissions"]["scientific_execution"] == "deferred"
+
+
+def test_permitted_operation_needs_verified_evidence_and_lifecycle_accountability(context):
+    """No permission declaration bypasses evidence or snapshot/load cleanup ownership."""
+    value = governance(
+        context,
+        permissions={"authority_reference": "fixture-permission", "native_loading": "permitted"},
+    )
+    context["configuration"]["custody"] = None
+    context["configuration"]["governance"] = value
+    report = assess_preparation(**arguments(context))
+    assert "configuration_invalid" in report.blockers
+
+    value = governance(
+        context,
+        status="independently_verified",
+        permissions={
+            "authority_reference": "fixture-permission",
+            "ephemeral_snapshot": "permitted",
+        },
+    )
+    context["configuration"]["governance"] = value
+    report = assess_preparation(**arguments(context))
+    assert "configuration_invalid" in report.blockers
 
 
 @pytest.mark.parametrize(
