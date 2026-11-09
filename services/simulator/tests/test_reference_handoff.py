@@ -243,6 +243,88 @@ def test_inconsistent_harness_result_is_contained(cases, monkeypatch):
     assert str(caught.value) == "worker_protocol_error"
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("PRIVATE-INTERNAL-FAILURE"),
+        ValueError("PRIVATE-INTERNAL-FAILURE"),
+        KernelTimeError("runtime_unavailable"),
+    ],
+    ids=["runtime", "value", "unexpected-domain"],
+)
+def test_harness_exception_is_sanitized(cases, monkeypatch, error):
+    """Unexpected internal failures cannot expose private exception details."""
+    from simulator.ephemeris import reference_handoff
+
+    def broken(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(reference_handoff, "_exercise_reference_case", broken)
+    with pytest.raises(KernelTimeError) as caught:
+        _exercise_prepared_reference(
+            cases[2], **fixture_inputs(cases[2]), session_factory=DoubleSession
+        )
+    assert str(caught.value) == "worker_protocol_error"
+
+
+@pytest.mark.parametrize("factory", [None, {}, 1, False])
+def test_noncallable_factory_is_invalid_input(cases, factory):
+    """Reject invalid fixture configuration before entering the harness."""
+    with pytest.raises(KernelTimeError) as caught:
+        _exercise_prepared_reference(cases[2], **fixture_inputs(cases[2]), session_factory=factory)
+    assert str(caught.value) == "invalid_input"
+
+
+def test_legitimate_cleanup_abort_remains_an_engineering_failure(cases):
+    """Result binding must preserve an honest partial ledger after failed cleanup."""
+
+    def factory():
+        return DoubleSession(cleanup_error=RuntimeError("PRIVATE-CLEANUP"))
+
+    prepared, result = _exercise_prepared_reference(
+        cases[5], **fixture_inputs(cases[5]), session_factory=factory
+    )
+    assert_gates(prepared, result)
+    assert result.attempted_count == 1 and result.planned_attempt_count == 20
+    assert result.attempts[0].error_code == "cleanup_failed"
+    assert result.status == "engineering_failed" and "PRIVATE" not in result.model_dump_json()
+
+
+@pytest.mark.parametrize("mutation", ["rule", "original-offset", "repetitions"])
+def test_valid_but_unrelated_harness_report_is_rejected(cases, monkeypatch, mutation):
+    """A schema-valid internal report must still match the exact requested inputs."""
+    from simulator.ephemeris import reference_handoff
+    from simulator.ephemeris.reference_execution import _exercise_reference_case
+    from simulator.ephemeris.reference_results import EngineeringRunReport
+
+    case = cases[5] if mutation == "repetitions" else cases[2]
+    standalone_case = case
+    if mutation == "repetitions":
+        standalone_case = type(case).model_validate(
+            case.model_copy(update={"planned_repetitions": 2}).model_dump()
+        )
+    result = _exercise_reference_case(
+        standalone_case, rule=rule_for(standalone_case), session_factory=DoubleSession
+    )
+    fields = result.model_dump()
+    if mutation == "rule":
+        fields["rule"]["absolute_tolerance_seconds"] = 123.0
+    elif mutation == "original-offset":
+        fields["attempts"][1]["original_input"] = case.input_utc[0]
+    else:
+        # A ledger alone cannot authenticate its case fingerprint; the handoff
+        # must check the exact supplied case rather than merely matching hashes.
+        from simulator.ephemeris.reference_results import model_digest
+
+        fields["rule"]["case_model_sha256"] = model_digest(case)
+        fields["assessment"]["case_model_sha256"] = model_digest(case)
+    unrelated = EngineeringRunReport.model_validate(fields)
+    monkeypatch.setattr(reference_handoff, "_exercise_reference_case", lambda *a, **k: unrelated)
+    with pytest.raises(KernelTimeError) as caught:
+        _exercise_prepared_reference(case, **fixture_inputs(case), session_factory=DoubleSession)
+    assert str(caught.value) == "worker_protocol_error"
+
+
 def test_engineering_match_cannot_activate_production(cases, monkeypatch):
     """Complete metadata and a synthetic match never start native/runtime I/O."""
     import builtins

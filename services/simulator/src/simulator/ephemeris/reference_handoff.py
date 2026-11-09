@@ -7,7 +7,11 @@ The fixture factory is trusted test code, not a plugin or production backend.
 
 from __future__ import annotations
 
-from simulator.ephemeris.reference_evidence import ReferenceCase, ReferenceContextDeclaration
+from simulator.ephemeris.reference_evidence import (
+    ReferenceCase,
+    ReferenceContextDeclaration,
+    assess_reference_case,
+)
 from simulator.ephemeris.reference_execution import _DoubleFactory, _exercise_reference_case
 from simulator.ephemeris.reference_results import (
     EngineeringRule,
@@ -46,6 +50,8 @@ def _exercise_prepared_reference(
     try:
         if type(case) is not ReferenceCase or type(context) is not ReferenceContextDeclaration:
             raise ValueError("typed case/context required")
+        if not callable(session_factory):
+            raise ValueError("trusted fixture factory required")
         case = ReferenceCase.model_validate(case.model_dump(warnings="error"))
         context = ReferenceContextDeclaration.model_validate(context.model_dump(warnings="error"))
         if source is not None:
@@ -101,10 +107,22 @@ def _exercise_prepared_reference(
             raise ValueError("fixture rule binding mismatch")
     except Exception:
         raise KernelTimeError("invalid_input") from None
-    result = _exercise_reference_case(case, rule=rule, session_factory=session_factory)
-    # Preserve the exact declared context, without claiming actual runtime
-    # provenance or removing any scientific blocker from either report.
     try:
+        result = _exercise_reference_case(case, rule=rule, session_factory=session_factory)
+        if type(result) is not EngineeringRunReport:
+            raise ValueError("typed engineering result required")
+        result = EngineeringRunReport.model_validate(result.model_dump(warnings="error"))
+        if (
+            result.rule != rule
+            or result.assessment != assess_reference_case(case)
+            or any(
+                attempt.original_input != case.input_utc[attempt.input_index]
+                for attempt in result.attempts
+            )
+        ):
+            raise ValueError("exact requested engineering inputs required")
+        # Only after verifying the standalone result, preserve the exact declared
+        # context without claiming runtime provenance or removing scientific gates.
         fields = result.model_dump(warnings="error")
         fields["assessment"] = prepared.reference_assessment
         result = EngineeringRunReport.model_validate(fields)

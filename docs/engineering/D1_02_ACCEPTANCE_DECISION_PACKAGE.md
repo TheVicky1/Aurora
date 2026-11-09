@@ -185,6 +185,14 @@ Missing, malformed, drifted or unexpected inputs give sanitized `invalid_input`
 before any factory call. Current source independence gaps remain visible even if
 an unverified source declaration is supplied.
 
+Before attaching declared context, the handoff independently revalidates the
+returned engineering ledger and requires the exact requested rule, standalone
+assessment and original timestamp strings, including offsets. A schema-valid
+ledger using a different tolerance or equivalent-but-replaced offset is rejected.
+Unexpected harness exceptions and broken returned results give sanitized
+`worker_protocol_error`; honest engineering failure/cleanup-abort ledgers remain
+failures rather than being converted to successful results.
+
 Both returned reports keep scientific `not_executed`/`not_established`; the
 preparation report keeps zero actual attempts and all mandatory blockers. The
 engineering report may record **fixture** attempts/matches only. The immutable pair
