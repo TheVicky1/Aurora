@@ -160,7 +160,8 @@ def test_binding_drift_fails_before_factory(cases, mutation):
     elif mutation == "context":
         args["context"] = args["context"].model_copy(update={"platform": "changed-platform"})
     else:
-        args["context"] = context_declaration()
+        # Keep the kernel matching so only context completeness can reject this.
+        args["context"] = args["context"].model_copy(update={"platform": None})
         args["frozen_tolerance"] = FrozenToleranceDeclaration(
             **tolerance_fields(case, args["context"], args["source"])
         )
