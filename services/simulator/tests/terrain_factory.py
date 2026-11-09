@@ -43,6 +43,7 @@ def write_raster(
         dataset.write(values, 1)
         dataset.update_tags(
             SYNTHETIC="true",
+            SYNTHETIC_COORDINATE_MODEL="AURORA_SYNTHETIC_LON_LAT_DEG_V1",
             GENERATOR_VERSION="d1-03",
             AREA_OR_POINT="Area",
             LAYER_ROLE=role,
