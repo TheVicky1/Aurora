@@ -210,3 +210,55 @@ retains K-C deferral for every real-kernel operation. The
 [latest #20 disposition](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6734255226)
 retains the unapproved scientific choices and execution gate. Software hardening
 does not supersede either restriction or satisfy issue closure.
+
+## Software-only custody-governance model
+
+This section records an internal schema design for future evidence. It does not
+record a real acquisition, grant an operation, create an approval record, or alter
+the current **K-C** deferral.
+
+The records deliberately have different ownership:
+
+| Concern | Existing or focused record | Meaning | Current state |
+|---|---|---|---|
+| Approved kernel/runtime identity, approval validity and revocation status | `KernelRecord`, `KernelApprovalRecord`, `TrustedApprovalConfiguration` | Reviewed identity and trusted-record lifecycle | No real record exists |
+| Event evidence | `CustodyEvidence` | Custodian supply facts and a separately recomputed verifier digest | `pending` |
+| Bound custody declaration | `CustodyDeclaration` | Binds reviewed manifest/kernel/runtime identity to event roles and opaque references | Absent under K-C |
+| Individual operation decisions | `OperationPermissions` | Six explicit declared states: acquisition/supply, storage, inspection, snapshot, native loading and scientific execution | All `deferred` |
+| Operational accountability | `LifecycleAccountability` | Opaque owner/procedure references for revocation, crash-residue inspection and cleanup | Unassigned |
+
+`CustodyEvidence` has one evidence progression, not an authorization state
+machine. `pending` can honestly represent no selected roles, selected roles without
+an acquisition, or incomplete supplied facts. `supplied` requires complete
+custodian-side source, time, size, digest, role, chain and restricted-channel
+metadata. `independently_verified` additionally requires a second digest,
+verification time and opaque verification reference; both digests must match.
+The two role identifiers must be distinct for each event. A PR approval is not a
+digest recomputation.
+
+The duplicate-looking digest fields have distinct provenance: the custodian's
+observation and the independent verifier's recomputation. They become bound to the
+already-existing approved kernel identity only when a `CustodyDeclaration` is
+present. They are not competing sources of truth and do not make a hash an
+authorization.
+
+`OperationPermissions` is separate on purpose. A permission declaration requires
+an opaque authority reference and, when any operation is marked `permitted`,
+independently verified event evidence. It is still metadata only: no production
+code consumes this record to select a backend, open a path, create a snapshot or
+perform a conversion. Snapshot permission additionally requires crash-residue and
+cleanup accountability; native loading or scientific execution additionally require
+revocation accountability. Existing approval validity/revocation data remain owned
+by the approval/trust models rather than copied here.
+
+`PreparationConfiguration.governance` is optional for compatibility with accepted
+v1 configuration records. Its absence is represented as `not_declared`; a supplied
+governance record exposes only the derived evidence stage in a preparation report.
+Every preparation report remains `operation_status="unavailable"`,
+`kernel_identity_status="not_inspected"`, `runtime_identity_status="not_queried"`,
+and `scientific_validation_status="not_performed"`.
+
+Restricted hashes, actual sources, custody-chain contents, private paths, private
+approval records, credentials and payloads are never committed to this repository,
+published in CI, or included in public reports. Test values are explicitly
+synthetic non-kernel metadata.
