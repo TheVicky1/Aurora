@@ -1,9 +1,9 @@
-# D1-02 acceptance decision package — proposed revision 1
+# D1-02 acceptance decision package — proposed revision 2
 
 Status: **PROPOSED; operational use and scientific acceptance remain blocked.**
 Prepared against accepted `main` at
-`44c61464967e09468da7ae23bd2dbe42ca7314d0`, including merged PRs #31, #32 and
-#33. This document requests specific remaining decisions; it records no approval,
+`40a00801f6b00da8a09e907cdb6c00a0384d2faa`, including merged PRs #31–#35.
+This document requests specific remaining decisions; it records no scientific approval,
 actual kernel identity, private record, execution result or scientific acceptance.
 
 Authority and closure requirements:
@@ -11,6 +11,27 @@ Authority and closure requirements:
 and [Vicky's #20 checklist](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6726729004).
 Ordinary D1-02 engineering/PR ownership is delegated; external custody, activation,
 scientific execution and final maintainer acceptance are separate gates.
+
+## Current maintainer disposition — custody deferred, science undecided
+
+[Vicky's latest #19 instruction](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6734254171)
+explicitly retains **K-C deferral**. No person is authorized yet to acquire,
+supply, store, inspect, snapshot, load or execute any real SPICE kernel. K1–K3
+remain blocked/pending until the concrete external facts and operation permissions
+are supplied. K-A/K-B below are future alternatives, not current permissions.
+
+[Vicky's latest #20 instruction](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6734255226)
+does not approve or freeze any R1–R7 scientific source, expectation/property,
+precision, tolerance, R5 approach/error budget, runtime/platform scope or execution
+authorization. Those remain proposed or deferred pending explicit independent
+scientific review and maintainer decisions. Software-only evidence models,
+engineering tests, research, documentation and focused PRs remain delegated.
+
+PRs #34 and #35 are merged engineering work. Their approvals do not override these
+explicit deferrals, establish real evidence, close #19/#20 or authorize D2-01.
+Separate real-input permissions, scientific execution and eventual independent
+Level 3/D1-02 team acceptance remain required. Reported matches from doubles and
+metadata fingerprints cannot clear any of those gates.
 
 ## 1. What is already delivered
 
@@ -21,6 +42,8 @@ scientific execution and final maintainer acceptance are separate gates.
 | #31 | Dormant secure snapshot/native backend; production backend remains unavailable |
 | #32 | Source/tolerance declarations and deterministic blocked preparation plans |
 | #33 | Separate engineering-double result ledgers, comparisons and private orchestration |
+| #34 | Bound preparation/engineering handoff, reviewed software fixes and proposed acceptance decision package |
+| #35 | Dormant snapshot namespace/privacy and post-load validation hardening |
 
 No item establishes actual custody, a scientifically approved tolerance or real
 reference execution. #19/#20 remain open. #21–#23 retain predecessor gates;
@@ -28,7 +51,8 @@ neither this package nor its merge authorizes their implementation or acceptance
 
 ## 2. Decision K — source, custody and permissions (#19)
 
-Please select **K-A**, **K-B** or **K-C** explicitly:
+**Current disposition: K-C remains in force.** Any future move to K-A/K-B requires
+an explicit replacement decision and separate operation permissions:
 
 - **K-A (recommended if available):** Vicky names a custodian to supply an already
   lawfully held exact LSK copy, with an independent verifier.
@@ -167,7 +191,7 @@ fingerprints, and updated linked R6 targets. The R4 equivalent-offset counterpar
 must be reviewed explicitly. Do not silently rewrite the current catalog or count
 one observation twice as two separately executed mandatory cases.
 
-## 5. Software handoff implemented in this PR
+## 5. Accepted software handoff (#34)
 
 `simulator.ephemeris.reference_handoff._exercise_prepared_reference` joins the
 accepted preparation and engineering-double layers using copied/revalidated inputs:
