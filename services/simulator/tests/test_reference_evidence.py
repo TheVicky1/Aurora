@@ -527,12 +527,19 @@ def test_case_specific_input_and_control_shapes_are_checked(raw, index):
         parse_reference_catalog(json.dumps(raw).encode())
 
 
-@pytest.mark.parametrize("count", [True, 1.0, 0, -1, 101])
-def test_planned_repetition_counts_are_strict_and_bounded(raw, count):
-    """Planned work is bounded and cannot use coerced or invalid counts."""
+@pytest.mark.parametrize("count", [True, 1.0, 0, -1, 9, 11, 101])
+def test_r6_repetition_count_is_strict_and_fixed_by_the_reviewed_plan(raw, count):
+    """R6 cannot silently reduce, expand or coerce its ten-session plan."""
     raw["cases"][5]["planned_repetitions"] = count
     with pytest.raises(runtime.KernelTimeError):
         parse_reference_catalog(json.dumps(raw).encode())
+
+
+def test_persisted_r6_assessment_cannot_rewrite_the_reviewed_repeat_count(catalog):
+    """A copied assessment cannot report a complete-looking shorter R6 plan."""
+    report = assess_reference_case(catalog.cases[5])
+    with pytest.raises(ValidationError, match="exactly ten"):
+        ReferenceAssessment.model_validate(report.model_dump() | {"planned_repetitions": 9})
 
 
 def test_unknown_rfc3339_offset_is_not_silently_treated_as_verified_utc(raw):

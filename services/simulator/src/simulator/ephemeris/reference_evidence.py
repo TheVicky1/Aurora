@@ -197,8 +197,8 @@ class ReferenceCase(VersionedRecord):
             raise ValueError("unexpected negative scenarios")
         if self.case_id != "R6" and self.planned_repetitions != 1:
             raise ValueError("repeatability plan belongs to R6")
-        if self.case_id == "R6" and self.planned_repetitions < 2:
-            raise ValueError("repeatability needs multiple planned attempts")
+        if self.case_id == "R6" and self.planned_repetitions != 10:
+            raise ValueError("R6 requires exactly ten planned attempts per input")
         return self
 
 
@@ -389,8 +389,8 @@ class ReferenceAssessment(VersionedRecord):
                 raise ValueError("distinct repetition targets required")
             if self.case_id != "R6" and self.planned_repetitions != 1:
                 raise ValueError("repetition scope mismatch")
-            if self.case_id == "R6" and self.planned_repetitions < 2:
-                raise ValueError("repeatability plan missing")
+            if self.case_id == "R6" and self.planned_repetitions != 10:
+                raise ValueError("R6 requires exactly ten planned attempts per input")
         context_problems = {
             "runtime_context_missing",
             "runtime_context_incomplete",

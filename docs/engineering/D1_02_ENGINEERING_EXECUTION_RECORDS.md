@@ -124,8 +124,9 @@ are not an operating-system security boundary.
 1. Revalidate typed case/rule, including serialization warnings, and check binding
    before invoking the factory. Invalid inputs give sanitized `invalid_input`.
 2. Expand the accepted schedule in original input order, then repetition order.
-   R1/R2 have one attempt, R3/R4/R5 two, current R6 twenty and R7 six. The accepted
-   maximum R6 plan is 100 per input, or 200 total. No silent truncation occurs.
+   R1/R2 have one attempt, R3/R4/R5 two, R6 exactly twenty (ten fresh sessions
+   per input) and R7 six. The catalog and persisted assessment reject any other
+   R6 count; no silent truncation or count change is permitted.
 3. Create a fresh double per ordinal. Retain all object references for the run to
    prevent Python object-ID recycling from creating false reuse matches. Reusing
    an object gives `session_consumed`, with no second conversion or close call.
