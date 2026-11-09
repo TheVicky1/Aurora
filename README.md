@@ -160,7 +160,7 @@ flowchart TD
         TwoPerson["Two-Person Engineering Governance\n(Custodian + Verifier Model)"]
     end
 
-    Validator -->|HTTP / JSON (Canonical UTC)| API
+    Validator -->|HTTP / JSON - Canonical UTC| API
     PydanticModels -.->|Export Schema| JSONSchema
     ValidationPipeline -.->|Inspect Manifests| Quarantine
     EphemerisBridge -.->|Governed Activation| TwoPerson
