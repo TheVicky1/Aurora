@@ -83,6 +83,17 @@ and not group/other writable, except a root-owned sticky directory such as `/tmp
 The root/current user and operating system remain trusted. ACLs, privileged local
 attackers and network filesystems with weaker semantics are not supported claims.
 
+The shared D1-02 record reader explicitly hands ownership to each newly opened
+child descriptor before closing the previous directory. Until stream construction
+succeeds it also retains ownership of the raw file descriptor. Failed construction,
+metadata/read/stream-close errors and final descriptor-close errors cannot return
+bytes; remaining owned descriptors are still offered cleanup. Filesystem failures
+are translated to sanitized `BoundaryFailure` codes without chained private
+diagnostics; existing callers translate these to their accepted domain errors.
+Reported close failures are not retried on a potentially reused descriptor number.
+Tests inject failures after real test-descriptor closure; an OS that fails to
+release a descriptor has not provided a cleanup guarantee, and no success is claimed.
+
 The caller provisions the private scratch parent; there is no implicit working
 directory, environment-selected scratch root or permission-widening fallback.
 Directories are created exclusively with random `aurora-time-<uuid>` names and
@@ -193,3 +204,9 @@ requires approved independent references, frozen tolerances and real execution.
 Only reviewed scientific/team acceptance can complete D1-02. D2-01 remains gated,
 including #21's later separate documentation reconciliation. D2-04, public API,
 `MOON_ME`, D1-03/04/05, dependencies, CI, frontend and scoring are unchanged.
+
+The [latest #19 disposition](https://github.com/TheVicky1/Aurora/issues/19#issuecomment-6734254171)
+retains K-C deferral for every real-kernel operation. The
+[latest #20 disposition](https://github.com/TheVicky1/Aurora/issues/20#issuecomment-6734255226)
+retains the unapproved scientific choices and execution gate. Software hardening
+does not supersede either restriction or satisfy issue closure.

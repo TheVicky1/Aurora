@@ -325,15 +325,19 @@ def read_local(path: str, *, limit: int, missing: str) -> bytes:
     """
     require_secure_platform()
     fd = None
+    file_fd = None
     try:
         components = absolute_components(path)
         fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
         for component in components[:-1]:
             child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-            os.close(fd)
+            previous = fd
             fd = child
+            os.close(previous)
         file_fd = os.open(components[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
-        with os.fdopen(file_fd, "rb") as handle:
+        handle = os.fdopen(file_fd, "rb")
+        file_fd = None  # The stream owns it only after successful construction.
+        with handle:
             metadata = os.fstat(handle.fileno())
             if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
                 raise BoundaryFailure("path_invalid")
@@ -341,13 +345,20 @@ def read_local(path: str, *, limit: int, missing: str) -> bytes:
             if len(data) > limit:
                 raise BoundaryFailure("path_invalid")
             return data
-    except FileNotFoundError as exc:
-        raise BoundaryFailure(missing) from exc
-    except (OSError, ValueError) as exc:
-        raise BoundaryFailure("path_invalid") from exc
+    except FileNotFoundError:
+        raise BoundaryFailure(missing) from None
+    except (OSError, ValueError):
+        raise BoundaryFailure("path_invalid") from None
     finally:
-        if fd is not None:
-            os.close(fd)
+        failed = False
+        for owned in (file_fd, fd):
+            if owned is not None:
+                try:
+                    os.close(owned)
+                except OSError:
+                    failed = True
+        if failed:
+            raise BoundaryFailure("path_invalid") from None
 
 
 class VerifiedDeclarations(StrictModel):
