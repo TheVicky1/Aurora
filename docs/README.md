@@ -19,6 +19,7 @@ Read [the D1 milestone register](engineering/D1_MILESTONE_REGISTER.md) for the e
 | Decisions and their evidence | [decision log](DECISION_LOG.md) |
 | Public simulator models and API boundary | [simulator architecture](SIMULATOR_ARCHITECTURE.md), `services/simulator/src/simulator/contracts.py`, and `services/simulator/src/simulator/api/main.py` |
 | Coordinate, time, and frame conventions | [coordinate and time conventions](COORDINATE_AND_TIME_CONVENTIONS.md) |
+| D1-02 remaining custody/reference decisions | [acceptance decision package](engineering/D1_02_ACCEPTANCE_DECISION_PACKAGE.md) — proposed; real use and scientific acceptance remain blocked |
 | Mathematical assumptions | [mathematical methodology](MATHEMATICAL_METHODOLOGY.md), [scientific specification](SCIENTIFIC_SPECIFICATION.md), and [terrain horizon model](architecture/TERRAIN_HORIZON_MODEL.md) |
 | D1-03 raster validation | [terrain validation architecture](engineering/TERRAIN_VALIDATION_ARCHITECTURE.md), [validation rules](engineering/TERRAIN_VALIDATION_RULES.md), and [synthetic fixtures](engineering/SYNTHETIC_TERRAIN_FIXTURES.md) |
 | D1-04 local ingestion/registration | [terrain pipeline architecture](engineering/TERRAIN_PIPELINE_ARCHITECTURE.md), [manifest schema](engineering/TERRAIN_DATASET_MANIFEST_SCHEMA.md), and [registry](engineering/TERRAIN_DATASET_REGISTRY.md) |

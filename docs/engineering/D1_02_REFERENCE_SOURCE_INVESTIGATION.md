@@ -62,6 +62,15 @@ never verifies or accepts that declaration. No real frozen record is supplied.
 No numerical threshold is widened after seeing an execution failure; no execution
 occurs in this phase.
 
+### R5 follow-up research — conditional analytical property
+
+The [R5 analytical-bound proposal](D1_02_R5_ANALYTICAL_BOUND_PROPOSAL.md), inspected
+2026-11-09, derives a conditional interval bound from IERS leap evidence and NAIF's
+documented TT/TDB model. It is an independently reviewable derivation, not a new
+published numerical oracle. Actual constants, an execution error budget and the
+evidence-category decision remain unresolved. No fixture or scientific acceptance
+status changes; the original R5 numerical evidence gap remains visible.
+
 ## Required review before scientific execution
 
 1. Select exact mandatory inputs and reviewed source revision/location/precision.
