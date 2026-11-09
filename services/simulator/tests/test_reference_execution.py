@@ -414,13 +414,10 @@ def test_nested_copy_bypasses_raise_validation_errors_not_raw_exceptions(
     assert not emitted
 
 
-def test_maximum_repeat_count_is_bounded_and_accounted(cases):
-    """Support the accepted maximum of 100 repetitions per input without truncation."""
-    case = type(cases[5]).model_validate(
-        cases[5].model_copy(update={"planned_repetitions": 100}).model_dump()
-    )
-    report, sessions = exercise(case)
-    assert report.attempted_count == len(sessions) == 200 and report.attempts[-1].ordinal == 199
+def test_r6_fixed_repeat_count_expands_to_twenty_fresh_double_attempts(cases):
+    """The reviewed R6 plan is ten isolated sessions for each of two inputs."""
+    report, sessions = exercise(cases[5])
+    assert report.attempted_count == len(sessions) == 20 and report.attempts[-1].ordinal == 19
     no_science(report)
     assert parse_engineering_report(report.model_dump_json().encode()) == report
 

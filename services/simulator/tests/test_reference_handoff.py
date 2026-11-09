@@ -291,18 +291,18 @@ def test_legitimate_cleanup_abort_remains_an_engineering_failure(cases):
     assert result.status == "engineering_failed" and "PRIVATE" not in result.model_dump_json()
 
 
-@pytest.mark.parametrize("mutation", ["rule", "original-offset", "repetitions"])
+@pytest.mark.parametrize("mutation", ["rule", "original-offset", "case-revision"])
 def test_valid_but_unrelated_harness_report_is_rejected(cases, monkeypatch, mutation):
     """A schema-valid internal report must still match the exact requested inputs."""
     from simulator.ephemeris import reference_handoff
     from simulator.ephemeris.reference_execution import _exercise_reference_case
     from simulator.ephemeris.reference_results import EngineeringRunReport
 
-    case = cases[5] if mutation == "repetitions" else cases[2]
+    case = cases[5] if mutation == "case-revision" else cases[2]
     standalone_case = case
-    if mutation == "repetitions":
+    if mutation == "case-revision":
         standalone_case = type(case).model_validate(
-            case.model_copy(update={"planned_repetitions": 2}).model_dump()
+            case.model_copy(update={"case_revision": "unrelated-fixture-revision"}).model_dump()
         )
     result = _exercise_reference_case(
         standalone_case, rule=rule_for(standalone_case), session_factory=DoubleSession
