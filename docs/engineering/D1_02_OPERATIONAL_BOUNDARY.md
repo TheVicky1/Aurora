@@ -59,10 +59,12 @@ review; the program's pin establishes exact reviewed record bytes only.
    no `KERNELS_TO_LOAD`, `PATH_SYMBOLS` or `PATH_VALUES` token in any case.
 9. Create the private snapshot from those exact captured bytes. A later change to
    the original path cannot change the copied/loaded byte identity.
-10. Reopen/check snapshot bytes and permissions, refresh approval, and delegate only
-    the snapshot path to `furnsh` inside the exclusively owned worker.
+10. Refresh approval, then reopen/check snapshot location, bytes and permissions, and
+    delegate only the snapshot path to `furnsh` inside the exclusively owned worker.
 11. Require exactly `(snapshot_path, "TEXT", "")`, without additional inventory or
-    a meta-kernel source. No transitive kernel is permitted.
+    a meta-kernel source. No transitive kernel is permitted. Before accepting load,
+    refresh approval again, recheck runtime identity, and verify snapshot location,
+    permissions and bytes. A native-call return alone is not a completed load.
 
 The token restriction deliberately rejects even a harmless comment containing a
 reserved token. It is conservative structural screening, not a complete SPICE
@@ -88,6 +90,42 @@ restricted to mode `0700`. `kernel.tls` is created exclusively/no-follow, restri
 to `0600`, fully written with short-write handling and fsynced. Snapshot verification
 checks owned directory identity/permissions, regular-file type, owner, mode, single
 link, bounded size and SHA-256. Source bytes are never copied into the repository.
+
+### Snapshot namespace containment follow-up
+
+The native loader receives a pathname, whereas byte verification uses owned
+directory descriptors. Those must continue to identify the same location. An
+engineering reproduction with non-kernel bytes showed that renaming/replacing the
+scratch parent could leave the held descriptors valid while the native pathname
+resolved to different bytes. Parent privacy was also checked only at creation.
+
+Verification now securely reopens the configured absolute scratch parent, compares
+its device/inode with the held parent descriptor, and rechecks current-user
+ownership and the absence of group/other permissions. It also requires the named
+snapshot directory to be an actual directory matching the held descriptor and
+recorded identity, with mode `0700`. These checks run before and after reading the
+descriptor-owned file. Existing traversal restrictions, including no symlinks or
+Git ancestors, apply again on every reopen.
+
+The final pre-load snapshot check follows approval refresh. After native loading,
+approval, runtime, snapshot and inventory checks must pass before the backend
+accepts the load. Changed location/identity gives `integrity_mismatch`; unsafe or
+unreachable path components/privacy give controlled `path_invalid`. Unexpected
+filesystem verification failures are sanitized. Failed loads consume the attempt
+and cannot be used for conversion. Existing worker cleanup withholds success.
+
+Cleanup remains anchored to the owned descriptors: it can remove its own snapshot
+from a displaced parent without touching a replacement parent's foreign entries.
+A replaced snapshot directory itself remains a terminal cleanup failure; there is
+no recursive search or deletion of unknown files. Reopened verification descriptors
+are closed on success and failure, and reported close failures prevent verification.
+
+These are checks at observable boundaries, not an atomic pathname-to-native-open
+guarantee. Arbitrary concurrent changes by the trusted OS user or privileged code
+between a check and native access remain outside the stated threat model; changes
+made and restored entirely between checks may be undetectable. Private ownership,
+trusted fixed worker code and the existing filesystem assumptions remain required.
+No broader adversarial-race guarantee or Windows support is claimed.
 
 Cleanup unlinks only the owned filename through its held directory descriptor and
 removes only the matching empty directory. It does not recursively sweep unknown

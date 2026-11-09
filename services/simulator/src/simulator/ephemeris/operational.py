@@ -152,20 +152,40 @@ class _PrivateSnapshot:
         except Exception:
             raise KernelTimeError("path_invalid") from None
 
-    def verify(self) -> None:
-        """Reopen the exact snapshot and verify permissions, identity and digest."""
-        require_secure_platform()
-        fd = None
+    def _verify_location(self) -> None:
+        """Bind the native pathname to both held directories; never follow replacements."""
+        if self._directory_fd is None or self._expected is None or self._removed:
+            raise KernelTimeError("integrity_mismatch")
+        parent_fd = _directory(self._parent)
         try:
-            if self._directory_fd is None or self._expected is None or self._removed:
+            current_parent = os.fstat(parent_fd)
+            owned_parent = os.fstat(self._parent_fd)
+            if (current_parent.st_dev, current_parent.st_ino) != (
+                owned_parent.st_dev,
+                owned_parent.st_ino,
+            ):
                 raise KernelTimeError("integrity_mismatch")
+            if current_parent.st_uid != os.getuid() or stat.S_IMODE(current_parent.st_mode) & 0o077:
+                raise KernelTimeError("path_invalid")
             current = os.stat(self._name, dir_fd=self._parent_fd, follow_symlinks=False)
+            owned = os.fstat(self._directory_fd)
             if (
-                (current.st_dev, current.st_ino) != self._identity
+                not stat.S_ISDIR(current.st_mode)
+                or (current.st_dev, current.st_ino) != self._identity
+                or (owned.st_dev, owned.st_ino) != self._identity
                 or current.st_uid != os.getuid()
                 or stat.S_IMODE(current.st_mode) != 0o700
             ):
                 raise KernelTimeError("integrity_mismatch")
+        finally:
+            os.close(parent_fd)
+
+    def verify(self) -> None:
+        """Check reachable location on both sides of descriptor-owned byte verification."""
+        require_secure_platform()
+        fd = None
+        try:
+            self._verify_location()
             fd = os.open(
                 "kernel.tls",
                 os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
@@ -183,6 +203,7 @@ class _PrivateSnapshot:
             with os.fdopen(fd, "rb") as handle:
                 fd = None
                 _lsk_bytes(handle.read(MAX_KERNEL_BYTES + 1), self._expected)
+            self._verify_location()
         except KernelTimeError:
             raise
         except Exception:
@@ -344,10 +365,14 @@ class _SpiceBackend:
                 f"{root}/{kernel.relative_path}", limit=MAX_KERNEL_BYTES, missing="kernel_missing"
             )
             path = self._snapshot.create(data, kernel.sha256)
-            self._snapshot.verify()
             self._refresh(fresh)
+            self._snapshot.verify()
             self._native.furnsh(path)
             self._expected_inventory = ((path, "TEXT", ""),)
+            self._refresh(fresh)
+            if self.identity() != fresh.manifest.runtime:
+                raise KernelTimeError("runtime_identity_mismatch")
+            self._snapshot.verify()
             if self.inventory() != self._expected_inventory:
                 raise KernelTimeError("kernel_pool_contaminated")
             self._evidence = fresh
