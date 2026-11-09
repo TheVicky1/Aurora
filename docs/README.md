@@ -4,7 +4,7 @@ Start here when joining the project. This index links to the authoritative recor
 
 ## What exists now
 
-Alice In Orbitland is a lunar environmental decision-support prototype. The implemented Python service has typed API contracts, a synthetic terrain-data validation and local registration foundation, and a synthetic/provider-driven terrain-horizon engine. It is not a flight system, a real-LOLA-validated terrain system, or a landing recommendation service.
+Aurora is a lunar environmental decision-support prototype developed by Team Alice in Orbitland. The implemented Python service has typed API contracts, a synthetic terrain-data validation and local registration foundation, and a synthetic/provider-driven terrain-horizon engine. It is not a flight system, a real-LOLA-validated terrain system, or a landing recommendation service.
 
 Read [the D1 milestone register](engineering/D1_MILESTONE_REGISTER.md) for the evidence-backed implementation state of D1-01 through D1-05 and [the limitations register](LIMITATIONS_AND_ASSUMPTIONS.md) before planning work.
 

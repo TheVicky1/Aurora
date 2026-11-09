@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./styles.css";
 
 export const metadata: Metadata = {
-  title: "Alice In Orbitland | Mission configuration",
-  description: "A contract-validated lunar mission configuration prototype."
+  title: "Aurora | Mission configuration",
+  description: "A contract-validated lunar mission configuration prototype by Team Alice in Orbitland."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -11,7 +11,7 @@ from simulator.contracts import (
     SimulationResult,
 )
 
-app = FastAPI(title="Alice In Orbitland Simulator", version="0.1.0")
+app = FastAPI(title="Aurora Simulator", version="0.1.0")
 
 
 @app.get("/api/v1/health")
