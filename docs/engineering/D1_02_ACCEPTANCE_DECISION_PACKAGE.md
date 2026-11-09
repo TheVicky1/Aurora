@@ -122,6 +122,12 @@ an exact two-second TDB target. Choose a separately supported numerical referenc
 or independently justified behavior/bound, with explicit review; otherwise defer
 R5 and leave Level 3 incomplete. No requirement is removed to permit acceptance.
 
+The [separate R5 analytical-bound proposal](D1_02_R5_ANALYTICAL_BOUND_PROPOSAL.md)
+offers a conditional mathematical property derived from primary-source equations.
+It is not a published exact interval, executable tolerance or approved reference.
+Its model assumptions, actual kernel constants, numerical error budget and evidence
+representation require independent review; R5 remains blocked.
+
 ## 4. Additional independent-source candidates for R2/R4
 
 Source inspected 2026-11-09:
