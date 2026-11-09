@@ -789,3 +789,235 @@ def test_directory_descriptor_handoff_failure_closes_child(tmp_path, monkeypatch
     error("path_invalid", lambda: operational._directory(str(tmp_path.resolve())))
     assert len(opened) == 2
     assert sorted(closed) == sorted(opened)
+
+
+def replace_scratch_parent(parent, snapshot_path):
+    """Retain the owned directory but replace its native pathname with test bytes."""
+    displaced = parent.with_name("displaced-scratch")
+    parent.rename(displaced)
+    parent.mkdir(mode=0o700)
+    shadow = parent / Path(snapshot_path).parent.name
+    shadow.mkdir(mode=0o700)
+    foreign = shadow / "kernel.tls"
+    foreign.write_bytes(b"FOREIGN SOFTWARE TEST BYTES; NOT A KERNEL")
+    return displaced, foreign
+
+
+@POSIX
+def test_snapshot_verification_binds_native_path_to_owned_parent(tmp_path):
+    """Held descriptors cannot vouch for a different native-path scratch directory."""
+    parent = tmp_path.resolve() / "scratch"
+    parent.mkdir(mode=0o700)
+    snapshot = _PrivateSnapshot(parent)
+    path = snapshot.create(NON_KERNEL, hashlib.sha256(NON_KERNEL).hexdigest())
+    displaced, foreign = replace_scratch_parent(parent, path)
+    error("integrity_mismatch", snapshot.verify)
+    snapshot.cleanup()
+    assert snapshot.removed() and list(displaced.iterdir()) == []
+    assert foreign.read_bytes() == b"FOREIGN SOFTWARE TEST BYTES; NOT A KERNEL"
+
+
+@POSIX
+@pytest.mark.parametrize("mode", [0o755, 0o770, 0o777], ids=["readable", "group-write", "public"])
+def test_snapshot_parent_permissions_are_rechecked(tmp_path, mode):
+    """The scratch parent must remain private throughout its lifetime."""
+    parent = tmp_path.resolve() / "scratch"
+    parent.mkdir(mode=0o700)
+    snapshot = _PrivateSnapshot(parent)
+    snapshot.create(NON_KERNEL, hashlib.sha256(NON_KERNEL).hexdigest())
+    parent.chmod(mode)
+    error("path_invalid", snapshot.verify)
+    snapshot.cleanup()
+    assert snapshot.removed() and list(parent.iterdir()) == []
+
+
+@POSIX
+@pytest.mark.parametrize("point", ["before-load", "during-load", "before-convert", "after-convert"])
+def test_relocated_scratch_never_returns_worker_success(tmp_path, point):
+    """Detect persistent namespace drift at each native boundary and clean only owned files."""
+    root, parent, native, backend, evidence = context(tmp_path)
+    replacements = []
+
+    def replace():
+        replacements.append(replace_scratch_parent(parent, backend._snapshot.path))
+
+    if point == "before-load":
+        original = backend._snapshot.create
+
+        def create(data, expected):
+            path = original(data, expected)
+            replace()
+            return path
+
+        backend._snapshot.create = create
+    elif point == "during-load":
+        original = native.furnsh
+
+        def load(path):
+            original(path)
+            replace()
+
+        native.furnsh = load
+    else:
+        original = native.str2et
+        if point == "before-convert":
+            load = backend.load
+
+            def loaded(*args):
+                path = load(*args)
+                replace()
+                return path
+
+            backend.load = loaded
+        else:
+
+            def convert(value):
+                result = original(value)
+                replace()
+                return result
+
+            native.str2et = convert
+    status, responses = serve(root, backend, evidence)
+    assert status == 1 and responses[-1].code == "integrity_mismatch"
+    assert all(item.type != "converted" for item in responses)
+    assert native.pool == [] and backend.snapshot_removed()
+    if point == "before-load":
+        assert "load" not in native.calls
+    if point in {"before-load", "during-load", "before-convert"}:
+        assert not any(isinstance(call, tuple) for call in native.calls)
+    displaced, foreign = replacements[0]
+    assert list(displaced.iterdir()) == [] and foreign.exists()
+
+
+@POSIX
+@pytest.mark.parametrize("mutation", ["approval", "runtime", "snapshot"])
+def test_load_rechecks_state_before_accepting_native_delegation(tmp_path, mutation):
+    """A native-double callback cannot change prerequisites and still finish load."""
+    root, parent, native, backend, evidence = context(tmp_path)
+    original = native.furnsh
+
+    def load(path):
+        original(path)
+        if mutation == "approval":
+            (root / "approval.json").write_bytes(b"PRIVATE changed record")
+        elif mutation == "runtime":
+            native.mode = "identity"
+        else:
+            Path(path).write_bytes(b"PRIVATE changed non-kernel bytes")
+
+    native.furnsh = load
+    code = "runtime_identity_mismatch" if mutation == "runtime" else "integrity_mismatch"
+    error(code, lambda: backend.load(evidence, str(root)))
+    error("session_consumed", lambda: backend.convert("1999-01-01T00:00:00.000000Z"))
+    backend.cleanup()
+    assert native.pool == [] and list(parent.iterdir()) == []
+
+
+@POSIX
+@pytest.mark.parametrize("mutation", ["missing", "symlink", "ancestor-git", "child-symlink"])
+def test_snapshot_location_traversal_rejects_changed_namespace(tmp_path, mutation):
+    """Descriptor contents cannot excuse newly unsafe or unreachable path components."""
+    parent = tmp_path.resolve() / "scratch"
+    parent.mkdir(mode=0o700)
+    snapshot = _PrivateSnapshot(parent)
+    path = Path(snapshot.create(NON_KERNEL, hashlib.sha256(NON_KERNEL).hexdigest()))
+    if mutation in {"missing", "symlink"}:
+        displaced = parent.with_name("displaced")
+        parent.rename(displaced)
+        if mutation == "symlink":
+            parent.symlink_to(displaced, target_is_directory=True)
+    elif mutation == "ancestor-git":
+        (parent.parent / ".git").write_text("SOFTWARE TEST MARKER ONLY")
+    else:
+        displaced = path.parent.with_name("displaced-child")
+        path.parent.rename(displaced)
+        path.parent.symlink_to(displaced, target_is_directory=True)
+    code = "integrity_mismatch" if mutation == "child-symlink" else "path_invalid"
+    error(code, snapshot.verify)
+    if mutation == "child-symlink":
+        error("cleanup_failed", snapshot.cleanup)
+        assert (displaced / "kernel.tls").read_bytes() == NON_KERNEL
+        assert path.parent.is_symlink()
+    else:
+        snapshot.cleanup()
+        assert snapshot.removed()
+
+
+@POSIX
+def test_snapshot_rechecks_location_after_reading_owned_bytes(tmp_path, monkeypatch):
+    """Namespace replacement during hashing must not escape the final location check."""
+    parent = tmp_path.resolve() / "scratch"
+    parent.mkdir(mode=0o700)
+    snapshot = _PrivateSnapshot(parent)
+    path = snapshot.create(NON_KERNEL, hashlib.sha256(NON_KERNEL).hexdigest())
+    original = operational._lsk_bytes
+    replacements = []
+
+    def check(data, expected):
+        original(data, expected)
+        replacements.append(replace_scratch_parent(parent, path))
+
+    monkeypatch.setattr(operational, "_lsk_bytes", check)
+    error("integrity_mismatch", snapshot.verify)
+    snapshot.cleanup()
+    displaced, foreign = replacements[0]
+    assert list(displaced.iterdir()) == [] and foreign.exists()
+
+
+@POSIX
+def test_load_checks_location_after_approval_refresh(tmp_path):
+    """A metadata-read callback cannot invalidate an earlier snapshot check unnoticed."""
+    root, parent, native, backend, evidence = context(tmp_path)
+    original = backend._refresh
+    calls = []
+
+    def refresh(record):
+        checked = original(record)
+        calls.append(checked)
+        if len(calls) == 2:
+            replace_scratch_parent(parent, backend._snapshot.path)
+        return checked
+
+    backend._refresh = refresh
+    status, responses = serve(root, backend, evidence)
+    assert status == 1 and responses[-1].code == "integrity_mismatch"
+    assert "load" not in native.calls
+    assert native.pool == [] and backend.snapshot_removed()
+
+
+@POSIX
+@pytest.mark.parametrize("point", ["stat", "close"])
+def test_location_check_failure_closes_temporary_descriptor(tmp_path, monkeypatch, point):
+    """Filesystem exceptions are sanitized and the newly reopened descriptor is released."""
+    parent = tmp_path.resolve() / "scratch"
+    parent.mkdir(mode=0o700)
+    snapshot = _PrivateSnapshot(parent)
+    snapshot.create(NON_KERNEL, hashlib.sha256(NON_KERNEL).hexdigest())
+    original_directory, original_stat, original_close = operational._directory, os.fstat, os.close
+    temporary = []
+
+    def directory(path):
+        fd = original_directory(path)
+        temporary.append(fd)
+        return fd
+
+    def stat_fd(fd):
+        if point == "stat" and temporary and fd == temporary[-1]:
+            raise OSError("PRIVATE namespace stat diagnostic")
+        return original_stat(fd)
+
+    def close_fd(fd):
+        original_close(fd)
+        if point == "close" and temporary and fd == temporary[-1]:
+            raise OSError("PRIVATE namespace close diagnostic")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(operational, "_directory", directory)
+        patch.setattr(operational.os, "fstat", stat_fd)
+        patch.setattr(operational.os, "close", close_fd)
+        error("integrity_mismatch", snapshot.verify)
+    assert len(temporary) == 1
+    with pytest.raises(OSError):
+        os.fstat(temporary[0])
+    snapshot.cleanup()
+    assert snapshot.removed()
