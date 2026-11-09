@@ -35,16 +35,19 @@ def _safe_manifest_identifier(value: object) -> str:
 class SyntheticManifestResolver(Protocol):
     """Application-owned authority for resolving an M1 fixture by identifier."""
 
-    def resolve(self, manifest_id: str) -> TerrainDatasetManifest | None: ...
+    def resolve(self, manifest_id: str) -> TerrainDatasetManifest | None:
+        """Resolve one authoritative manifest or report that it is unknown."""
 
 
 class RegistryManifestResolver:
     """Adapter making the existing registry suitable for explicit service injection."""
 
     def __init__(self, registry: TerrainDatasetRegistry) -> None:
+        """Retain the application-owned registry used for manifest lookup."""
         self._registry = registry
 
     def resolve(self, manifest_id: str) -> TerrainDatasetManifest | None:
+        """Return the registry manifest associated with ``manifest_id``."""
         return self._registry.get(manifest_id)
 
 
@@ -71,12 +74,14 @@ def _default_provider_factory(
     lease: SyntheticRasterLease,
     snapshot: SyntheticRasterSnapshot,
 ) -> RegisteredRasterTerrainProvider:
+    """Create the default provider bound to one verified synthetic snapshot."""
     return RegisteredRasterTerrainProvider(binding, lease, snapshot)
 
 
 def _default_snapshot_factory(
     binding: SyntheticRasterBinding, data_root: Path, temporary_parent: Path | None
 ) -> SyntheticRasterSnapshot:
+    """Create the default request-local snapshot lifecycle object."""
     return SyntheticRasterSnapshot(binding, data_root, temporary_parent)
 
 
@@ -98,6 +103,7 @@ class SyntheticHorizonApplicationService:
         engine_factory: EngineFactory = HorizonEngine,
         snapshot_factory: SnapshotFactory = _default_snapshot_factory,
     ) -> None:
+        """Capture trusted dependencies for independent request-local calculations."""
         self._resolver = resolver
         self._data_root = data_root
         self._temporary_parent = temporary_parent
@@ -115,25 +121,25 @@ class SyntheticHorizonApplicationService:
         provider: TerrainRayProvider | None,
         lease: SyntheticRasterLease | None,
         snapshot: SyntheticRasterSnapshot | None,
-    ) -> list[Exception]:
+    ) -> list[BaseException]:
         """Attempt all cleanup, retaining every failure for caller aggregation."""
-        failures: list[Exception] = []
+        failures: list[BaseException] = []
         if provider is not None:
             invalidate = getattr(provider, "invalidate", None)
             if callable(invalidate):
                 try:
                     invalidate()
-                except Exception as error:  # Retain but never skip subsequent cleanup.
+                except BaseException as error:  # Retain but never skip subsequent cleanup.
                     failures.append(error)
         if lease is not None:
             try:
                 lease.invalidate()
-            except Exception as error:
+            except BaseException as error:
                 failures.append(error)
         if snapshot is not None:
             try:
                 snapshot.cleanup()
-            except Exception as error:
+            except BaseException as error:
                 failures.append(error)
         return failures
 
@@ -145,7 +151,7 @@ class SyntheticHorizonApplicationService:
         snapshot: SyntheticRasterSnapshot | None = None
         binding: SyntheticRasterBinding | None = None
         result: HorizonProfileResult | None = None
-        calculation_error: Exception | None = None
+        calculation_error: BaseException | None = None
         try:
             self._validate_request(request)
             if not isinstance(manifest_id, str) or not manifest_id:
@@ -176,7 +182,7 @@ class SyntheticHorizonApplicationService:
                 len(result.directions),
                 sum(direction.valid_sample_count for direction in result.directions),
             )
-        except Exception as error:
+        except BaseException as error:
             calculation_error = error
             logger.warning(
                 "synthetic_horizon_failed manifest_id=%s failure_category=%s",
@@ -194,6 +200,13 @@ class SyntheticHorizonApplicationService:
         )
         if calculation_error is not None:
             if cleanup_failures:
+                if not isinstance(calculation_error, Exception) or not all(
+                    isinstance(error, Exception) for error in cleanup_failures
+                ):
+                    raise BaseExceptionGroup(
+                        "synthetic horizon calculation and cleanup failed",
+                        [calculation_error, *cleanup_failures],
+                    ) from None
                 raise ExceptionGroup(
                     "synthetic horizon calculation and cleanup failed",
                     [calculation_error, *cleanup_failures],

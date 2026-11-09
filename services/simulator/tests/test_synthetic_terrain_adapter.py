@@ -28,7 +28,7 @@ from simulator.data_validation.manifests import (
 )
 from simulator.data_validation.models import CoverageState, PixelRegistration
 from simulator.horizon.engine import HorizonRequestError
-from simulator.horizon.models import HorizonRequest
+from simulator.horizon.models import HorizonProfileResult, HorizonRequest
 from simulator.terrain_adapter.binding import (
     SYNTHETIC_COORDINATE_MODEL,
     BindingState,
@@ -371,6 +371,39 @@ def test_calculation_error_identity_is_preserved_after_cleanup(tmp_path: Path) -
     with pytest.raises(RuntimeError) as raised:
         service.calculate(manifest_id="synthetic-grid", request=_request())
     assert raised.value is original and path.exists()
+
+
+def test_base_exception_still_invalidates_and_cleans_request_resources(tmp_path: Path) -> None:
+    """A non-Exception escape cannot leave a request-local provider usable."""
+    original = KeyboardInterrupt("interrupted calculation")
+    providers: list[RegisteredRasterTerrainProvider] = []
+
+    class InterruptingEngine:
+        """Test engine which simulates an interrupt after provider acquisition."""
+
+        def calculate(self, request: HorizonRequest) -> HorizonProfileResult:
+            """Interrupt the service after all request-local resources exist."""
+            raise original
+
+    def factory(binding, lease, snapshot):
+        provider = RegisteredRasterTerrainProvider(binding, lease, snapshot)
+        providers.append(provider)
+        return provider
+
+    path, manifest = _fixture(tmp_path)
+    service = SyntheticHorizonApplicationService(
+        Resolver({manifest.dataset_id: manifest}),
+        tmp_path,
+        temporary_parent=tmp_path,
+        provider_factory=factory,
+        engine_factory=lambda provider: InterruptingEngine(),
+    )
+    with pytest.raises(KeyboardInterrupt) as raised:
+        service.calculate(manifest_id="synthetic-grid", request=_request())
+    assert raised.value is original
+    with pytest.raises(SyntheticBindingError, match="invalidated"):
+        providers[0].samples_for_ray(_request().observer, 90.0, 1_000.0, 500.0)
+    assert path.exists()
 
 
 def test_calculation_and_cleanup_failures_are_grouped(tmp_path: Path) -> None:
