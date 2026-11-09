@@ -59,8 +59,8 @@ review; the program's pin establishes exact reviewed record bytes only.
    no `KERNELS_TO_LOAD`, `PATH_SYMBOLS` or `PATH_VALUES` token in any case.
 9. Create the private snapshot from those exact captured bytes. A later change to
    the original path cannot change the copied/loaded byte identity.
-10. Reopen/check snapshot bytes and permissions, refresh approval, and delegate only
-    the snapshot path to `furnsh` inside the exclusively owned worker.
+10. Refresh approval, then reopen/check snapshot location, bytes and permissions, and
+    delegate only the snapshot path to `furnsh` inside the exclusively owned worker.
 11. Require exactly `(snapshot_path, "TEXT", "")`, without additional inventory or
     a meta-kernel source. No transitive kernel is permitted. Before accepting load,
     refresh approval again, recheck runtime identity, and verify snapshot location,
