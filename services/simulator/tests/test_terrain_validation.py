@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 from rasterio.transform import from_origin
 
 from simulator.data_validation.compatibility import (
@@ -63,6 +64,60 @@ def test_nan_is_a_coverage_gap_but_infinity_is_an_error(tmp_path: Path) -> None:
     infinite[1, 1] = np.inf
     invalid = validate_raster(write_raster(tmp_path / "inf.tif", infinite), "inf")
     assert invalid.has_errors
+
+
+@pytest.mark.parametrize(
+    ("name", "values", "nodata", "expected_valid_fraction"),
+    [
+        ("finite-nodata", [[-9999.0, 1.0], [2.0, 3.0]], -9999.0, 3 / 4),
+        ("nan-without-finite-nodata", [[np.nan, 1.0], [2.0, 3.0]], None, 3 / 4),
+        ("positive-infinity", [[np.inf, 1.0], [2.0, 3.0]], -9999.0, 3 / 4),
+        ("negative-infinity", [[-np.inf, 1.0], [2.0, 3.0]], -9999.0, 3 / 4),
+        (
+            "mixed-invalid",
+            [[-9999.0, np.nan, np.inf], [-np.inf, 1.0, 2.0], [3.0, 4.0, 5.0]],
+            -9999.0,
+            5 / 9,
+        ),
+        ("fully-valid", [[1.0, 2.0], [3.0, 4.0]], -9999.0, 1.0),
+        ("fully-invalid", [[-9999.0, np.nan], [np.inf, -np.inf]], -9999.0, 0.0),
+        ("all-nodata", [[-9999.0, -9999.0], [-9999.0, -9999.0]], -9999.0, 0.0),
+        ("single-nan", [[np.nan]], -9999.0, 0.0),
+    ],
+)
+def test_valid_data_fraction_excludes_each_unusable_pixel_kind(
+    tmp_path: Path,
+    name: str,
+    values: list[list[float]],
+    nodata: float | None,
+    expected_valid_fraction: float,
+) -> None:
+    """All unusable cells are excluded once from total pixel coverage."""
+    path = write_raster(
+        tmp_path / f"{name}.tif",
+        np.array(values, dtype="float32"),
+        nodata=nodata,
+    )
+    metadata = inspect_raster(path)
+    assert metadata.valid_data_fraction == pytest.approx(expected_valid_fraction)
+    assert inspect_raster(path).valid_data_fraction == metadata.valid_data_fraction
+
+
+def test_finite_nodata_and_nan_use_correct_nodata_fraction(tmp_path: Path) -> None:
+    values = np.array(
+        [[-9999.0, np.nan, np.inf], [-np.inf, 1.0, 2.0], [3.0, 4.0, 5.0]],
+        dtype="float32",
+    )
+    report = validate_raster(
+        write_raster(tmp_path / "finite-nodata-plus-nan.tif", values, nodata=-9999.0),
+        "finite-nodata-plus-nan",
+        RasterExpectations(max_nodata_fraction=0.4),
+    )
+    nodata_fraction = next(
+        item for item in report.findings if item.validation_id == "content.nodata_fraction"
+    )
+    assert nodata_fraction.status == ValidationStatus.FAIL
+    assert nodata_fraction.observed["fraction"] == pytest.approx(4 / 9)
 
 
 def test_empty_raster_and_corrupt_payload_fail_closed(tmp_path: Path) -> None:

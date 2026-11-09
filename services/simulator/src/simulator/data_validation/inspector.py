@@ -75,8 +75,8 @@ def inspect_raster(path: Path, *, inspect_content: bool = True) -> RasterMetadat
     if metadata.nodata is not None and np.isfinite(metadata.nodata):
         nodata_mask = values == metadata.nodata
     else:
-        nodata_mask = nan_mask
-    valid_mask = ~(nodata_mask | positive_infinity | negative_infinity)
+        nodata_mask = False
+    valid_mask = ~(nodata_mask | nan_mask | positive_infinity | negative_infinity)
     return replace(
         metadata,
         valid_data_fraction=float(np.mean(valid_mask)),
