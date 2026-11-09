@@ -376,7 +376,7 @@ channel. Blank, missing, or general acknowledgements mean **pending**.
 | Field | Required decision/evidence | Current value |
 |---|---|---|
 | Decision ID and date | Unique reviewed decision identifier and UTC date | **PENDING** |
-| Reviewed repository revision | Exact commit and package revision | `f6e0d513d655b360c01f57f2bbae8a43722a7768`; revision 3 is proposed only |
+| Reviewed repository revision | Exact commit and package revision | **PENDING** |
 | Custody disposition | K-A, K-B, or continued K-C, with exact scope | **PENDING; K-C remains active** |
 | Custodian and verifier | Named distinct people and restricted evidence references | **PENDING / unassigned** |
 | Operation permissions | Explicitly approve/defer acquisition, storage, inspection, loading, snapshots, and execution separately | **PENDING; all real operations deferred** |
@@ -442,7 +442,7 @@ and retain the underlying non-public evidence outside this repository.
 | P-R1 | R1: keep proposed pending source/tolerance review | **ACCEPT** | The catalog entry and comparison harness may remain as proposed engineering metadata; they are not an accepted numerical test. | Required before approving the source, printed precision, tolerance, or observed result. | Versioned source/context review, a defensible tolerance rationale, authorized execution, preserved observation/residual, and independent result review. |
 | P-R2 | R2: remain blocked | **ACCEPT** | No engineering-level numerical acceptance is possible without an independent absolute oracle. | Required for any target, precision, tolerance, or release from blocked state. | A versioned independent reference, review of its provenance/precision, approved comparison rule, authorized execution, and result review. |
 | P-R3 | R3: accept software design only | **ACCEPT WITH CONDITIONS** | The same-instant metamorphic design may be accepted as an engineering property only if it remains explicitly non-scientific and context-bound. | Required before asserting real runtime equivalence. | Approved inputs, runtime/platform identity, equality semantics, authorized observation, and review; equality alone cannot validate physical accuracy. |
-| P-R4 | R4: remain blocked | **ACCEPT** | A reverse conversion or rounded value cannot become a forward UTC-to-ET oracle. | Required for any forward target, precision, tolerance, or release from blocked state. | Independently supported forward reference, fractional-second precision analysis, explicit offset counterpart, authorized execution, and result review. |
+| P-R4 | R4: remain blocked | **ACCEPT** | A reverse conversion or rounded value is not an approved forward UTC-to-ET oracle without independent review and approval. | Required for any forward target, precision, tolerance, or release from blocked state. | Independently supported forward reference, fractional-second precision analysis, explicit offset counterpart, authorized execution, and result review. |
 | P-R5 | R5: remain blocked | **ACCEPT** | Leap-event documentation and ordinary datetime arithmetic do not establish an ET acceptance interval. | Required for any numerical relationship, bound, or release from blocked state. | Independently justified TDB relationship or error budget, exact comparison rule/tolerance, authorized execution, and review. |
 | P-R6 | R6: accept governance rule only | **ACCEPT** | PR #38 can be accepted as enforcement of the ten-session-per-input plan. Repeatability remains neither accuracy nor independent truth. | Required before interpreting an actual spread as operational or scientific evidence. | Approved inputs and context, twenty retained authorized attempts, per-input spread evidence, environment identity, and independent review. |
 | P-R7 | R7: accept control design only | **ACCEPT WITH CONDITIONS** | The six one-defect scenarios are useful engineering negative controls, but doubles do not demonstrate native or secure operational stages. | Required before any statement about actual operational failure handling. | Approved real scenario construction, explicit expected stage/code, contained authorized execution, cleanup evidence, and independent review. |
@@ -528,9 +528,10 @@ change repository settings or branch protection by themselves.
 
 ### Human decision fields for this proposal
 
-All fields below are intentionally pending. A reviewer may approve, amend, or
-defer the proposal, but no selection becomes effective without an explicit,
-separately recorded human decision.
+Except for the two-person engineering review process agreed below, all fields
+are intentionally pending. A reviewer may approve, amend, or defer the
+proposal, but no selection becomes effective without an explicit, separately
+recorded human decision.
 
 | Field | Required human entry | Current value |
 |---|---|---|
