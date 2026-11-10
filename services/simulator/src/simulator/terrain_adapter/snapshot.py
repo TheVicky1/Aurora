@@ -108,6 +108,7 @@ class SyntheticRasterSnapshot:
         self._temporary_parent = temporary_parent
         self._directory: Path | None = None
         self._path: Path | None = None
+        self._verified_sha256: str | None = None
         self._removed = False
         self._cleanup_failed = False
 
@@ -120,6 +121,13 @@ class SyntheticRasterSnapshot:
     @property
     def removed(self) -> bool:
         return self._removed
+
+    @property
+    def verified_sha256(self) -> str:
+        """Return the actual digest last verified for this request-local snapshot."""
+        if self._verified_sha256 is None:
+            raise SyntheticSnapshotError("synthetic snapshot has not been verified")
+        return self._verified_sha256
 
     def create(self) -> Path:
         if self._directory is not None or self._removed:
@@ -175,6 +183,7 @@ class SyntheticRasterSnapshot:
             raise SyntheticSnapshotError("synthetic snapshot size does not match binding")
         if digest.lower() != self._binding.expected_sha256:
             raise SyntheticSnapshotError("synthetic snapshot checksum does not match binding")
+        self._verified_sha256 = digest.lower()
 
     def cleanup(self) -> None:
         """Remove only this session's temporary directory; repeated calls are safe."""
