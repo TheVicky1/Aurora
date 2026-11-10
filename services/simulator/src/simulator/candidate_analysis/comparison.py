@@ -865,11 +865,15 @@ def compare_candidate_pair(
             valid_b = angle_b is not None and math.isfinite(angle_b)
             if valid_a != valid_b:
                 asymmetric_validity_count += 1
-
-            if dir_a.coverage is CoverageState.UNKNOWN or dir_b.coverage is CoverageState.UNKNOWN:
-                mutual_unknown_count += 1
-            if dir_a.coverage is CoverageState.INVALID or dir_b.coverage is CoverageState.INVALID:
-                mutual_invalid_count += 1
+            else:
+                # Neither candidate produced a valid angle (both non-valid)
+                if (
+                    dir_a.coverage is CoverageState.INVALID
+                    or dir_b.coverage is CoverageState.INVALID
+                ):
+                    mutual_invalid_count += 1
+                else:
+                    mutual_unknown_count += 1
 
         if include_directional_comparisons:
             directional_comparisons.append(
@@ -910,7 +914,7 @@ def compare_candidate_pair(
     else:
         eligibility = ComparisonEligibility.ELIGIBLE_MUTUAL_PARTIAL
         has_partial_rays = mutual_partial_count > 0
-        has_missing_directions = (mutual_unknown_count + mutual_invalid_count) > 0
+        has_missing_directions = valid_count < mutual_count
 
         if has_partial_rays and not has_missing_directions:
             evidence_state = ComparisonEvidenceState.PARTIAL_RAY_ONLY
@@ -1076,6 +1080,7 @@ def compare_candidate_batch(
 def _unavailability_reason_for_candidate_a(
     outcome: CandidateExecutionOutcome,
 ) -> UnavailabilityReason:
+    """Map Candidate A's non-successful execution status to an UnavailabilityReason."""
     match outcome.status:
         case CandidateExecutionStatus.REJECTED:
             return UnavailabilityReason.CANDIDATE_A_REJECTED
@@ -1092,6 +1097,7 @@ def _unavailability_reason_for_candidate_a(
 def _unavailability_reason_for_candidate_b(
     outcome: CandidateExecutionOutcome,
 ) -> UnavailabilityReason:
+    """Map Candidate B's non-successful execution status to an UnavailabilityReason."""
     match outcome.status:
         case CandidateExecutionStatus.REJECTED:
             return UnavailabilityReason.CANDIDATE_B_REJECTED

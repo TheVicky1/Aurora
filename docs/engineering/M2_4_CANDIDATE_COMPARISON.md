@@ -157,10 +157,17 @@ Evaluation of mutual directions follows a complete $4 \times 4$ coverage truth t
 | `COMPLETE`            | `PARTIAL`             | Yes               | `mutual_partial`           |
 | `PARTIAL`             | `COMPLETE`            | Yes               | `mutual_partial`           |
 | `PARTIAL`             | `PARTIAL`             | Yes               | `mutual_partial`           |
-| `COMPLETE`            | `UNKNOWN` / `INVALID` | No                | `asymmetric_validity`      |
-| `PARTIAL`             | `UNKNOWN` / `INVALID` | No                | `asymmetric_validity`      |
+| `COMPLETE` / `PARTIAL`| `UNKNOWN` / `INVALID` | No                | `asymmetric_validity`      |
+| `UNKNOWN` / `INVALID` | `COMPLETE` / `PARTIAL`| No                | `asymmetric_validity`      |
 | `UNKNOWN`             | `UNKNOWN`             | No                | `mutual_unknown`           |
 | `INVALID`             | `INVALID`             | No                | `mutual_invalid`           |
+| `UNKNOWN`             | `INVALID`             | No                | `mutual_invalid`           |
+| `INVALID`             | `UNKNOWN`             | No                | `mutual_invalid`           |
+
+The 5 ray quality classifications are strictly mutually exclusive and satisfy the directional conservation law:
+$$\text{mutual\_complete} + \text{mutual\_partial} + \text{asymmetric\_validity} + \text{mutual\_unknown} + \text{mutual\_invalid} = \text{mutual\_azimuths}$$
+
+When neither candidate produces a valid elevation angle, `INVALID` takes precedence over `UNKNOWN` to distinguish data corruption/unavailability from unobserved terrain.
 
 ### Separation of Mutual Directions and Domain Asymmetry
 - **Mutual Directions**: Directions requested by *both* candidates are classified using the ray state matrix above.

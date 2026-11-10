@@ -46,6 +46,7 @@ from simulator.horizon.models import (
 
 
 def _config(**overrides: object) -> BatchCalculationConfiguration:
+    """Build a default batch calculation configuration with optional parameter overrides."""
     values: dict[str, object] = {
         "manifest_id": "synthetic-grid",
         "observer_height_m": 2.0,
@@ -58,6 +59,7 @@ def _config(**overrides: object) -> BatchCalculationConfiguration:
 
 
 def _candidate_site(candidate_id: str = "SITE-1", lon: float = 0.0) -> CandidateSite:
+    """Build a valid CandidateSite model with the specified candidate identifier and longitude."""
     return CandidateSite.model_validate(
         {
             "candidate_id": candidate_id,
@@ -76,6 +78,7 @@ def _direction(
     angle_deg: float | None = 1.0,
     coverage: CoverageState = CoverageState.COMPLETE,
 ) -> HorizonDirectionResult:
+    """Build a mock HorizonDirectionResult fixture for testing."""
     return HorizonDirectionResult(
         azimuth_deg=azimuth_deg,
         coverage=coverage,
@@ -105,6 +108,7 @@ def _profile(
     maximum_distance_m: float = 1_000.0,
     sampling_interval_m: float = 500.0,
 ) -> HorizonProfileResult:
+    """Build a mock HorizonProfileResult fixture with default or custom directions."""
     coord = LunarCoordinate(latitude_deg=0.0, longitude_deg=0.0, height_m=10.0, frame=frame)
     if directions is None:
         directions = [
@@ -136,6 +140,7 @@ def _provenance(
     maximum_distance_m: float = 1_000.0,
     sampling_interval_m: float = 500.0,
 ) -> CandidateExecutionProvenance:
+    """Build a mock CandidateExecutionProvenance with verified dataset attributes."""
     site = _candidate_site(candidate_id)
     return CandidateExecutionProvenance(
         candidate=site,
@@ -156,6 +161,7 @@ def _outcome_completed(
     profile: HorizonProfileResult | None = None,
     provenance: CandidateExecutionProvenance | None = None,
 ) -> CandidateExecutionOutcome:
+    """Build a completed CandidateExecutionOutcome fixture with profile and provenance."""
     prov = provenance or _provenance(candidate_id)
     prof = profile or _profile()
     return CandidateExecutionOutcome(
@@ -173,6 +179,7 @@ def _outcome_rejected(
     candidate_id: str | None = None,
     issue_code: str = "COORDINATE_INVALID",
 ) -> CandidateExecutionOutcome:
+    """Build a rejected CandidateExecutionOutcome fixture with validation issues."""
     return CandidateExecutionOutcome(
         input_index=input_index,
         candidate_id=candidate_id,
@@ -193,6 +200,7 @@ def _outcome_failed(
     candidate_id: str = "SITE-1",
     code: str = "M1_DATASET_UNAVAILABLE",
 ) -> CandidateExecutionOutcome:
+    """Build a failed CandidateExecutionOutcome fixture with execution failure details."""
     prov = _provenance(candidate_id)
     return CandidateExecutionOutcome(
         input_index=input_index,
@@ -214,6 +222,7 @@ def _outcome_blocked(
     input_index: int,
     candidate_id: str = "SITE-1",
 ) -> CandidateExecutionOutcome:
+    """Build a blocked CandidateExecutionOutcome fixture after shared integrity failure."""
     prov = _provenance(candidate_id)
     return CandidateExecutionOutcome(
         input_index=input_index,
@@ -234,6 +243,7 @@ def _outcome_cancelled(
     candidate_id: str = "SITE-1",
     during_execution: bool = False,
 ) -> CandidateExecutionOutcome:
+    """Build a cancelled CandidateExecutionOutcome fixture before or during execution."""
     prov = _provenance(candidate_id)
     return CandidateExecutionOutcome(
         input_index=input_index,
@@ -1016,7 +1026,50 @@ class TestTier4NumericalEvidenceAndR3Scenarios:
         assert res.metrics is not None
         assert res.metrics.valid_comparison_directions_count == 1
         assert res.metrics.asymmetric_validity_directions_count == 1
+        assert res.metrics.mutual_invalid_directions_count == 0
+        assert res.metrics.mutual_unknown_directions_count == 0
+        assert res.metrics.mutual_complete_directions_count == 1
+        assert res.metrics.mutual_partial_directions_count == 0
+        # Verify mutual exclusivity and count conservation across all 5 categories
+        assert (
+            res.metrics.mutual_complete_directions_count
+            + res.metrics.mutual_partial_directions_count
+            + res.metrics.asymmetric_validity_directions_count
+            + res.metrics.mutual_unknown_directions_count
+            + res.metrics.mutual_invalid_directions_count
+            == res.metrics.mutual_azimuths_count
+        )
+
+    def test_scenario_unknown_invalid_direction_pair(self) -> None:
+        """Verify UNKNOWN / INVALID direction pair classifies as mutual_invalid."""
+        cfg = _config()
+        dirs_a = [
+            _direction(0.0, None, CoverageState.UNKNOWN),
+        ]
+        dirs_b = [
+            _direction(0.0, None, CoverageState.INVALID),
+        ]
+        res = compare_candidate_pair(
+            _outcome_completed(0, "A", profile=_profile(dirs_a)),
+            _outcome_completed(1, "B", profile=_profile(dirs_b)),
+            configuration=cfg,
+        )
+        assert res.eligibility is ComparisonEligibility.INSUFFICIENT_EVIDENCE
+        assert res.metrics is not None
+        assert res.metrics.mutual_azimuths_count == 1
+        assert res.metrics.valid_comparison_directions_count == 0
+        assert res.metrics.asymmetric_validity_directions_count == 0
+        assert res.metrics.mutual_unknown_directions_count == 0
         assert res.metrics.mutual_invalid_directions_count == 1
+        # Verify conservation equation
+        assert (
+            res.metrics.mutual_complete_directions_count
+            + res.metrics.mutual_partial_directions_count
+            + res.metrics.asymmetric_validity_directions_count
+            + res.metrics.mutual_unknown_directions_count
+            + res.metrics.mutual_invalid_directions_count
+            == res.metrics.mutual_azimuths_count
+        )
 
     def test_scenario_6_zero_valid_evidence_collapse(self) -> None:
         """Scenario 6: Mutual azimuths exist, but ZERO valid angle comparisons (M=0).
