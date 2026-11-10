@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -42,7 +43,12 @@ from simulator.terrain_adapter.provider import (
 )
 from simulator.terrain_adapter.service import (
     SyntheticHorizonApplicationService,
+    SyntheticHorizonCalculationError,
+    SyntheticHorizonCancellationError,
+    SyntheticHorizonFailureCategory,
+    SyntheticHorizonFailureScope,
     SyntheticHorizonServiceError,
+    SyntheticHorizonTransientError,
 )
 from simulator.terrain_adapter.snapshot import SyntheticRasterSnapshot, SyntheticSnapshotError
 from tests.terrain_factory import write_raster
@@ -154,6 +160,41 @@ def test_service_produces_complete_d1_result_and_invalidates_provider(tmp_path: 
     assert path.exists()
 
 
+def test_receipt_uses_the_exact_verified_snapshot_without_paths(tmp_path: Path) -> None:
+    path, manifest = _fixture(tmp_path)
+    service = SyntheticHorizonApplicationService(
+        Resolver({manifest.dataset_id: manifest}), tmp_path, temporary_parent=tmp_path
+    )
+    calculation = service.calculate_with_receipt(
+        manifest_id=manifest.dataset_id, request=_request()
+    )
+    receipt = calculation.provenance
+    assert receipt.manifest_id == manifest.dataset_id
+    assert receipt.dataset_identity == manifest.dataset_id
+    assert (
+        receipt.manifest_identity
+        == f"{manifest.dataset_id}:{manifest.version}:{manifest.schema_version}"
+    )
+    assert receipt.dataset_checksum_sha256 == sha256_file(path)
+    assert json.dumps(receipt.to_dict(), allow_nan=False)
+    with pytest.raises(AttributeError):
+        receipt.dataset_identity = "mutated"  # type: ignore[misc]
+    assert str(tmp_path) not in json.dumps(receipt.to_dict())
+
+
+def test_receipts_remain_bound_when_later_resolution_changes(tmp_path: Path) -> None:
+    path, manifest = _fixture(tmp_path)
+    resolver = Resolver({manifest.dataset_id: manifest})
+    service = SyntheticHorizonApplicationService(resolver, tmp_path, temporary_parent=tmp_path)
+    first = service.calculate_with_receipt(manifest_id=manifest.dataset_id, request=_request())
+    resolver.manifests[manifest.dataset_id] = replace(manifest, version="v2")
+    second = service.calculate_with_receipt(manifest_id=manifest.dataset_id, request=_request())
+    assert first.provenance.dataset_checksum_sha256 == sha256_file(path)
+    assert first.provenance.manifest_identity.endswith(":v1:1")
+    assert second.provenance.manifest_identity.endswith(":v2:1")
+    assert first.provenance.manifest_identity != second.provenance.manifest_identity
+
+
 def test_each_service_call_has_distinct_provider_binding_and_snapshot(tmp_path: Path) -> None:
     observed: list[tuple[RegisteredRasterTerrainProvider, SyntheticRasterLease, Path]] = []
 
@@ -252,6 +293,30 @@ def test_snapshot_detects_hash_mismatch_and_is_removed(tmp_path: Path) -> None:
     with pytest.raises(SyntheticSnapshotError, match="checksum"):
         service.calculate(manifest_id=bad.dataset_id, request=_request())
     assert path.exists() and not list(tmp_path.glob("aurora-synthetic-*"))
+
+
+@pytest.mark.parametrize("failure_kind", ["checksum", "size", "binding"])
+def test_receipt_boundary_classifies_shared_integrity_failures(
+    tmp_path: Path, failure_kind: str
+) -> None:
+    path, manifest = _fixture(tmp_path)
+    if failure_kind == "checksum":
+        invalid = replace(manifest, file=replace(manifest.file, sha256="0" * 64))
+    elif failure_kind == "size":
+        invalid = replace(manifest, file=replace(manifest.file, size_bytes=999))
+    else:
+        invalid = replace(manifest, synthetic=False)
+    service = SyntheticHorizonApplicationService(
+        Resolver({invalid.dataset_id: invalid}), tmp_path, temporary_parent=tmp_path
+    )
+    with pytest.raises(SyntheticHorizonCalculationError) as raised:
+        service.calculate_with_receipt(manifest_id=invalid.dataset_id, request=_request())
+    failure = raised.value.failure
+    assert failure.category is SyntheticHorizonFailureCategory.DATASET_INTEGRITY_FAILURE
+    assert failure.scope is SyntheticHorizonFailureScope.SHARED_DATASET
+    assert not failure.retry_eligible
+    assert raised.value.provenance is None
+    assert str(tmp_path) not in json.dumps(failure.to_dict())
 
 
 def test_snapshot_detects_observable_source_identity_change(tmp_path: Path, monkeypatch) -> None:
@@ -373,6 +438,139 @@ def test_calculation_error_identity_is_preserved_after_cleanup(tmp_path: Path) -
     assert raised.value is original and path.exists()
 
 
+@pytest.mark.parametrize(
+    ("error", "category", "scope", "retry"),
+    [
+        (
+            HorizonRequestError("candidate request invalid"),
+            SyntheticHorizonFailureCategory.CANDIDATE_EXECUTION_FAILURE,
+            SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
+            False,
+        ),
+        (
+            SyntheticHorizonTransientError("temporary transport"),
+            SyntheticHorizonFailureCategory.TRANSIENT_EXECUTION_FAILURE,
+            SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
+            True,
+        ),
+        (
+            SyntheticHorizonCancellationError("cancelled"),
+            SyntheticHorizonFailureCategory.CANCELLATION,
+            SyntheticHorizonFailureScope.CANCELLATION,
+            False,
+        ),
+    ],
+)
+def test_receipt_boundary_classifies_safe_non_integrity_failures(
+    tmp_path: Path,
+    error: Exception,
+    category: SyntheticHorizonFailureCategory,
+    scope: SyntheticHorizonFailureScope,
+    retry: bool,
+) -> None:
+    class ExplodingEngine:
+        def calculate(self, request: HorizonRequest) -> HorizonProfileResult:
+            raise error
+
+    path, manifest = _fixture(tmp_path)
+    service = SyntheticHorizonApplicationService(
+        Resolver({manifest.dataset_id: manifest}),
+        tmp_path,
+        temporary_parent=tmp_path,
+        engine_factory=lambda provider: ExplodingEngine(),
+    )
+    with pytest.raises(SyntheticHorizonCalculationError) as raised:
+        service.calculate_with_receipt(manifest_id=manifest.dataset_id, request=_request())
+    assert raised.value.failure.category is category
+    assert raised.value.failure.scope is scope
+    assert raised.value.failure.retry_eligible is retry
+    assert raised.value.provenance is not None
+    assert raised.value.provenance.dataset_checksum_sha256 == sha256_file(path)
+
+
+def test_receipt_boundary_preserves_cleanup_context_without_hiding_integrity(
+    tmp_path: Path,
+) -> None:
+    class FailingCleanupSnapshot(SyntheticRasterSnapshot):
+        def cleanup(self) -> None:
+            raise RuntimeError("cleanup failure")
+
+    class IntegrityFailingEngine:
+        def calculate(self, request: HorizonRequest) -> HorizonProfileResult:
+            raise SyntheticSnapshotError("checksum mismatch")
+
+    def snapshots(binding, root, parent):
+        return FailingCleanupSnapshot(binding, root, parent)
+
+    _, manifest = _fixture(tmp_path)
+    service = SyntheticHorizonApplicationService(
+        Resolver({manifest.dataset_id: manifest}),
+        tmp_path,
+        temporary_parent=tmp_path,
+        engine_factory=lambda provider: IntegrityFailingEngine(),
+        snapshot_factory=snapshots,
+    )
+    with pytest.raises(SyntheticHorizonCalculationError) as raised:
+        service.calculate_with_receipt(manifest_id=manifest.dataset_id, request=_request())
+    failure = raised.value.failure
+    assert failure.category is SyntheticHorizonFailureCategory.DATASET_INTEGRITY_FAILURE
+    assert failure.cleanup_failure
+    assert raised.value.provenance is not None
+
+
+def test_transient_failure_with_cleanup_failure_is_not_retry_eligible(tmp_path: Path) -> None:
+    class FailingCleanupSnapshot(SyntheticRasterSnapshot):
+        def cleanup(self) -> None:
+            raise RuntimeError("cleanup failure")
+
+    class TransientFailingEngine:
+        def calculate(self, request: HorizonRequest) -> HorizonProfileResult:
+            raise SyntheticHorizonTransientError("temporary failure")
+
+    def snapshots(binding, root, parent):
+        return FailingCleanupSnapshot(binding, root, parent)
+
+    path, manifest = _fixture(tmp_path)
+    service = SyntheticHorizonApplicationService(
+        Resolver({manifest.dataset_id: manifest}),
+        tmp_path,
+        temporary_parent=tmp_path,
+        engine_factory=lambda provider: TransientFailingEngine(),
+        snapshot_factory=snapshots,
+    )
+    with pytest.raises(SyntheticHorizonCalculationError) as raised:
+        service.calculate_with_receipt(manifest_id=manifest.dataset_id, request=_request())
+    failure = raised.value.failure
+    assert failure.category is SyntheticHorizonFailureCategory.TRANSIENT_EXECUTION_FAILURE
+    assert failure.cleanup_failure and not failure.retry_eligible
+    assert raised.value.provenance is not None
+    assert raised.value.provenance.dataset_checksum_sha256 == sha256_file(path)
+
+
+def test_receipt_boundary_classifies_cleanup_only_failure(tmp_path: Path) -> None:
+    class FailingCleanupSnapshot(SyntheticRasterSnapshot):
+        def cleanup(self) -> None:
+            raise RuntimeError("cleanup failure")
+
+    def snapshots(binding, root, parent):
+        return FailingCleanupSnapshot(binding, root, parent)
+
+    _, manifest = _fixture(tmp_path)
+    service = SyntheticHorizonApplicationService(
+        Resolver({manifest.dataset_id: manifest}),
+        tmp_path,
+        temporary_parent=tmp_path,
+        snapshot_factory=snapshots,
+    )
+    with pytest.raises(SyntheticHorizonCalculationError) as raised:
+        service.calculate_with_receipt(manifest_id=manifest.dataset_id, request=_request())
+    failure = raised.value.failure
+    assert failure.category is SyntheticHorizonFailureCategory.CLEANUP_FAILURE
+    assert failure.scope is SyntheticHorizonFailureScope.EXECUTION_LIFECYCLE
+    assert failure.cleanup_failure and not failure.retry_eligible
+    assert raised.value.provenance is not None
+
+
 def test_base_exception_still_invalidates_and_cleans_request_resources(tmp_path: Path) -> None:
     """A non-Exception escape cannot leave a request-local provider usable."""
     original = KeyboardInterrupt("interrupted calculation")
@@ -471,6 +669,50 @@ def test_concurrent_requests_keep_snapshots_and_providers_independent(tmp_path: 
     assert len({snapshot_path for _, snapshot_path in observed}) == 2
     assert all(not location.exists() for _, location in observed)
     assert path.exists()
+
+
+def test_concurrent_calculations_keep_verified_receipts_associated(tmp_path: Path) -> None:
+    first_path, first_manifest = _fixture(tmp_path)
+    second_path = write_raster(
+        tmp_path / "second-grid.tif",
+        np.full((4, 10), 200.0),
+        transform=from_origin(-0.01, 0.01, 0.01, 0.01),
+        crs="EPSG:4326",
+    )
+    second_manifest = replace(
+        _manifest(second_path, tmp_path), dataset_id="synthetic-grid-second", version="v2"
+    )
+    service = SyntheticHorizonApplicationService(
+        Resolver(
+            {
+                first_manifest.dataset_id: first_manifest,
+                second_manifest.dataset_id: second_manifest,
+            }
+        ),
+        tmp_path,
+        temporary_parent=tmp_path,
+    )
+    receipts: dict[str, str] = {}
+
+    def run(manifest: TerrainDatasetManifest) -> None:
+        calculation = service.calculate_with_receipt(
+            manifest_id=manifest.dataset_id, request=_request()
+        )
+        receipts[manifest.dataset_id] = calculation.provenance.dataset_checksum_sha256
+
+    threads = [
+        threading.Thread(target=run, args=(first_manifest,)),
+        threading.Thread(target=run, args=(second_manifest,)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert all(not thread.is_alive() for thread in threads)
+    assert receipts == {
+        first_manifest.dataset_id: sha256_file(first_path),
+        second_manifest.dataset_id: sha256_file(second_path),
+    }
 
 
 def test_lease_invalidation_is_idempotent_and_permanent(tmp_path: Path) -> None:

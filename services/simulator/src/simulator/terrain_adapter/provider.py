@@ -32,6 +32,10 @@ class SyntheticAdapterError(RuntimeError):
     """Raised for fail-closed M1 raster metadata or mapping failures."""
 
 
+class SyntheticDatasetIntegrityError(SyntheticAdapterError):
+    """A typed shared fixture failure safe for M1 callers to classify."""
+
+
 def _destination(
     observer: LunarCoordinate, azimuth_deg: float, distance_m: float
 ) -> LunarCoordinate:
@@ -124,7 +128,9 @@ class RegisteredRasterTerrainProvider:
         except Exception as error:
             if isinstance(error, SyntheticAdapterError):
                 raise
-            raise SyntheticAdapterError("verified synthetic snapshot is unavailable") from None
+            raise SyntheticDatasetIntegrityError(
+                "verified synthetic snapshot is unavailable"
+            ) from None
 
     def samples_for_ray(
         self,
@@ -155,7 +161,7 @@ class RegisteredRasterTerrainProvider:
                     or dataset.width != self._binding.width
                     or dataset.height != self._binding.height
                 ):
-                    raise SyntheticAdapterError("unsupported synthetic raster metadata")
+                    raise SyntheticDatasetIntegrityError("unsupported synthetic raster metadata")
                 for distance, (start, end) in zip(distances, cells, strict=True):
                     coordinate = _destination(observer, azimuth_deg, distance)
                     column_float = (coordinate.longitude_deg - transform.c) / transform.a
@@ -186,7 +192,9 @@ class RegisteredRasterTerrainProvider:
         except SyntheticAdapterError:
             raise
         except RasterioError:
-            raise SyntheticAdapterError("unable to read verified synthetic raster") from None
+            raise SyntheticDatasetIntegrityError(
+                "unable to read verified synthetic raster"
+            ) from None
 
         missing_intervals = _merged_intervals(missing_cells, source_id=None, valid=False)
         support_intervals = _merged_intervals(

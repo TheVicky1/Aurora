@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
@@ -12,9 +14,16 @@ from simulator.data_validation.manifests import TerrainDatasetManifest
 from simulator.data_validation.registry import TerrainDatasetRegistry
 from simulator.horizon.engine import HorizonEngine
 from simulator.horizon.models import HorizonProfileResult, HorizonRequest, TerrainRayProvider
-from simulator.terrain_adapter.binding import SyntheticRasterBinding, SyntheticRasterLease
-from simulator.terrain_adapter.provider import RegisteredRasterTerrainProvider
-from simulator.terrain_adapter.snapshot import SyntheticRasterSnapshot
+from simulator.terrain_adapter.binding import (
+    SyntheticBindingError,
+    SyntheticRasterBinding,
+    SyntheticRasterLease,
+)
+from simulator.terrain_adapter.provider import (
+    RegisteredRasterTerrainProvider,
+    SyntheticDatasetIntegrityError,
+)
+from simulator.terrain_adapter.snapshot import SyntheticRasterSnapshot, SyntheticSnapshotError
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +62,116 @@ class RegistryManifestResolver:
 
 class SyntheticHorizonServiceError(RuntimeError):
     """Internal lifecycle failure; never translated into a public API contract."""
+
+
+class SyntheticHorizonTransientError(SyntheticHorizonServiceError):
+    """Explicit internal signal for a retry-safe, candidate-local M1 failure."""
+
+
+class SyntheticHorizonCancellationError(SyntheticHorizonServiceError):
+    """Explicit internal signal that a calculation was cancelled before completion."""
+
+
+class SyntheticHorizonFailureCategory(str, Enum):
+    """Stable M1 failure categories consumed by internal orchestration callers."""
+
+    DATASET_INTEGRITY_FAILURE = "DATASET_INTEGRITY_FAILURE"
+    CANDIDATE_EXECUTION_FAILURE = "CANDIDATE_EXECUTION_FAILURE"
+    TRANSIENT_EXECUTION_FAILURE = "TRANSIENT_EXECUTION_FAILURE"
+    CANCELLATION = "CANCELLATION"
+    CLEANUP_FAILURE = "CLEANUP_FAILURE"
+
+
+class SyntheticHorizonFailureScope(str, Enum):
+    """The affected execution scope for one structured M1 failure."""
+
+    CANDIDATE_LOCAL = "CANDIDATE_LOCAL"
+    SHARED_DATASET = "SHARED_DATASET"
+    EXECUTION_LIFECYCLE = "EXECUTION_LIFECYCLE"
+    CANCELLATION = "CANCELLATION"
+
+
+@dataclass(frozen=True)
+class SyntheticHorizonFailure:
+    """Safe, serializable M1 failure receipt without exception internals or paths."""
+
+    category: SyntheticHorizonFailureCategory
+    scope: SyntheticHorizonFailureScope
+    code: str
+    message: str
+    retry_eligible: bool
+    cleanup_failure: bool = False
+
+    def to_dict(self) -> dict[str, object]:
+        """Return stable internal diagnostic information suitable for serialization."""
+        return {
+            "category": self.category.value,
+            "scope": self.scope.value,
+            "code": self.code,
+            "message": self.message,
+            "retry_eligible": self.retry_eligible,
+            "cleanup_failure": self.cleanup_failure,
+        }
+
+
+@dataclass(frozen=True)
+class SyntheticHorizonProvenanceReceipt:
+    """Immutable provenance from the exact M1 snapshot consumed by one calculation."""
+
+    manifest_id: str
+    dataset_identity: str
+    manifest_identity: str
+    dataset_checksum_sha256: str
+
+    def __post_init__(self) -> None:
+        if len(self.dataset_checksum_sha256) != 64 or any(
+            character not in "0123456789abcdef" for character in self.dataset_checksum_sha256
+        ):
+            raise ValueError("verified dataset checksum must be a lower-case SHA-256")
+
+    def to_dict(self) -> dict[str, str]:
+        """Return path-free, serializable verified dataset provenance."""
+        return {
+            "manifest_id": self.manifest_id,
+            "dataset_identity": self.dataset_identity,
+            "manifest_identity": self.manifest_identity,
+            "dataset_checksum_sha256": self.dataset_checksum_sha256,
+        }
+
+
+@dataclass(frozen=True)
+class SyntheticHorizonCalculation:
+    """One M1 horizon profile and its calculation-specific verified receipt."""
+
+    profile: HorizonProfileResult
+    provenance: SyntheticHorizonProvenanceReceipt
+
+
+class SyntheticHorizonCalculationError(SyntheticHorizonServiceError):
+    """Typed M1 boundary failure carrying a safe classification and optional receipt."""
+
+    def __init__(
+        self,
+        failure: SyntheticHorizonFailure,
+        provenance: SyntheticHorizonProvenanceReceipt | None = None,
+    ) -> None:
+        super().__init__(failure.message)
+        self.failure = failure
+        self.provenance = provenance
+
+
+class _SyntheticHorizonLifecycleFailure(Exception):
+    """Private lifecycle state translated into either legacy or structured contracts."""
+
+    def __init__(
+        self,
+        calculation_error: BaseException | None,
+        cleanup_failures: list[BaseException],
+        provenance: SyntheticHorizonProvenanceReceipt | None,
+    ) -> None:
+        self.calculation_error = calculation_error
+        self.cleanup_failures = cleanup_failures
+        self.provenance = provenance
 
 
 class _ValidationProvider:
@@ -143,14 +262,109 @@ class SyntheticHorizonApplicationService:
                 failures.append(error)
         return failures
 
-    def calculate(self, *, manifest_id: str, request: HorizonRequest) -> HorizonProfileResult:
-        """Calculate once with a fresh provider, engine, snapshot, and binding lease."""
+    @staticmethod
+    def _contains_error_type(
+        error: BaseException, error_types: tuple[type[BaseException], ...]
+    ) -> bool:
+        """Inspect exception groups without requiring callers to parse error messages."""
+        if isinstance(error, error_types):
+            return True
+        if isinstance(error, BaseExceptionGroup):
+            return any(
+                SyntheticHorizonApplicationService._contains_error_type(item, error_types)
+                for item in error.exceptions
+            )
+        return False
+
+    @classmethod
+    def _structured_failure(
+        cls, lifecycle: _SyntheticHorizonLifecycleFailure
+    ) -> SyntheticHorizonFailure:
+        """Classify lifecycle state using stable M1 exception types and cleanup context."""
+        error = lifecycle.calculation_error
+        cleanup_failure = bool(lifecycle.cleanup_failures)
+        if error is None:
+            return SyntheticHorizonFailure(
+                SyntheticHorizonFailureCategory.CLEANUP_FAILURE,
+                SyntheticHorizonFailureScope.EXECUTION_LIFECYCLE,
+                "M1_CLEANUP_FAILURE",
+                "M1 resource cleanup failed",
+                False,
+                cleanup_failure=True,
+            )
+        if cls._contains_error_type(
+            error,
+            (SyntheticSnapshotError, SyntheticBindingError, SyntheticDatasetIntegrityError),
+        ):
+            return SyntheticHorizonFailure(
+                SyntheticHorizonFailureCategory.DATASET_INTEGRITY_FAILURE,
+                SyntheticHorizonFailureScope.SHARED_DATASET,
+                "M1_DATASET_INTEGRITY_FAILURE",
+                "shared synthetic terrain integrity verification failed",
+                False,
+                cleanup_failure=cleanup_failure,
+            )
+        if cls._contains_error_type(error, (SyntheticHorizonCancellationError,)):
+            return SyntheticHorizonFailure(
+                SyntheticHorizonFailureCategory.CANCELLATION,
+                SyntheticHorizonFailureScope.CANCELLATION,
+                "M1_CANCELLATION",
+                "M1 calculation was cancelled",
+                False,
+                cleanup_failure=cleanup_failure,
+            )
+        if cls._contains_error_type(error, (SyntheticHorizonTransientError,)):
+            return SyntheticHorizonFailure(
+                SyntheticHorizonFailureCategory.TRANSIENT_EXECUTION_FAILURE,
+                SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
+                "M1_TRANSIENT_EXECUTION_FAILURE",
+                "M1 calculation encountered an explicitly transient failure",
+                not cleanup_failure,
+                cleanup_failure=cleanup_failure,
+            )
+        return SyntheticHorizonFailure(
+            SyntheticHorizonFailureCategory.CANDIDATE_EXECUTION_FAILURE,
+            SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
+            "M1_CANDIDATE_EXECUTION_FAILURE",
+            "M1 candidate calculation failed",
+            False,
+            cleanup_failure=cleanup_failure,
+        )
+
+    @staticmethod
+    def _raise_legacy_lifecycle_failure(lifecycle: _SyntheticHorizonLifecycleFailure) -> None:
+        """Preserve calculate()'s existing exception identity and grouping behavior."""
+        calculation_error = lifecycle.calculation_error
+        cleanup_failures = lifecycle.cleanup_failures
+        if calculation_error is not None:
+            if cleanup_failures:
+                if not isinstance(calculation_error, Exception) or not all(
+                    isinstance(error, Exception) for error in cleanup_failures
+                ):
+                    raise BaseExceptionGroup(
+                        "synthetic horizon calculation and cleanup failed",
+                        [calculation_error, *cleanup_failures],
+                    ) from None
+                raise ExceptionGroup(
+                    "synthetic horizon calculation and cleanup failed",
+                    [calculation_error, *cleanup_failures],
+                ) from None
+            raise calculation_error.with_traceback(calculation_error.__traceback__)
+        if len(cleanup_failures) == 1:
+            raise cleanup_failures[0]
+        raise ExceptionGroup("synthetic horizon cleanup failed", cleanup_failures)
+
+    def _calculate_lifecycle(
+        self, *, manifest_id: str, request: HorizonRequest
+    ) -> SyntheticHorizonCalculation:
+        """Run exactly one M1 lifecycle and retain receipt data before cleanup."""
         started = time.monotonic()
         provider: TerrainRayProvider | None = None
         lease: SyntheticRasterLease | None = None
         snapshot: SyntheticRasterSnapshot | None = None
         binding: SyntheticRasterBinding | None = None
         result: HorizonProfileResult | None = None
+        provenance: SyntheticHorizonProvenanceReceipt | None = None
         calculation_error: BaseException | None = None
         try:
             self._validate_request(request)
@@ -171,6 +385,12 @@ class SyntheticHorizonApplicationService:
             )
             snapshot = self._snapshot_factory(binding, self._data_root, self._temporary_parent)
             snapshot.create()
+            provenance = SyntheticHorizonProvenanceReceipt(
+                manifest_id=manifest_id,
+                dataset_identity=binding.dataset_id,
+                manifest_identity=binding.manifest_identity,
+                dataset_checksum_sha256=snapshot.verified_sha256,
+            )
             logger.info("synthetic_horizon_snapshot_verified manifest_id=%s", binding.dataset_id)
             lease = SyntheticRasterLease(binding)
             provider = self._provider_factory(binding, lease, snapshot)
@@ -198,24 +418,33 @@ class SyntheticHorizonApplicationService:
             len(cleanup_failures),
             elapsed_ms,
         )
-        if calculation_error is not None:
-            if cleanup_failures:
-                if not isinstance(calculation_error, Exception) or not all(
-                    isinstance(error, Exception) for error in cleanup_failures
-                ):
-                    raise BaseExceptionGroup(
-                        "synthetic horizon calculation and cleanup failed",
-                        [calculation_error, *cleanup_failures],
-                    ) from None
-                raise ExceptionGroup(
-                    "synthetic horizon calculation and cleanup failed",
-                    [calculation_error, *cleanup_failures],
-                ) from None
-            raise calculation_error.with_traceback(calculation_error.__traceback__)
-        if cleanup_failures:
-            if len(cleanup_failures) == 1:
-                raise cleanup_failures[0]
-            raise ExceptionGroup("synthetic horizon cleanup failed", cleanup_failures)
-        if result is None:
-            raise SyntheticHorizonServiceError("synthetic horizon calculation produced no result")
-        return result
+        if calculation_error is not None or cleanup_failures:
+            raise _SyntheticHorizonLifecycleFailure(calculation_error, cleanup_failures, provenance)
+        if result is None or provenance is None:
+            raise _SyntheticHorizonLifecycleFailure(
+                SyntheticHorizonServiceError("synthetic horizon calculation produced no result"),
+                [],
+                provenance,
+            )
+        return SyntheticHorizonCalculation(result, provenance)
+
+    def calculate(self, *, manifest_id: str, request: HorizonRequest) -> HorizonProfileResult:
+        """Return the legacy M1 profile while preserving existing failure semantics."""
+        try:
+            return self._calculate_lifecycle(manifest_id=manifest_id, request=request).profile
+        except _SyntheticHorizonLifecycleFailure as lifecycle:
+            self._raise_legacy_lifecycle_failure(lifecycle)
+            raise AssertionError("legacy lifecycle failure must raise")
+
+    def calculate_with_receipt(
+        self, *, manifest_id: str, request: HorizonRequest
+    ) -> SyntheticHorizonCalculation:
+        """Return one M1 profile with immutable verified snapshot provenance."""
+        try:
+            return self._calculate_lifecycle(manifest_id=manifest_id, request=request)
+        except _SyntheticHorizonLifecycleFailure as lifecycle:
+            structured = SyntheticHorizonCalculationError(
+                self._structured_failure(lifecycle), lifecycle.provenance
+            )
+            cause = lifecycle.calculation_error or lifecycle.cleanup_failures[0]
+            raise structured from cause
