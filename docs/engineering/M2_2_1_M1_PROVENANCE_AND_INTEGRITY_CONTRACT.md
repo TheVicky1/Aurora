@@ -65,7 +65,10 @@ unless M1 explicitly classifies them otherwise. A cleanup failure is retained
 via `cleanup_failure`; when it accompanies an integrity failure, integrity
 remains the primary category and cleanup context is preserved. The structured
 receipt contains stable codes and safe messages only—no raw exception,
-traceback, internal path, or raster data.
+traceback, internal path, or raster data. Interpreter-level signals
+(`KeyboardInterrupt`, `SystemExit`, or any non-`Exception` error / group)
+bypass structured translation and are re-raised directly through the legacy
+failure path so operator signals are never swallowed.
 
 The legacy `calculate()` re-emits its original exception identity and existing
 exception-group behavior. It remains compatible for current M1 callers.

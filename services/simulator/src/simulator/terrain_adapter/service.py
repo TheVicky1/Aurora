@@ -443,6 +443,11 @@ class SyntheticHorizonApplicationService:
         try:
             return self._calculate_lifecycle(manifest_id=manifest_id, request=request)
         except _SyntheticHorizonLifecycleFailure as lifecycle:
+            calculation_error = lifecycle.calculation_error
+            if (
+                calculation_error is not None and not isinstance(calculation_error, Exception)
+            ) or any(not isinstance(error, Exception) for error in lifecycle.cleanup_failures):
+                self._raise_legacy_lifecycle_failure(lifecycle)
             structured = SyntheticHorizonCalculationError(
                 self._structured_failure(lifecycle), lifecycle.provenance
             )

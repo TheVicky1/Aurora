@@ -576,3 +576,15 @@ def test_invalid_collection_input_is_preserved_as_the_m2_1_structured_error() ->
     with pytest.raises(CandidateCollectionValidationError):
         CandidateBatchOrchestrator(service).calculate(None, configuration=_configuration())
     assert service.requests == []
+
+
+def test_orchestrator_does_not_swallow_keyboard_interrupt() -> None:
+    def behavior(request: HorizonRequest) -> HorizonProfileResult:
+        raise KeyboardInterrupt()
+
+    service = RecordingM1Service(behavior)
+    with pytest.raises(KeyboardInterrupt):
+        CandidateBatchOrchestrator(service).calculate(
+            (_candidate("ONE"), _candidate("TWO", 1.0)),
+            configuration=_configuration(),
+        )

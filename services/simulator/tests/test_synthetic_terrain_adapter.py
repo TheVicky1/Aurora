@@ -725,3 +725,22 @@ def test_lease_invalidation_is_idempotent_and_permanent(tmp_path: Path) -> None:
     with pytest.raises(SyntheticBindingError):
         lease.require_active()
     assert path.exists()
+
+
+@pytest.mark.parametrize("signal", [KeyboardInterrupt(), SystemExit(1)])
+def test_receipt_boundary_re_raises_interpreter_signals(
+    tmp_path: Path, signal: BaseException
+) -> None:
+    class InterruptingEngine:
+        def calculate(self, request: HorizonRequest) -> HorizonProfileResult:
+            raise signal
+
+    _, manifest = _fixture(tmp_path)
+    service = SyntheticHorizonApplicationService(
+        Resolver({manifest.dataset_id: manifest}),
+        tmp_path,
+        temporary_parent=tmp_path,
+        engine_factory=lambda provider: InterruptingEngine(),
+    )
+    with pytest.raises(type(signal)):
+        service.calculate_with_receipt(manifest_id=manifest.dataset_id, request=_request())
