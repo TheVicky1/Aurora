@@ -209,17 +209,38 @@ class CandidateBatchResult(_OrchestrationModel):
         """Derive the batch summary automatically if omitted during construction."""
         if isinstance(data, dict) and data.get("summary") is None:
             if "configuration" in data and "status" in data and "outcomes" in data:
-                raw_outcomes = data["outcomes"]
-                validated_outcomes = tuple(
-                    o
-                    if isinstance(o, CandidateExecutionOutcome)
-                    else CandidateExecutionOutcome.model_validate(o)
-                    for o in raw_outcomes
-                )
-                data["outcomes"] = validated_outcomes
-                data["summary"] = aggregate_batch_outcomes(
-                    data["configuration"], data["status"], validated_outcomes
-                )
+                try:
+                    data_copy = dict(data)
+                    raw_config = data_copy["configuration"]
+                    config = (
+                        raw_config
+                        if isinstance(raw_config, BatchCalculationConfiguration)
+                        else BatchCalculationConfiguration.model_validate(raw_config)
+                    )
+                    raw_status = data_copy["status"]
+                    status = (
+                        raw_status
+                        if isinstance(raw_status, BatchExecutionStatus)
+                        else BatchExecutionStatus(raw_status)
+                    )
+                    raw_outcomes = data_copy["outcomes"]
+                    if not isinstance(raw_outcomes, (list, tuple)):
+                        return data
+                    validated_outcomes = tuple(
+                        o
+                        if isinstance(o, CandidateExecutionOutcome)
+                        else CandidateExecutionOutcome.model_validate(o)
+                        for o in raw_outcomes
+                    )
+                    data_copy["configuration"] = config
+                    data_copy["status"] = status
+                    data_copy["outcomes"] = validated_outcomes
+                    data_copy["summary"] = aggregate_batch_outcomes(
+                        config, status, validated_outcomes
+                    )
+                    return data_copy
+                except Exception:
+                    return data
         return data
 
     def to_dict(self) -> dict[str, object]:

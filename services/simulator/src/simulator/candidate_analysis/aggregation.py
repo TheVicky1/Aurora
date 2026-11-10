@@ -332,7 +332,12 @@ def aggregate_batch_outcomes(
                                 min_distances.append(dist)
                                 break
 
-    has_incomplete_evidence = partial_directions > 0 or total_missing_samples > 0 or partial > 0
+    has_incomplete_evidence = (
+        partial_directions > 0
+        or total_missing_samples > 0
+        or partial > 0
+        or candidates_with_evidence < validated
+    )
 
     minimum_valid_distance_m = min(min_distances) if min_distances else None
     maximum_valid_distance_m = max(max_distances) if max_distances else None

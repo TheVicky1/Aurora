@@ -42,6 +42,7 @@ from simulator.terrain_adapter.service import (
 
 
 def _configuration(**changes: object) -> BatchCalculationConfiguration:
+    """Return a test batch calculation configuration with optional overrides."""
     values: dict[str, object] = {
         "manifest_id": "synthetic-grid",
         "observer_height_m": 2.0,
@@ -54,6 +55,7 @@ def _configuration(**changes: object) -> BatchCalculationConfiguration:
 
 
 def _candidate(candidate_id: str, longitude_deg: float = 0.0) -> dict[str, object]:
+    """Return a raw candidate site dictionary fixture."""
     return {
         "candidate_id": candidate_id,
         "label": f"Label {candidate_id}",
@@ -72,6 +74,7 @@ def _direction(
     missing_samples: int = 0,
     missing_intervals: tuple[DistanceInterval, ...] = (),
 ) -> HorizonDirectionResult:
+    """Return a horizon direction result fixture."""
     return HorizonDirectionResult(
         azimuth_deg=azimuth_deg,
         coverage=coverage,
@@ -99,6 +102,7 @@ def _profile(
     missing_samples: int = 0,
     missing_intervals: tuple[DistanceInterval, ...] = (),
 ) -> HorizonProfileResult:
+    """Return a synthetic horizon profile result fixture."""
     d1 = _direction(0.0, coverage, valid_samples, missing_samples, missing_intervals)
     d2 = _direction(90.0, coverage, valid_samples, missing_samples, missing_intervals)
     from simulator.contracts import LunarCoordinate
@@ -115,12 +119,16 @@ def _profile(
 
 
 class RecordingM1Service:
+    """Mock M1 application service recording requests and returning test calculations."""
+
     def __init__(self, behavior=None) -> None:
+        """Initialize the recording service with optional mock behavior."""
         self.requests: list[tuple[str, HorizonRequest]] = []
         self._behavior = behavior or (lambda request: _profile())
 
     @staticmethod
     def _receipt(manifest_id: str) -> SyntheticHorizonProvenanceReceipt:
+        """Return a test synthetic horizon provenance receipt."""
         return SyntheticHorizonProvenanceReceipt(
             manifest_id=manifest_id,
             dataset_identity="synthetic-grid",
@@ -130,6 +138,7 @@ class RecordingM1Service:
 
     @staticmethod
     def _structured_failure(error: Exception) -> SyntheticHorizonCalculationError:
+        """Convert an exception into a structured M1 calculation error."""
         if isinstance(error, SyntheticHorizonTransientError):
             failure = SyntheticHorizonFailure(
                 SyntheticHorizonFailureCategory.TRANSIENT_EXECUTION_FAILURE,
@@ -151,6 +160,7 @@ class RecordingM1Service:
     def calculate_with_receipt(
         self, *, manifest_id: str, request: HorizonRequest
     ) -> SyntheticHorizonCalculation:
+        """Execute a calculation and record the request."""
         self.requests.append((manifest_id, request))
         try:
             profile = self._behavior(request)
@@ -920,3 +930,54 @@ def test_batch_result_populates_summary_from_raw_dict() -> None:
             status=batch.status,
             outcomes=("invalid_outcome",),  # type: ignore[arg-type]
         )
+
+
+def test_incomplete_evidence_when_validated_candidate_lacks_profile() -> None:
+    """Batch with COMPLETED and FAILED candidates flags has_incomplete_evidence=True."""
+    c1 = CandidateSite.model_validate(_candidate("SITE-1", 0.0))
+    c2 = CandidateSite.model_validate(_candidate("SITE-2", 1.0))
+
+    # SITE-1 completed with full coverage
+    out1 = CandidateExecutionOutcome(
+        input_index=0,
+        candidate_id="SITE-1",
+        status=CandidateExecutionStatus.COMPLETED,
+        provenance=CandidateExecutionProvenance(
+            candidate=c1,
+            manifest_id="synthetic-grid",
+            observer_height_m=2.0,
+            azimuths_deg=(0.0, 90.0),
+            maximum_distance_m=1000.0,
+            sampling_interval_m=500.0,
+        ),
+        profile=_profile(CoverageState.COMPLETE),
+        attempt_count=1,
+    )
+
+    # SITE-2 failed without a profile
+    out2 = CandidateExecutionOutcome(
+        input_index=1,
+        candidate_id="SITE-2",
+        status=CandidateExecutionStatus.FAILED,
+        provenance=CandidateExecutionProvenance(
+            candidate=c2,
+            manifest_id="synthetic-grid",
+            observer_height_m=2.0,
+            azimuths_deg=(0.0, 90.0),
+            maximum_distance_m=1000.0,
+            sampling_interval_m=500.0,
+        ),
+        failure=CandidateExecutionFailure(code="EXEC_FAIL", message="M1 calculation failed"),
+        attempt_count=1,
+    )
+
+    summary = aggregate_batch_outcomes(
+        _configuration(),
+        BatchExecutionStatus.COMPLETED_WITH_ISSUES,
+        (out1, out2),
+    )
+
+    assert summary.counts.validated == 2
+    assert summary.evidence.candidates_with_evidence == 1
+    # Because candidates_with_evidence (1) < validated (2), evidence is incomplete
+    assert summary.evidence.has_incomplete_evidence is True
