@@ -11,6 +11,10 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from simulator.candidate_analysis.aggregation import (
+    CandidateBatchSummary,
+    aggregate_batch_outcomes,
+)
 from simulator.candidate_analysis.models import (
     CandidateSite,
     CandidateValidationIssue,
@@ -192,11 +196,31 @@ class CandidateExecutionOutcome(_OrchestrationModel):
 
 
 class CandidateBatchResult(_OrchestrationModel):
-    """Minimal M2.2 batch result, deliberately not a ranking or aggregation engine."""
+    """Minimal M2.2/M2.3 batch result with authoritative outcomes and derived summary."""
 
     configuration: BatchCalculationConfiguration
     status: BatchExecutionStatus
     outcomes: tuple[CandidateExecutionOutcome, ...]
+    summary: CandidateBatchSummary
+
+    @model_validator(mode="before")
+    @classmethod
+    def populate_summary(cls, data: object) -> object:
+        """Derive the batch summary automatically if omitted during construction."""
+        if isinstance(data, dict) and data.get("summary") is None:
+            if "configuration" in data and "status" in data and "outcomes" in data:
+                raw_outcomes = data["outcomes"]
+                validated_outcomes = tuple(
+                    o
+                    if isinstance(o, CandidateExecutionOutcome)
+                    else CandidateExecutionOutcome.model_validate(o)
+                    for o in raw_outcomes
+                )
+                data["outcomes"] = validated_outcomes
+                data["summary"] = aggregate_batch_outcomes(
+                    data["configuration"], data["status"], validated_outcomes
+                )
+        return data
 
     def to_dict(self) -> dict[str, object]:
         """Return deterministic, strict-JSON-compatible batch data."""
@@ -204,6 +228,7 @@ class CandidateBatchResult(_OrchestrationModel):
             "configuration": self.configuration.model_dump(mode="json"),
             "status": self.status.value,
             "outcomes": [outcome.to_dict() for outcome in self.outcomes],
+            "summary": self.summary.to_dict(),
         }
 
 
@@ -567,6 +592,10 @@ class CandidateBatchOrchestrator:
             batch_status = BatchExecutionStatus.COMPLETED
         else:
             batch_status = BatchExecutionStatus.COMPLETED_WITH_ISSUES
+        summary = aggregate_batch_outcomes(configuration, batch_status, ordered)
         return CandidateBatchResult(
-            configuration=configuration, status=batch_status, outcomes=ordered
+            configuration=configuration,
+            status=batch_status,
+            outcomes=ordered,
+            summary=summary,
         )
