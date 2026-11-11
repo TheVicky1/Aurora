@@ -21,11 +21,54 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 MAX_RECORD_BYTES = 65_536
 MAX_KERNEL_BYTES = 1_048_576
+MAX_KERNEL_BYTES_BY_ROLE: dict[str, int] = {
+    "LSK": MAX_KERNEL_BYTES,
+    "FK": MAX_KERNEL_BYTES,
+    "PCK": 32 * 1_048_576,
+    "SPK": 128 * 1_048_576,
+}
+ALLOWED_SUFFIXES_BY_ROLE: dict[str, tuple[str, ...]] = {
+    "LSK": (".tls",),
+    "FK": (".tf",),
+    "PCK": (".tpc", ".bpc"),
+    "SPK": (".bsp",),
+}
+ALLOWED_KERNEL_SUFFIXES = (".tls", ".tf", ".tpc", ".bpc", ".bsp")
+TEXT_KERNEL_HEADERS: dict[str, bytes] = {
+    ".tls": b"KPL/LSK",
+    ".tf": b"KPL/FK",
+    ".tpc": b"KPL/PCK",
+}
+BINARY_KERNEL_PREFIXES: dict[str, bytes] = {
+    ".bpc": b"DAF/PCK",
+    ".bsp": b"DAF/SPK",
+}
+_TRANSITIVE_KERNEL_DIRECTIVE = re.compile(
+    rb"\b(?:KERNELS_TO_LOAD|PATH_SYMBOLS|PATH_VALUES)\b", re.IGNORECASE
+)
+KernelRole = Literal["LSK", "FK", "PCK", "SPK"]
+ManifestIntendedUse = Literal["utc_to_et", "lunar_ephemeris"]
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")]
 Version = Annotated[str, Field(pattern=r"^[\x20-\x7e]{1,64}$")]
 SHA256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Reference = Annotated[str, Field(min_length=1, max_length=2048)]
 UTC_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$")
+
+
+def max_bytes_for_role(role: KernelRole) -> int:
+    """Return the role-specific upper byte limit aligned with G1/NAIF kernel sizes."""
+    return MAX_KERNEL_BYTES_BY_ROLE[role]
+
+
+def kernel_load_stage(role: KernelRole, relative_path: str) -> int:
+    """Return the monotonic G1 SPICE load stage (LSK -> FK/text PCK -> binary PCK -> SPK)."""
+    if role == "LSK":
+        return 0
+    if role == "FK" or (role == "PCK" and relative_path.endswith(".tpc")):
+        return 1
+    if role == "PCK":
+        return 2
+    return 3
 
 
 def secure_platform_supported() -> bool:
@@ -97,10 +140,10 @@ class RuntimeRequirement(StrictModel):
 class KernelRecord(StrictModel):
     kernel_id: Identifier
     kernel_version: Version
-    role: Literal["LSK"]
+    role: KernelRole
     relative_path: Reference
     sha256: SHA256
-    load_order: Literal[0]
+    load_order: Annotated[int, Field(ge=0, le=15)]
     source_url: Reference
     custody_reference: Reference
     approval_reference: Identifier
@@ -116,17 +159,25 @@ class KernelRecord(StrictModel):
     @field_validator("relative_path")
     @classmethod
     def relative_kernel_path(cls, value: str) -> str:
-        """Reject lexical traversal before filesystem access."""
+        """Reject lexical traversal and non-kernel extensions before filesystem access."""
         if (
             value.startswith("/")
             or "\\" in value
             or ":" in value
             or "\x00" in value
+            or any(ord(char) < 32 or ord(char) == 127 for char in value)
             or any(p in {"", ".", ".."} for p in value.split("/"))
-            or not value.endswith(".tls")
+            or not value.endswith(ALLOWED_KERNEL_SUFFIXES)
         ):
-            raise ValueError("relative LSK path required")
+            raise ValueError("relative SPICE kernel path required")
         return value
+
+    @model_validator(mode="after")
+    def role_matches_suffix(self) -> Self:
+        """Require each declared SPICE role to use its sanctioned kernel extension."""
+        if not self.relative_path.endswith(ALLOWED_SUFFIXES_BY_ROLE[self.role]):
+            raise ValueError("kernel extension does not match declared role")
+        return self
 
     _source_url = field_validator("source_url")(https_reference)
 
@@ -146,15 +197,39 @@ class VersionedRecord(StrictModel):
 class KernelManifest(VersionedRecord):
     manifest_id: Identifier
     manifest_version: Version
-    intended_use: Literal["utc_to_et"]
+    intended_use: ManifestIntendedUse
     runtime: RuntimeRequirement
-    kernels: Annotated[tuple[KernelRecord, ...], Field(min_length=1, max_length=1)]
+    kernels: Annotated[tuple[KernelRecord, ...], Field(min_length=1, max_length=16)]
 
     @field_validator("kernels", mode="before")
     @classmethod
     def array_to_tuple(cls, value: object) -> object:
         """Freeze a JSON array without permitting arbitrary iterables."""
         return tuple(value) if type(value) is list else value
+
+    @model_validator(mode="after")
+    def coherent_kernel_pool(self) -> Self:
+        """Enforce intended-use boundaries, sequential load order, and G1 pool dependencies."""
+        if [kernel.load_order for kernel in self.kernels] != list(range(len(self.kernels))):
+            raise ValueError("contiguous sequential load_order required")
+        if len({kernel.kernel_id for kernel in self.kernels}) != len(self.kernels):
+            raise ValueError("duplicate kernel_id")
+        if len({kernel.relative_path for kernel in self.kernels}) != len(self.kernels):
+            raise ValueError("duplicate relative_path")
+        if len({kernel.sha256 for kernel in self.kernels}) != len(self.kernels):
+            raise ValueError("duplicate sha256")
+        if self.intended_use == "utc_to_et":
+            if len(self.kernels) != 1 or self.kernels[0].role != "LSK":
+                raise ValueError("utc_to_et requires a single LSK kernel")
+        else:
+            if self.kernels[0].role != "LSK":
+                raise ValueError("lunar_ephemeris manifest must load LSK first")
+            stages = [
+                kernel_load_stage(kernel.role, kernel.relative_path) for kernel in self.kernels
+            ]
+            if stages != sorted(stages):
+                raise ValueError("invalid SPICE dependency load order")
+        return self
 
 
 class ApprovalAuthority(StrictModel):
@@ -172,7 +247,7 @@ class ApprovedManifestIdentity(StrictModel):
 class ApprovedKernelIdentity(StrictModel):
     kernel_id: Identifier
     kernel_version: Version
-    role: Literal["LSK"]
+    role: KernelRole
     sha256: SHA256
     source_url: Reference
     custody_reference: Reference
@@ -456,6 +531,29 @@ def verify_declarations(
     return _match_manifest_bytes(manifest_bytes, approval, trusted)
 
 
+def verify_kernel_bytes(data: bytes, kernel: KernelRecord) -> str:
+    """Validate bounded byte size, SHA-256 identity, and role-specific SPICE header."""
+    if not 0 < len(data) <= max_bytes_for_role(kernel.role):
+        raise BoundaryFailure("path_invalid")
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != kernel.sha256:
+        raise BoundaryFailure("integrity_mismatch")
+    suffix = Path(kernel.relative_path).suffix
+    if suffix in TEXT_KERNEL_HEADERS:
+        if (
+            any(byte not in (9, 10, 13) and not 32 <= byte <= 126 for byte in data)
+            or _TRANSITIVE_KERNEL_DIRECTIVE.search(data)
+            or not data.splitlines()
+            or data.splitlines()[0].strip() != TEXT_KERNEL_HEADERS[suffix]
+        ):
+            raise BoundaryFailure("manifest_invalid")
+        return digest
+    expected_prefix = BINARY_KERNEL_PREFIXES.get(suffix)
+    if expected_prefix is None or not data.startswith(expected_prefix):
+        raise BoundaryFailure("manifest_invalid")
+    return digest
+
+
 def verify_local_identity(root: str, kernel: KernelRecord) -> str:
     """Verify bounded local file bytes without loading, copying or approving them.
 
@@ -464,12 +562,6 @@ def verify_local_identity(root: str, kernel: KernelRecord) -> str:
     """
     require_secure_platform()
     absolute_components(root)
-    data = read_local(
-        str(Path(root) / kernel.relative_path), limit=MAX_KERNEL_BYTES, missing="kernel_missing"
-    )
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != kernel.sha256:
-        raise BoundaryFailure("integrity_mismatch")
-    if not data.splitlines() or data.splitlines()[0].strip() != b"KPL/LSK":
-        raise BoundaryFailure("manifest_invalid")
-    return digest
+    limit = max_bytes_for_role(kernel.role)
+    data = read_local(str(Path(root) / kernel.relative_path), limit=limit, missing="kernel_missing")
+    return verify_kernel_bytes(data, kernel)

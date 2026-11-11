@@ -15,16 +15,19 @@ from pydantic import ValidationError
 from simulator.ephemeris import manifests
 from simulator.ephemeris.manifests import (
     MAX_KERNEL_BYTES,
+    MAX_KERNEL_BYTES_BY_ROLE,
     MAX_RECORD_BYTES,
     BoundaryFailure,
     KernelApprovalRecord,
     KernelManifest,
     TrustedApprovalConfiguration,
+    max_bytes_for_role,
     parse_record,
     read_local,
     strict_json,
     verify_declaration_bytes,
     verify_declarations,
+    verify_kernel_bytes,
     verify_local_identity,
 )
 
@@ -535,3 +538,164 @@ def test_pure_approval_binding_still_runs_when_operational_platform_is_unsupport
     path = root / "manifest.json"
     path.write_bytes(path.read_bytes() + b" ")
     assert_failure("integrity_mismatch", lambda: verified_context(root, trusted, now=now))
+
+
+def _kernel_entry(
+    kernel_id: str,
+    role: str,
+    relative_path: str,
+    payload: bytes,
+    load_order: int,
+) -> dict:
+    return {
+        "kernel_id": kernel_id,
+        "kernel_version": "test-v1",
+        "role": role,
+        "relative_path": relative_path,
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "load_order": load_order,
+        "source_url": f"https://example.invalid/{relative_path}",
+        "custody_reference": "software-test-not-custody",
+        "approval_reference": "synthetic-record",
+    }
+
+
+def test_g1_lunar_ephemeris_manifest_supports_all_roles_and_order(tmp_path):
+    """Support LSK -> FK/text PCK -> binary PCK -> SPK multi-kernel manifests per G1."""
+    _, base, _, _, _ = make_context(tmp_path)
+    lsk = b"KPL/LSK\nSYNTHETIC\n"
+    tpc = b"KPL/PCK\nSYNTHETIC\n"
+    fk = b"KPL/FK\nSYNTHETIC\n"
+    bpc = b"DAF/PCK SYNTHETIC BINARY HEADER"
+    bsp = b"DAF/SPK SYNTHETIC BINARY HEADER"
+    manifest = {
+        **base,
+        "intended_use": "lunar_ephemeris",
+        "kernels": [
+            _kernel_entry("lsk", "LSK", "naif0012.tls", lsk, 0),
+            _kernel_entry("tpc", "PCK", "pck00010.tpc", tpc, 1),
+            _kernel_entry("fk", "FK", "moon_080317.tf", fk, 2),
+            _kernel_entry("bpc", "PCK", "moon_pa_de421.bpc", bpc, 3),
+            _kernel_entry("bsp", "SPK", "de421.bsp", bsp, 4),
+        ],
+    }
+    parsed = parse_record(json.dumps(manifest).encode(), KernelManifest)
+    assert len(parsed.kernels) == 5
+    for record, payload in zip(parsed.kernels, (lsk, tpc, fk, bpc, bsp), strict=True):
+        assert verify_kernel_bytes(payload, record) == record.sha256
+    assert max_bytes_for_role("LSK") == MAX_KERNEL_BYTES
+    assert max_bytes_for_role("FK") == MAX_KERNEL_BYTES
+    assert max_bytes_for_role("PCK") == MAX_KERNEL_BYTES_BY_ROLE["PCK"] == 32 * 1_048_576
+    assert max_bytes_for_role("SPK") == MAX_KERNEL_BYTES_BY_ROLE["SPK"] == 128 * 1_048_576
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        lambda m: m["kernels"][0].update(role="FK"),  # extension .tls != FK
+        lambda m: m["kernels"].append(_kernel_entry("k1", "SPK", "bad.tf", b"KPL/FK\n", 1)),
+        lambda m: m["kernels"][1].update(load_order=2),  # non-contiguous load_order
+        lambda m: m.update(
+            kernels=[
+                _kernel_entry("bsp", "SPK", "de421.bsp", b"DAF/SPK", 0),
+                _kernel_entry("lsk", "LSK", "naif0012.tls", b"KPL/LSK\n", 1),
+            ]
+        ),
+        lambda m: m.update(
+            kernels=[
+                _kernel_entry("lsk", "LSK", "naif0012.tls", b"KPL/LSK\n", 0),
+                _kernel_entry("bsp", "SPK", "de421.bsp", b"DAF/SPK", 1),
+                _kernel_entry("bpc", "PCK", "moon_pa.bpc", b"DAF/PCK", 2),
+            ]
+        ),
+        lambda m: m.update(
+            kernels=[
+                _kernel_entry("lsk", "LSK", "a.tls", b"KPL/LSK\n", 0),
+                _kernel_entry("lsk", "LSK", "b.tls", b"KPL/LSK\nB", 1),
+            ]
+        ),
+    ],
+)
+def test_g1_lunar_ephemeris_manifest_rejects_mismatches_and_bad_order(tmp_path, mutation):
+    """Reject role/suffix mismatches, non-contiguous load orders, and invalid SPICE stage order."""
+    _, base, _, _, _ = make_context(tmp_path)
+    manifest = {
+        **base,
+        "intended_use": "lunar_ephemeris",
+        "kernels": [
+            _kernel_entry("lsk", "LSK", "naif0012.tls", b"KPL/LSK\n", 0),
+            _kernel_entry("fk", "FK", "moon_080317.tf", b"KPL/FK\n", 1),
+        ],
+    }
+    mutation(manifest)
+    assert_failure(
+        "manifest_invalid", lambda: parse_record(json.dumps(manifest).encode(), KernelManifest)
+    )
+
+
+def test_role_kernel_bytes_enforces_header_and_transitive_guards(tmp_path):
+    """Verify binary DAF / text KPL header validation and meta-kernel directive blocks."""
+    _, base, _, _, _ = make_context(tmp_path)
+    manifest = {
+        **base,
+        "intended_use": "lunar_ephemeris",
+        "kernels": [
+            _kernel_entry("lsk", "LSK", "naif0012.tls", b"KPL/LSK\n", 0),
+            _kernel_entry(
+                "fk",
+                "FK",
+                "evil.tf",
+                b"KPL/FK\nKERNELS_TO_LOAD = ('x')\n",
+                1,
+            ),
+            _kernel_entry("spk", "SPK", "wrong_hdr.bsp", b"NOT_DAF_SPK", 2),
+        ],
+    }
+    parsed = parse_record(json.dumps(manifest).encode(), KernelManifest)
+    assert_failure(
+        "manifest_invalid",
+        lambda: verify_kernel_bytes(b"KPL/FK\nKERNELS_TO_LOAD = ('x')\n", parsed.kernels[1]),
+    )
+    assert_failure(
+        "manifest_invalid", lambda: verify_kernel_bytes(b"NOT_DAF_SPK", parsed.kernels[2])
+    )
+    assert_failure("path_invalid", lambda: verify_kernel_bytes(b"", parsed.kernels[0]))
+    assert_failure(
+        "integrity_mismatch",
+        lambda: verify_kernel_bytes(b"DAF/SPK DIFFERENT", parsed.kernels[2]),
+    )
+
+
+def test_role_size_limit_rejects_oversized_binary_kernel_without_weakening_utc_to_et(
+    tmp_path, monkeypatch
+):
+    """Keep role-specific size caps active and reject lunar_ephemeris under utc_to_et trust."""
+    _, base, approval, trusted, now = make_context(tmp_path)
+    monkeypatch.setitem(MAX_KERNEL_BYTES_BY_ROLE, "PCK", 32)
+    oversized_bpc = b"DAF/PCK " + b"0" * 30
+    manifest = {
+        **base,
+        "intended_use": "lunar_ephemeris",
+        "kernels": [
+            _kernel_entry("lsk", "LSK", "naif0012.tls", b"KPL/LSK\n", 0),
+            _kernel_entry("bpc", "PCK", "moon_pa_de421.bpc", oversized_bpc, 1),
+        ],
+    }
+    manifest_bytes = json.dumps(manifest).encode()
+    parsed = parse_record(manifest_bytes, KernelManifest)
+    assert_failure("path_invalid", lambda: verify_kernel_bytes(oversized_bpc, parsed.kernels[1]))
+    # Even if manifest identity matches approval, D1-02 blocks non-utc_to_et fail-closed.
+    approval["manifest"]["sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
+    approval_bytes = json.dumps(approval).encode()
+    rebound_trust = trusted.model_copy(
+        update={"record_sha256": hashlib.sha256(approval_bytes).hexdigest()}
+    )
+    assert_failure(
+        "approval_invalid",
+        lambda: verify_declaration_bytes(
+            manifest_bytes,
+            approval_bytes,
+            rebound_trust,
+            now=now,
+        ),
+    )

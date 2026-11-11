@@ -176,3 +176,63 @@ def test_tracked_paths_uses_nul_delimited_output_without_git_history(
 
     monkeypatch.setattr(policy.subprocess, "run", fake_run)
     assert policy.tracked_paths(tmp_path) == ["file with space.txt", "tab\tname.txt"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "data/snapshots/job-1/dem.bin",
+        "data/runtime/cache.dat",
+        "data/scratch/temp-part",
+    ],
+)
+def test_repository_policy_protects_expanded_g1_data_directories(tmp_path: Path, path: str) -> None:
+    policy = load_policy_module()
+    write_file(tmp_path, path, b"synthetic")
+    assert policy.violations(tmp_path, [path], 100) == [f"protected data path: {path}"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "data/snapshots/.gitkeep",
+        "data/runtime/.gitkeep",
+        "data/scratch/.gitkeep",
+        "data/manifests/.gitkeep",
+        "data/manifests/dataset_registry_v1.json",
+        "data/manifests/kernels/de421_manifest.jsonl",
+        "services/simulator/tests/fixtures/time_reference_cases.json",
+        "packages/shared-contracts/fixtures/capabilities.current.json",
+    ],
+)
+def test_repository_policy_preserves_synthetic_fixtures_and_metadata_manifests(
+    tmp_path: Path, path: str
+) -> None:
+    policy = load_policy_module()
+    content = b"" if path.endswith(".gitkeep") else b'{"synthetic": true}\n'
+    write_file(tmp_path, path, content)
+    assert policy.violations(tmp_path, [path], 100) == []
+
+
+@pytest.mark.parametrize(
+    "path,expected_prefix",
+    [
+        ("data/manifests/payload.bin", "prohibited non-manifest file in data/manifests/"),
+        ("data/manifests/archive.zip", "prohibited non-manifest file in data/manifests/"),
+        ("data/manifests/README.md", "prohibited non-manifest file in data/manifests/"),
+        ("data/manifests/raw.tif", "prohibited scientific binary format: data/manifests/raw.tif"),
+        ("moon_pa_de421.bpc", "prohibited scientific binary format: moon_pa_de421.bpc"),
+        ("site01.xyzi", "prohibited scientific binary format: site01.xyzi"),
+        ("psr_shapes.shp", "prohibited scientific binary format: psr_shapes.shp"),
+        ("frame.tpc", "prohibited scientific binary format: frame.tpc"),
+    ],
+)
+def test_repository_policy_rejects_non_manifest_files_and_added_scientific_suffixes(
+    tmp_path: Path, path: str, expected_prefix: str
+) -> None:
+    policy = load_policy_module()
+    write_file(tmp_path, path, b"synthetic")
+    issues = policy.violations(tmp_path, [path], 100)
+    assert len(issues) == 1
+    assert issues[0].startswith(expected_prefix)
+    assert path in issues[0]

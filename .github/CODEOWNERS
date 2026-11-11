@@ -1,11 +1,25 @@
-# Interim owner: replace with the three confirmed GitHub identities before
-# enforcing required code-owner review in branch protection.
+# Interim owner: @TheVicky1 is currently the sole confirmed GitHub identity
+# recorded in this repository. Missing permanent role-specific / dual-control
+# owners are documented in docs/data-governance/G2_OPEN_QUESTIONS_AND_PERMISSION_REQUESTS.md
+# rather than inventing unverified GitHub handles.
 * @TheVicky1
 
-# Data and ephemeris owner (D1) — replace interim owner after team confirmation.
+# Governance decisions, acquisition approval docs, policy scripts & config (D1 / G2)
+/docs/DECISION_LOG.md @TheVicky1
+/docs/DATA_SOURCE_REGISTER.md @TheVicky1
 /docs/data/ @TheVicky1
+/docs/data-governance/ @TheVicky1
+/docs/data-acquisition/ @TheVicky1
+/docs/architecture/ @TheVicky1
 /data/ @TheVicky1
+/scripts/check_repository_policy.py @TheVicky1
+/.gitignore @TheVicky1
+/.github/CODEOWNERS @TheVicky1
+/.github/workflows/ @TheVicky1
+/.github/ISSUE_TEMPLATE/data-acquisition.yml @TheVicky1
 /services/simulator/src/simulator/contracts.py @TheVicky1
+/services/simulator/src/simulator/ephemeris/manifests.py @TheVicky1
+/services/simulator/src/simulator/data_validation/ @TheVicky1
 
 # Scientific simulation owner (D2) — replace interim owner after team confirmation.
 /services/simulator/src/simulator/terrain/ @TheVicky1

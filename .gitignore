@@ -10,14 +10,21 @@ __pycache__/
 coverage.xml
 htmlcov/
 
-# Local configuration and generated data
+# Local configuration and generated / controlled scientific data
 .env
 .env.*
 !.env.example
 data/raw/**
+data/snapshots/**
 data/normalized/**
 data/derived/**
+data/runtime/**
 data/kernels/**
+data/scratch/**
+data/manifests/**
+!data/manifests/**/
+!data/manifests/**/*.json
+!data/manifests/**/*.jsonl
 !data/**/.gitkeep
 
 # IDE / OS

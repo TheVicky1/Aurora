@@ -10,18 +10,25 @@ from pathlib import Path
 
 PROTECTED_DIRECTORIES = (
     "data/raw/",
+    "data/snapshots/",
     "data/normalized/",
     "data/derived/",
+    "data/runtime/",
     "data/kernels/",
+    "data/scratch/",
 )
+MANIFEST_DIRECTORY = "data/manifests/"
+MANIFEST_ALLOWED_SUFFIXES = {".json", ".jsonl"}
 PROHIBITED_SUFFIXES = {
     ".bc",
     ".bil",
     ".bip",
+    ".bpc",
     ".bsp",
     ".bsq",
     ".ck",
     ".cub",
+    ".dbf",
     ".dem",
     ".dsk",
     ".dt0",
@@ -29,9 +36,15 @@ PROHIBITED_SUFFIXES = {
     ".fit",
     ".fits",
     ".fts",
+    ".geotiff",
+    ".gpkg",
     ".grd",
+    ".grib",
+    ".grib2",
     ".h5",
+    ".hdf",
     ".hdf5",
+    ".he5",
     ".img",
     ".j2k",
     ".jp2",
@@ -39,14 +52,22 @@ PROHIBITED_SUFFIXES = {
     ".laz",
     ".nc",
     ".netcdf",
+    ".npy",
+    ".npz",
     ".pck",
+    ".shp",
+    ".shx",
     ".spk",
     ".tf",
+    ".ti",
     ".tif",
     ".tiff",
     ".tls",
     ".tm",
+    ".tpc",
     ".tsc",
+    ".vrt",
+    ".xyzi",
 }
 LFS_SIGNATURE = b"version https://git-lfs.github.com/spec/v1"
 
@@ -66,6 +87,10 @@ def normalize(path: str) -> str:
 
 def is_protected(path: str) -> bool:
     return any(path.casefold().startswith(directory) for directory in PROTECTED_DIRECTORIES)
+
+
+def is_manifest_directory(path: str) -> bool:
+    return path.casefold().startswith(MANIFEST_DIRECTORY)
 
 
 def is_lfs_pointer(path: Path) -> bool:
@@ -117,6 +142,14 @@ def violations(root: Path, paths: list[str], maximum_bytes: int) -> list[str]:
             continue
         if Path(relative).suffix.casefold() in PROHIBITED_SUFFIXES:
             found.append(f"prohibited scientific binary format: {relative}")
+            continue
+        if is_manifest_directory(relative) and (
+            Path(relative).suffix.casefold() not in MANIFEST_ALLOWED_SUFFIXES
+        ):
+            found.append(
+                "prohibited non-manifest file in data/manifests/ "
+                f"(only .json/.jsonl metadata allowed): {relative}"
+            )
             continue
         if metadata.st_size > maximum_bytes:
             found.append(f"file exceeds {maximum_bytes} bytes: {relative}")
