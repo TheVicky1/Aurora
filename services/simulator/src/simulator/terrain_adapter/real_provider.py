@@ -13,6 +13,8 @@ import numpy as np
 from rasterio.windows import Window
 
 from simulator.contracts import LunarCoordinate
+from simulator.data_validation.inspector import source_nodata_mask
+from simulator.data_validation.models import BandRole
 from simulator.geodesy import (
     forward_polar_stereographic,
     normalize_longitude_east_deg,
@@ -106,11 +108,10 @@ class _BaseIfdTileCache:
         row_h = min(self._tile_h, self._height - row0)
         window = Window(col0, row0, col_w, row_h)
         raw = self._session.dataset.read(1, window=window, masked=False)
+        nodata_mask = source_nodata_mask(raw, self._raw_nodata)
         arr = raw.astype(np.float64, copy=True)
-        if self._raw_nodata is not None and math.isfinite(float(self._raw_nodata)):
-            # Match NoData in source dtype prior to widening so float32 sentinels match cleanly.
-            typed_nodata = raw.dtype.type(self._raw_nodata)
-            arr[raw == typed_nodata] = np.nan
+        if np.any(nodata_mask):
+            arr[nodata_mask] = np.nan
         arr[~np.isfinite(arr)] = np.nan
         arr.setflags(write=False)
         return col0, row0, arr
@@ -228,10 +229,12 @@ class RealRasterTerrainProvider:
         boundary_edge_policy: BoundaryEdgePolicy = BoundaryEdgePolicy.CLAMP_WITHIN_AREA,
         tile_size: int = 256,
         max_cached_tiles: int = 32,
+        band_role: BandRole = BandRole.ELEVATION,
     ) -> None:
         self._session = session
         self._sampling_mode = sampling_mode
         self._boundary_edge_policy = boundary_edge_policy
+        self._band_role = band_role
         self._cache = _BaseIfdTileCache(
             session, tile_size=tile_size, max_cached_tiles=max_cached_tiles
         )
@@ -286,12 +289,12 @@ class RealRasterTerrainProvider:
             self.oob_count += 1
             return PointSampleOutcome(None, "out_of_bounds", in_bounds=False)
 
-        self.sample_count += 1
         if self._sampling_mode is SamplingMode.NEAREST:
             idx = grid.projected_to_pixel_index(x_m, y_m)
             if idx is None:
                 self.oob_count += 1
                 return PointSampleOutcome(None, "out_of_bounds", in_bounds=False)
+            self.sample_count += 1
             elev = self._cache.get_pixel(idx[0], idx[1])
             if not math.isfinite(elev):
                 self.nodata_count += 1
@@ -309,6 +312,8 @@ class RealRasterTerrainProvider:
             rc = min(max(row_f - 0.5, 0.0), float(grid.height - 1))
         else:
             cc, rc = center_coords
+
+        self.sample_count += 1
 
         c0 = math.floor(cc)
         r0 = math.floor(rc)
@@ -338,7 +343,19 @@ class RealRasterTerrainProvider:
         return PointSampleOutcome(total, None, in_bounds=True)
 
     def _validate_physical_elevation(self, elevation_m: float) -> None:
-        """Ensure sampled elevation produces strictly positive radial distance above centre."""
+        """Ensure sampled elevation respects lunar radius or companion band domain."""
+        if not math.isfinite(elevation_m):
+            raise RealTerrainIntegrityError(
+                f"Sampled {self._band_role.value} value {elevation_m} must be finite."
+            )
+        if self._band_role in {BandRole.LDEC, BandRole.UNCERTAINTY, BandRole.EFFRES}:
+            if elevation_m < 0.0:
+                raise RealTerrainIntegrityError(
+                    f"Sampled {self._band_role.value} value {elevation_m} must be >= 0."
+                )
+            return
+        if self._band_role is BandRole.MASK:
+            return
         try:
             validate_signed_elevation_datum_m(elevation_m, self._session.crs_params.radius_m)
         except DatumValidationError as error:

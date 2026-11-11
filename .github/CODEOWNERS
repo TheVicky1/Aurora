@@ -11,6 +11,7 @@
 /docs/data-governance/ @TheVicky1
 /docs/data-acquisition/ @TheVicky1
 /docs/architecture/ @TheVicky1
+/docs/reports/ @TheVicky1
 /data/ @TheVicky1
 /scripts/check_repository_policy.py @TheVicky1
 /.gitignore @TheVicky1
@@ -20,9 +21,12 @@
 /services/simulator/src/simulator/contracts.py @TheVicky1
 /services/simulator/src/simulator/ephemeris/manifests.py @TheVicky1
 /services/simulator/src/simulator/data_validation/ @TheVicky1
+/services/simulator/src/simulator/acquisition/ @TheVicky1
 
 # Scientific simulation owner (D2) — replace interim owner after team confirmation.
 /services/simulator/src/simulator/terrain/ @TheVicky1
+/services/simulator/src/simulator/terrain_adapter/ @TheVicky1
+/services/simulator/src/simulator/geodesy/ @TheVicky1
 /services/simulator/src/simulator/horizon/ @TheVicky1
 /services/simulator/src/simulator/illumination/ @TheVicky1
 /services/simulator/src/simulator/communication/ @TheVicky1

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
 from simulator.contracts import LunarCoordinate
 from simulator.data_validation import (
+    BandRole,
     MultiscaleOverlapStatus,
     validate_multiscale_overlap,
 )
@@ -81,15 +82,23 @@ class MultiScaleLayerConfig:
     max_latitude_deg: float | None = None
     ldec_spec: RealRasterSourceSpec | None = None
     effres_spec: RealRasterSourceSpec | None = None
+    uncertainty_spec: RealRasterSourceSpec | None = None
     ldec_policy: LdecSupportPolicy = LdecSupportPolicy.FLAG_INTERPOLATED_ONLY
 
     def __post_init__(self) -> None:
         """Validate layer product governance and positive finite max_distance_m."""
-        validate_product_governance(
-            self.spec.product_identifier,
-            self.spec.origin_class,
-            self.spec.redistribution_tier,
-        )
+        for candidate_spec in (
+            self.spec,
+            self.ldec_spec,
+            self.effres_spec,
+            self.uncertainty_spec,
+        ):
+            if candidate_spec is not None:
+                validate_product_governance(
+                    candidate_spec.product_identifier,
+                    candidate_spec.origin_class,
+                    candidate_spec.redistribution_tier,
+                )
         if self.max_distance_m is not None and (
             not math.isfinite(self.max_distance_m) or self.max_distance_m <= 0.0
         ):
@@ -155,8 +164,11 @@ class _OpenedLayerRuntime:
     ldec_provider: RealRasterTerrainProvider | None = None
     effres_session: VerifiedRealRasterSession | None = None
     effres_provider: RealRasterTerrainProvider | None = None
+    uncertainty_session: VerifiedRealRasterSession | None = None
+    uncertainty_provider: RealRasterTerrainProvider | None = None
     used_samples: int = 0
     ldec_zero_hits: int = 0
+    ldec_nodata_hits: int = 0
     ldec_feathered_hits: int = 0
 
     def resolved_latitude_bounds(self) -> tuple[float | None, float | None]:
@@ -269,10 +281,12 @@ class MultiScaleTerrainRayProvider:
         spec: RealRasterSourceSpec,
         *,
         sampling_mode_override: SamplingMode | None = None,
+        band_role: BandRole = BandRole.ELEVATION,
     ) -> tuple[VerifiedRealRasterSession, RealRasterTerrainProvider]:
         """Open one verified raster session and paired tile-cached provider cleanly."""
+        effective_spec = replace(spec, band_role=band_role) if spec.band_role != band_role else spec
         session = VerifiedRealRasterSession(
-            spec,
+            effective_spec,
             mode=self._snapshot_mode,
             trusted_root=self._trusted_root,
             temporary_parent=self._temporary_parent,
@@ -290,6 +304,7 @@ class MultiScaleTerrainRayProvider:
                 boundary_edge_policy=self._boundary_edge_policy,
                 tile_size=self._tile_size,
                 max_cached_tiles=self._max_cached_tiles,
+                band_role=band_role,
             )
         except BaseException:
             try:
@@ -326,6 +341,7 @@ class MultiScaleTerrainRayProvider:
                         ldec_session, ldec_provider = self._open_single_session(
                             cfg.ldec_spec,
                             sampling_mode_override=SamplingMode.NEAREST,
+                            band_role=BandRole.LDEC,
                         )
                         layer_sessions.append(ldec_session)
                     effres_session = None
@@ -334,8 +350,18 @@ class MultiScaleTerrainRayProvider:
                         effres_session, effres_provider = self._open_single_session(
                             cfg.effres_spec,
                             sampling_mode_override=SamplingMode.NEAREST,
+                            band_role=BandRole.EFFRES,
                         )
                         layer_sessions.append(effres_session)
+                    uncertainty_session = None
+                    uncertainty_provider = None
+                    if cfg.uncertainty_spec is not None:
+                        uncertainty_session, uncertainty_provider = self._open_single_session(
+                            cfg.uncertainty_spec,
+                            sampling_mode_override=SamplingMode.NEAREST,
+                            band_role=BandRole.UNCERTAINTY,
+                        )
+                        layer_sessions.append(uncertainty_session)
 
                     self._runtimes.append(
                         _OpenedLayerRuntime(
@@ -348,6 +374,8 @@ class MultiScaleTerrainRayProvider:
                             ldec_provider=ldec_provider,
                             effres_session=effres_session,
                             effres_provider=effres_provider,
+                            uncertainty_session=uncertainty_session,
+                            uncertainty_provider=uncertainty_provider,
                         )
                     )
                 except BaseException:
@@ -405,6 +433,8 @@ class MultiScaleTerrainRayProvider:
                 rt.ldec_session.verify_unchanged_before_commit()
             if rt.effres_session is not None:
                 rt.effres_session.verify_unchanged_before_commit()
+            if rt.uncertainty_session is not None:
+                rt.uncertainty_session.verify_unchanged_before_commit()
 
     def invalidate(self) -> None:
         """Invalidate all primary and companion provider tile caches across layers."""
@@ -414,6 +444,8 @@ class MultiScaleTerrainRayProvider:
                 rt.ldec_provider.invalidate()
             if rt.effres_provider is not None:
                 rt.effres_provider.invalidate()
+            if rt.uncertainty_provider is not None:
+                rt.uncertainty_provider.invalidate()
 
     def close(self) -> None:
         """Invalidate caches and close every open DEM/companion session."""
@@ -421,7 +453,12 @@ class MultiScaleTerrainRayProvider:
         errors: list[BaseException] = []
         self.invalidate()
         for rt in self._runtimes:
-            for sess in (rt.session, rt.ldec_session, rt.effres_session):
+            for sess in (
+                rt.session,
+                rt.ldec_session,
+                rt.effres_session,
+                rt.uncertainty_session,
+            ):
                 if sess is not None:
                     try:
                         sess.close()
@@ -433,34 +470,54 @@ class MultiScaleTerrainRayProvider:
 
     def _sample_runtime(
         self, rt: _OpenedLayerRuntime, x_m: float, y_m: float, lat_deg: float
-    ) -> tuple[float | None, float, str | None]:
-        """Return `(elevation_m, effective_res_m, rejection_reason)` for one runtime layer."""
+    ) -> tuple[float | None, float | None, float | None, str | None]:
+        """Return `(elevation_m, eff_res_m, uncertainty_m, rejection_reason)` for one layer."""
         if not rt.allows_latitude(lat_deg):
-            return None, rt.provider.native_resolution_m, "outside_product_latitude_envelope"
+            return None, None, None, "outside_product_latitude_envelope"
 
         outcome = rt.provider.sample_projected(x_m, y_m)
         if not outcome.valid or outcome.elevation_m is None:
-            return None, rt.provider.native_resolution_m, outcome.reason or "missing"
+            return None, None, None, outcome.reason or "missing"
 
         if rt.ldec_provider is not None:
             ldec_out = rt.ldec_provider.sample_projected(x_m, y_m)
-            if ldec_out.valid and ldec_out.elevation_m is not None:
+            if not ldec_out.valid or ldec_out.elevation_m is None:
+                rt.ldec_nodata_hits += 1
+                if rt.config.ldec_policy is LdecSupportPolicy.REJECT_ZERO_SUPPORT:
+                    return None, None, None, "ldec_nodata"
+            else:
                 ldec_val = ldec_out.elevation_m
                 if ldec_val <= 0.0:
                     rt.ldec_zero_hits += 1
                     if rt.config.ldec_policy is LdecSupportPolicy.REJECT_ZERO_SUPPORT:
-                        return None, rt.provider.native_resolution_m, "ldec_zero_support"
+                        return None, None, None, "ldec_zero_support"
                 elif abs(ldec_val - round(ldec_val)) > 1e-6:
                     # Non-integer count signals feathered or interpolated transition zone.
                     rt.ldec_feathered_hits += 1
 
-        eff_res = rt.provider.native_resolution_m
+        eff_res: float | None = None
         if rt.effres_provider is not None:
             eff_out = rt.effres_provider.sample_projected(x_m, y_m)
-            if eff_out.valid and eff_out.elevation_m is not None and eff_out.elevation_m > 0.0:
+            if (
+                eff_out.valid
+                and eff_out.elevation_m is not None
+                and math.isfinite(eff_out.elevation_m)
+                and eff_out.elevation_m > 0.0
+            ):
                 eff_res = eff_out.elevation_m
 
-        return outcome.elevation_m, eff_res, None
+        uncertainty_m: float | None = rt.config.spec.elevation_uncertainty_m
+        if rt.uncertainty_provider is not None:
+            unc_out = rt.uncertainty_provider.sample_projected(x_m, y_m)
+            if (
+                unc_out.valid
+                and unc_out.elevation_m is not None
+                and math.isfinite(unc_out.elevation_m)
+                and unc_out.elevation_m >= 0.0
+            ):
+                uncertainty_m = unc_out.elevation_m
+
+        return outcome.elevation_m, eff_res, uncertainty_m, None
 
     def samples_for_ray(
         self,
@@ -490,7 +547,9 @@ class MultiScaleTerrainRayProvider:
             )
             chosen_rt: _OpenedLayerRuntime | None = None
             chosen_elev: float | None = None
-            chosen_res: float | None = None
+            chosen_native_res: float | None = None
+            chosen_eff_res: float | None = None
+            chosen_unc: float | None = None
             chosen_source_id: str | None = None
             fallback_reason: str | None = None
             blended = False
@@ -502,14 +561,16 @@ class MultiScaleTerrainRayProvider:
                     fallback_reason = "tier_cutoff"
                     continue
                 x_m, y_m = forward_polar_stereographic(lat_deg, lon_deg, rt.session.crs_params)
-                elev, eff_res, rej = self._sample_runtime(rt, x_m, y_m, lat_deg)
+                elev, eff_res, unc_m, rej = self._sample_runtime(rt, x_m, y_m, lat_deg)
                 if elev is None:
                     fallback_reason = rej or "missing"
                     continue
 
                 chosen_rt = rt
                 chosen_elev = elev
-                chosen_res = eff_res
+                chosen_native_res = rt.provider.native_resolution_m
+                chosen_eff_res = eff_res
+                chosen_unc = unc_m
                 chosen_source_id = rt.provider.source_id
 
                 # Conditional cosine blend ONLY in annulus when pair overlap passed validation.
@@ -528,7 +589,9 @@ class MultiScaleTerrainRayProvider:
                         cx_m, cy_m = forward_polar_stereographic(
                             lat_deg, lon_deg, coarse_rt.session.crs_params
                         )
-                        c_elev, c_res, _ = self._sample_runtime(coarse_rt, cx_m, cy_m, lat_deg)
+                        c_elev, c_eff_res, c_unc_m, _ = self._sample_runtime(
+                            coarse_rt, cx_m, cy_m, lat_deg
+                        )
                         if c_elev is not None:
                             w = _cosine_blend_weight(
                                 dist_m,
@@ -536,7 +599,18 @@ class MultiScaleTerrainRayProvider:
                                 self._policy.blend_annulus_width_m,
                             )
                             chosen_elev = w * elev + (1.0 - w) * c_elev
-                            chosen_res = max(eff_res, c_res)
+                            chosen_native_res = max(
+                                rt.provider.native_resolution_m,
+                                coarse_rt.provider.native_resolution_m,
+                            )
+                            if eff_res is not None and c_eff_res is not None:
+                                chosen_eff_res = max(eff_res, c_eff_res)
+                            else:
+                                chosen_eff_res = eff_res if eff_res is not None else c_eff_res
+                            if unc_m is not None and c_unc_m is not None:
+                                chosen_unc = math.hypot(w * unc_m, (1.0 - w) * c_unc_m)
+                            else:
+                                chosen_unc = unc_m if unc_m is not None else c_unc_m
                             chosen_source_id = (
                                 f"{rt.provider.source_id}+{coarse_rt.provider.source_id}"
                             )
@@ -604,8 +678,9 @@ class MultiScaleTerrainRayProvider:
                 distance_m=dist_m,
                 coordinate=coord,
                 source_id=chosen_source_id,
-                native_resolution_m=chosen_res,
-                elevation_uncertainty_m=chosen_rt.config.spec.elevation_uncertainty_m,
+                native_resolution_m=chosen_native_res,
+                effective_resolution_m=chosen_eff_res,
+                elevation_uncertainty_m=chosen_unc,
                 valid=True,
             )
             source_spans[idx] = chosen_source_id
@@ -627,6 +702,7 @@ class MultiScaleTerrainRayProvider:
         total_opens = 0
         total_hashes = 0
         total_ldec_zero = 0
+        total_ldec_nodata = 0
         total_ldec_feathered = 0
         for rt in self._runtimes:
             total_hits += rt.provider.tile_cache_hits
@@ -634,6 +710,7 @@ class MultiScaleTerrainRayProvider:
             total_opens += rt.session.open_count
             total_hashes += rt.session.sha256_check_count
             total_ldec_zero += rt.ldec_zero_hits
+            total_ldec_nodata += rt.ldec_nodata_hits
             total_ldec_feathered += rt.ldec_feathered_hits
             min_lat, max_lat = rt.resolved_latitude_bounds()
             ordered.append(
@@ -661,6 +738,11 @@ class MultiScaleTerrainRayProvider:
                     effres_checksum_sha256=(
                         rt.effres_session.dataset_checksum_sha256
                         if rt.effres_session is not None
+                        else None
+                    ),
+                    uncertainty_checksum_sha256=(
+                        rt.uncertainty_session.dataset_checksum_sha256
+                        if rt.uncertainty_session is not None
                         else None
                     ),
                 )
@@ -692,6 +774,7 @@ class MultiScaleTerrainRayProvider:
             sha256_check_count=total_hashes,
             multiscale_transitions=len(self._transitions),
             ldec_zero_support_samples=total_ldec_zero,
+            ldec_nodata_samples=total_ldec_nodata,
             ldec_feathered_samples=total_ldec_feathered,
             observer_body_fixed_frame="MOON_ME",
         )
@@ -732,9 +815,23 @@ class MultiScaleHorizonApplicationService:
         engine_factory: Callable[[MultiScaleTerrainRayProvider], HorizonEngine] = HorizonEngine,
     ) -> RealHorizonCalculation:
         """Validate request, open multi-scale bundle once, execute horizon, verify & cleanup."""
+        return self.calculate_many((request,), layers, engine_factory=engine_factory)[0]
+
+    def calculate_many(
+        self,
+        requests: Sequence[HorizonRequest],
+        layers: Sequence[MultiScaleLayerConfig],
+        *,
+        engine_factory: Callable[[MultiScaleTerrainRayProvider], HorizonEngine] = HorizonEngine,
+    ) -> tuple[RealHorizonCalculation, ...]:
+        """Validate batch requests, hold ONE multi-scale bundle lease open, verify & cleanup."""
+        if not requests:
+            return ()
         from simulator.terrain_adapter.real_service import RealHorizonApplicationService
 
-        RealHorizonApplicationService.validate_request(request)
+        for request in requests:
+            RealHorizonApplicationService.validate_request(request)
+
         ms_provider = MultiScaleTerrainRayProvider(
             layers,
             policy=self._policy,
@@ -749,12 +846,13 @@ class MultiScaleHorizonApplicationService:
         )
         calc_error: BaseException | None = None
         cleanup_errors: list[BaseException] = []
-        profile: HorizonProfileResult | None = None
+        profiles: list[HorizonProfileResult] = []
         receipt: RealTerrainProvenanceReceipt | None = None
         try:
             ms_provider.open()
             engine = engine_factory(ms_provider)
-            profile = engine.calculate(request)
+            for request in requests:
+                profiles.append(engine.calculate(request))
             ms_provider.verify_all_unchanged_before_commit()
             receipt = ms_provider.build_provenance_receipt()
         except BaseException as error:
@@ -774,8 +872,10 @@ class MultiScaleHorizonApplicationService:
             raise calc_error
         if cleanup_errors:
             raise RealTerrainIntegrityError(f"Multi-scale cleanup failed: {cleanup_errors[0]}")
-        if profile is None or receipt is None:
+        if len(profiles) != len(requests) or receipt is None:
             raise RealTerrainIntegrityError(
                 "Multi-scale execution failed to yield profile/receipt."
             )
-        return RealHorizonCalculation(profile=profile, provenance=receipt)
+        return tuple(
+            RealHorizonCalculation(profile=profile, provenance=receipt) for profile in profiles
+        )

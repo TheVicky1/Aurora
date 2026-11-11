@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from simulator.acquisition.guards import AcquisitionGovernanceError, ensure_safe_contained_target
 from simulator.data_validation.integrity import inspect_file_signature, sha256_file
 from simulator.data_validation.manifests import RedistributionTier
 
@@ -169,22 +170,21 @@ def default_data_root(repo_root: Path | None = None, env: Mapping[str, str] | No
     return root / "data"
 
 
-def _resolve_contained_path(raw_root: Path, relative_path: str) -> Path:
-    base = raw_root.resolve()
-    candidate = (base / relative_path).resolve()
+def resolve_contained_path(raw_root: Path, relative_path: str) -> Path:
     try:
-        candidate.relative_to(base)
-    except ValueError as error:
-        raise ValueError(f"Relative path escapes staging root: {relative_path!r}") from error
-    return candidate
+        return ensure_safe_contained_target(raw_root, relative_path)
+    except AcquisitionGovernanceError as error:
+        raise ValueError(str(error)) from error
+
+
+_resolve_contained_path = resolve_contained_path
 
 
 def evaluate_staged_file(expectation: StageFileExpectation, raw_root: Path) -> StagedFileReport:
     """Inspect a local staged NASA asset fail-closed without downloading or dereferencing links."""
     base = raw_root.resolve()
-    raw_candidate = base / expectation.relative_path
     try:
-        resolved = _resolve_contained_path(base, expectation.relative_path)
+        resolved = _resolve_contained_path(raw_root, expectation.relative_path)
     except ValueError as error:
         return StagedFileReport(
             relative_path=expectation.relative_path,
@@ -195,6 +195,7 @@ def evaluate_staged_file(expectation: StageFileExpectation, raw_root: Path) -> S
             signature=None,
             detail=str(error),
         )
+    raw_candidate = base / expectation.relative_path
 
     try:
         lstat_res = os.lstat(raw_candidate)

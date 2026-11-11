@@ -399,3 +399,26 @@ def test_manifest_blocks_redistribution_status_blocked_and_raster_validates_moon
         f.check_name == "lunar_datum" and f.status is ValidationStatus.FAIL
         for f in bad_rep.findings
     )
+
+
+def test_geotiff_ifd0_geokeys_and_band_role_suppresses_spurious_radius(tmp_path: Path) -> None:
+    from simulator.data_validation import BandRole
+
+    ldec_tif = _write_polar_tif(
+        tmp_path / "site01_ldec.tif",
+        np.full((8, 8), 0.0, dtype="float32"),
+        area_or_point="Area",
+    )
+    elev_meta = inspect_raster(ldec_tif, band_role=BandRole.ELEVATION)
+    assert elev_meta.min_physical_radius_m == pytest.approx(1_737_400.0)
+    assert elev_meta.geotiff_key_metadata.get("tiff_variant") == "ClassicTIFF"
+    assert "ModelPixelScaleTag" in elev_meta.geotiff_key_metadata
+    assert "ModelTiepointTag" in elev_meta.geotiff_key_metadata
+    assert "decoded_geokeys" in elev_meta.geotiff_key_metadata
+    assert (
+        elev_meta.geotiff_key_metadata["decoded_geokeys"].get("GTRasterTypeGeoKey") == "PixelIsArea"
+    )
+
+    ldec_meta = inspect_raster(ldec_tif, band_role=BandRole.LDEC)
+    assert ldec_meta.band_role is BandRole.LDEC
+    assert ldec_meta.min_physical_radius_m is None

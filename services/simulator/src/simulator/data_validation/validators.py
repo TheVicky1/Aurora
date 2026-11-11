@@ -5,14 +5,58 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
+
 from simulator.data_validation.inspector import RasterInspectionError, inspect_raster
 from simulator.data_validation.models import (
+    BandRole,
     RasterExpectations,
     Severity,
     ValidationReport,
     ValidationStatus,
     finding,
 )
+
+
+def check_band_role_dtype(role: BandRole, dtypes: tuple[str, ...]) -> list[str]:
+    """Validate declared sample dtype compatibility for categorical/mask band roles."""
+    if role is BandRole.MASK and dtypes:
+        dtype0 = np.dtype(dtypes[0])
+        if not (np.issubdtype(dtype0, np.integer) or dtype0 == np.bool_):
+            return [f"Mask raster requires integer/categorical dtype, observed '{dtype0}'."]
+    return []
+
+
+def check_band_role_domain(
+    role: BandRole,
+    dtypes: tuple[str, ...],
+    min_val: float | None,
+    max_val: float | None,
+) -> tuple[list[str], list[str]]:
+    """Return physical-domain errors and caveats for a specific non-DEM or DEM band role."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    if min_val is not None and max_val is not None:
+        if role is BandRole.SLOPE and (min_val < 0.0 or max_val > 90.0):
+            errors.append(f"Slope values [{min_val}, {max_val}] outside [0, 90] deg.")
+        elif role is BandRole.EFFRES and min_val <= 0.0:
+            errors.append(f"Non-positive effective resolution ({min_val}) forbidden.")
+        elif role is BandRole.LDEC and min_val < 0.0:
+            errors.append(f"Negative values ({min_val}) forbidden for LDEC raster.")
+        elif role is BandRole.UNCERTAINTY and min_val < 0.0:
+            errors.append(f"Negative values ({min_val}) forbidden for UNCERTAINTY raster.")
+        elif role is BandRole.MASK and min_val < 0.0:
+            errors.append(f"Negative mask class ({min_val}) in MASK raster.")
+    if role is BandRole.LDEC and dtypes and np.issubdtype(np.dtype(dtypes[0]), np.floating):
+        warnings.append(
+            "LDEC companion stored as floating-point; "
+            "fractional values require integer/count caveat."
+        )
+    elif role is BandRole.UNCERTAINTY:
+        warnings.append(
+            "UNCERTAINTY companion represents RMS uncertainty residuals, not terrain elevation."
+        )
+    return errors, warnings
 
 
 def validate_raster(
@@ -22,7 +66,7 @@ def validate_raster(
     expectations = expectations or RasterExpectations()
     report = ValidationReport(dataset_id)
     try:
-        metadata = inspect_raster(path)
+        metadata = inspect_raster(path, band_role=expectations.band_role)
     except RasterInspectionError as error:
         report.add(
             finding(
@@ -258,6 +302,60 @@ def validate_raster(
                 if radius_ok
                 else "Minimum physical lunar radius is non-positive (R_ref + elevation <= 0).",
                 {"min_physical_radius_m": metadata.min_physical_radius_m},
+            )
+        )
+
+    role = expectations.band_role
+    dtype_errors = check_band_role_dtype(role, metadata.dtypes)
+    if dtype_errors:
+        report.add(
+            finding(
+                "content.band_role_dtype",
+                dataset_id,
+                "band_role_dtype",
+                ValidationStatus.FAIL,
+                Severity.ERROR,
+                "; ".join(dtype_errors),
+                {"band_role": role.value, "dtypes": metadata.dtypes},
+            )
+        )
+    domain_errors, domain_warnings = check_band_role_domain(
+        role,
+        metadata.dtypes,
+        metadata.min_elevation_m,
+        metadata.max_elevation_m,
+    )
+    domain_ok = not domain_errors
+    domain_msg = (
+        f"Band values satisfy {role.value} physical domain."
+        if domain_ok
+        else "; ".join(domain_errors)
+    )
+    report.add(
+        finding(
+            "content.band_role_domain",
+            dataset_id,
+            "band_role_domain",
+            ValidationStatus.PASS if domain_ok else ValidationStatus.FAIL,
+            Severity.INFO if domain_ok else Severity.ERROR,
+            domain_msg,
+            {
+                "band_role": role.value,
+                "min": metadata.min_elevation_m,
+                "max": metadata.max_elevation_m,
+            },
+        )
+    )
+    for warning_msg in domain_warnings:
+        report.add(
+            finding(
+                "content.band_role_caveat",
+                dataset_id,
+                "band_role_caveat",
+                ValidationStatus.WARNING,
+                Severity.WARNING,
+                warning_msg,
+                {"band_role": role.value},
             )
         )
 

@@ -62,20 +62,31 @@ class TerrainRaySample:
     elevation_uncertainty_m: float | None = None
     valid: bool = True
     reason: str | None = None
+    effective_resolution_m: float | None = None
 
     def __post_init__(self) -> None:
-        if self.native_resolution_m is None:
-            return
-        try:
-            valid_resolution = (
-                math.isfinite(self.native_resolution_m) and self.native_resolution_m > 0
-            )
-        except TypeError:
-            valid_resolution = False
-        if not valid_resolution:
-            raise HorizonContractError(
-                "native resolution must be finite and strictly positive when supplied."
-            )
+        if self.native_resolution_m is not None:
+            try:
+                valid_resolution = (
+                    math.isfinite(self.native_resolution_m) and self.native_resolution_m > 0
+                )
+            except TypeError:
+                valid_resolution = False
+            if not valid_resolution:
+                raise HorizonContractError(
+                    "native resolution must be finite and strictly positive when supplied."
+                )
+        if self.effective_resolution_m is not None:
+            try:
+                valid_eff = (
+                    math.isfinite(self.effective_resolution_m) and self.effective_resolution_m > 0
+                )
+            except TypeError:
+                valid_eff = False
+            if not valid_eff:
+                raise HorizonContractError(
+                    "effective resolution must be finite and strictly positive when supplied."
+                )
 
 
 @dataclass(frozen=True)
@@ -135,6 +146,7 @@ class HorizonDirectionResult:
     missing_sample_count: int
     missing_intervals: tuple[DistanceInterval, ...]
     diagnostic: str
+    effective_resolution_m: float | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Return JSON-compatible data with unavailable values represented by null."""

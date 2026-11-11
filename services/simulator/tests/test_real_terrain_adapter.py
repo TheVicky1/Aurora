@@ -117,6 +117,7 @@ def test_real_provider_signed_bilinear_accuracy_single_open_and_cache_reuse(tmp_
     spec = store.admit_raster(
         dem_path,
         source_id="pgda-test-ramp",
+        product_identifier="PGDA-78-5M",
         native_resolution_m=50.0,
         elevation_uncertainty_m=0.5,
     )
@@ -181,12 +182,15 @@ def test_pixel_registration_area_vs_point_vs_declared_center_tiepoint(tmp_path: 
     )
     # In standard AREA / GTiff convention, pixel (0, 0) center is at (50, 150) -> 100.0,
     # whereas unshifted declared_center_tiepoint_override places pixel (0, 0) center at (0, 200).
-    area_spec = RealRasterSourceSpec("area", area_tif, sha256_file(area_tif))
+    area_spec = RealRasterSourceSpec(
+        "area", area_tif, sha256_file(area_tif), product_identifier="PGDA-78-5M"
+    )
     point_override_spec = RealRasterSourceSpec(
         "point-gmt",
         point_tif,
         sha256_file(point_tif),
         declared_center_tiepoint_override=True,
+        product_identifier="PGDA-78-5M",
     )
     with (
         VerifiedRealRasterSession(area_spec) as s_area,
@@ -217,7 +221,9 @@ def test_nodata_and_oob_produce_missing_intervals_never_zero(tmp_path: Path) -> 
         pixel_size_m=50.0,
         nodata=-9999.0,
     )
-    spec = RealRasterSourceSpec("nodata-test", dem_path, sha256_file(dem_path))
+    spec = RealRasterSourceSpec(
+        "nodata-test", dem_path, sha256_file(dem_path), product_identifier="PGDA-78-5M"
+    )
     with VerifiedRealRasterSession(spec) as session:
         provider = RealRasterTerrainProvider(session, sampling_mode=SamplingMode.BILINEAR)
         # Ray due North (az=0, +Y): crosses valid center, then NoData hole, then OOB (>800 m)
@@ -244,7 +250,9 @@ def test_antimeridian_and_pole_crossing_continuity(tmp_path: Path) -> None:
         origin_y=cy + 800.0,
         pixel_size_m=50.0,
     )
-    spec = RealRasterSourceSpec("antimeridian", dem_path, sha256_file(dem_path))
+    spec = RealRasterSourceSpec(
+        "antimeridian", dem_path, sha256_file(dem_path), product_identifier="PGDA-78-5M"
+    )
     with VerifiedRealRasterSession(spec) as session:
         provider = RealRasterTerrainProvider(session)
         # Eastbound ray across 180 -> -179.x and Westbound across 180 -> +179.x stay inside DEM.
@@ -266,7 +274,9 @@ def test_isolated_snapshot_cleanup_on_cancellation_and_midrun_tamper(tmp_path: P
         pixel_size_m=50.0,
     )
     temp_root = tmp_path / "temp_snaps"
-    spec = RealRasterSourceSpec("tamper-test", dem_path, sha256_file(dem_path))
+    spec = RealRasterSourceSpec(
+        "tamper-test", dem_path, sha256_file(dem_path), product_identifier="PGDA-78-5M"
+    )
     service = RealHorizonApplicationService(
         snapshot_mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY,
         temporary_parent=temp_root,
@@ -308,7 +318,9 @@ def test_rejects_earth_crs_and_non_nasa_origin_and_supports_parallel_threads(
     earth_tif = _write_geo_dem(
         tmp_path / "earth.tif", np.zeros((16, 16), dtype=np.float32), crs="EPSG:3032"
     )
-    earth_spec = RealRasterSourceSpec("earth", earth_tif, sha256_file(earth_tif))
+    earth_spec = RealRasterSourceSpec(
+        "earth", earth_tif, sha256_file(earth_tif), product_identifier="PGDA-78-5M"
+    )
     with pytest.raises(RealTerrainIntegrityError, match="non-lunar"):
         with VerifiedRealRasterSession(earth_spec):
             pass
@@ -323,7 +335,9 @@ def test_rejects_earth_crs_and_non_nasa_origin_and_supports_parallel_threads(
         origin_y=800.0,
         pixel_size_m=50.0,
     )
-    valid_spec = RealRasterSourceSpec("parallel", valid_tif, sha256_file(valid_tif))
+    valid_spec = RealRasterSourceSpec(
+        "parallel", valid_tif, sha256_file(valid_tif), product_identifier="PGDA-78-5M"
+    )
     svc = RealHorizonApplicationService(
         snapshot_mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY, temporary_parent=tmp_path / "t"
     )
@@ -375,7 +389,9 @@ def test_readonly_store_rejects_hardlink_and_spec_enforces_product_governance(
 
     hardlink = tmp_path / "hardlinked.tif"
     os.link(src, hardlink)
-    linked_spec = RealRasterSourceSpec("hardlinked", hardlink, digest)
+    linked_spec = RealRasterSourceSpec(
+        "hardlinked", hardlink, digest, product_identifier="PGDA-78-5M"
+    )
     with pytest.raises(RealTerrainIntegrityError, match="hardlinked"):
         with VerifiedRealRasterSession(
             linked_spec,
@@ -499,11 +515,17 @@ def test_store_catalog_normalization_manifest_errors_permissions_and_concurrent_
         synthetic=False,
     )
     with pytest.raises(RealTerrainIntegrityError, match="failed governance validation"):
-        RealRasterSourceSpec("bad-manifest", src, digest, manifest=blocked_manifest)
+        RealRasterSourceSpec(
+            "bad-manifest",
+            src,
+            digest,
+            manifest=blocked_manifest,
+            product_identifier="PGDA-78-5M",
+        )
 
     # Finding #9: VERIFIED_READONLY_STORE does not chmod caller files outside store admission.
     os.chmod(src, stat.S_IRUSR | stat.S_IWUSR)
-    caller_spec = RealRasterSourceSpec("caller-file", src, digest)
+    caller_spec = RealRasterSourceSpec("caller-file", src, digest, product_identifier="PGDA-78-5M")
     with VerifiedRealRasterSession(
         caller_spec, mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE
     ) as session:
@@ -513,8 +535,20 @@ def test_store_catalog_normalization_manifest_errors_permissions_and_concurrent_
     # Finding #10: concurrent store admissions never collide or fail on existing read-only targets.
     store = VerifiedRealRasterStore(tmp_path / "store")
     with ThreadPoolExecutor(max_workers=2) as pool:
-        f1 = pool.submit(store.admit_raster, src, "concurrent-src", expected_sha256=digest)
-        f2 = pool.submit(store.admit_raster, src, "concurrent-src", expected_sha256=digest)
+        f1 = pool.submit(
+            store.admit_raster,
+            src,
+            "concurrent-src",
+            expected_sha256=digest,
+            product_identifier="PGDA-78-5M",
+        )
+        f2 = pool.submit(
+            store.admit_raster,
+            src,
+            "concurrent-src",
+            expected_sha256=digest,
+            product_identifier="PGDA-78-5M",
+        )
         s1 = f1.result()
         s2 = f2.result()
     assert s1.raster_path == s2.raster_path
@@ -525,3 +559,56 @@ def test_store_catalog_normalization_manifest_errors_permissions_and_concurrent_
         trusted_root=tmp_path / "store",
     ) as admitted_sess:
         assert admitted_sess.identity.readonly_enforced is True
+
+
+def test_stage_c4_catalog_lookup_and_pre_commit_tamper_guards(tmp_path: Path) -> None:
+    from simulator.terrain_adapter.real_store import validate_product_governance
+
+    for bad_id in ("SLDEM 2015", "pgda_78 Clones", "JAXA Kaguya DTM", "WAC_GLD100"):
+        with pytest.raises(RealTerrainIntegrityError):
+            validate_product_governance(
+                bad_id, OriginClass.NASA_SOLE, RedistributionTier.PRIVATE_RESEARCH_ONLY
+            )
+
+    surf_rule = validate_product_governance(
+        "PGDA-78-5M-SURF", OriginClass.NASA_SOLE, RedistributionTier.PRIVATE_RESEARCH_ONLY
+    )
+    assert surf_rule is not None
+    assert surf_rule.product_identifier == "PGDA-78-5M"
+    assert surf_rule.checksum_authority == "SIZE_AND_DUAL_FETCH_ONLY"
+
+    pgda90_20 = validate_product_governance(
+        "PGDA-90-20M", OriginClass.NASA_SOLE, RedistributionTier.PRIVATE_RESEARCH_ONLY
+    )
+    assert pgda90_20 is not None
+    assert pgda90_20.nominal_resolution_m == 20.0
+
+    src = _write_geo_dem(
+        tmp_path / "ro_src.tif",
+        np.full((16, 16), -1250.0, dtype=np.float32),
+        origin_x=-400.0,
+        origin_y=400.0,
+        pixel_size_m=50.0,
+    )
+    digest = sha256_file(src)
+    store = VerifiedRealRasterStore(tmp_path / "ro_store")
+    admitted = store.admit_raster(
+        src, "ro-guard", expected_sha256=digest, product_identifier="PGDA-78-5M"
+    )
+
+    with VerifiedRealRasterSession(
+        admitted,
+        mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
+        trusted_root=tmp_path / "ro_store",
+        verify_sha256_before_commit=True,
+    ) as strict_sess:
+        assert strict_sess.sha256_check_count == 1
+        strict_sess.verify_unchanged_before_commit()
+        assert strict_sess.sha256_check_count == 2
+        # Relaxing read-only protection mid-calculation fails pre-commit guard
+        os.chmod(admitted.raster_path, stat.S_IRUSR | stat.S_IWUSR)
+        try:
+            with pytest.raises(RealTerrainIntegrityError, match="Read-only protection"):
+                strict_sess.verify_unchanged_before_commit()
+        finally:
+            os.chmod(admitted.raster_path, stat.S_IRUSR)

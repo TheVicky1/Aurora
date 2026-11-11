@@ -26,7 +26,7 @@ from simulator.data_validation.manifests import (
     RedistributionTier,
     TerrainDatasetManifest,
 )
-from simulator.data_validation.models import PixelRegistration, Severity, ValidationStatus
+from simulator.data_validation.models import BandRole, PixelRegistration, Severity, ValidationStatus
 from simulator.geodesy import (
     GeodesyError,
     PixelGridGeometry,
@@ -45,20 +45,38 @@ class RealTerrainIntegrityError(ValueError):
 EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS: frozenset[str] = frozenset(
     {
         "PGDA-78-CLONES",
+        "CLONE",
+        "CLONES",
         "SLDEM2015",
+        "SLDEM",
         "JAXA-KAGUYA",
         "KAGUYA",
+        "SELENE",
         "DLR-WAC-GLD100",
         "WAC_GLD100",
+        "GLD100",
         "DLR-WAC-CSHADE",
         "WAC_CSHADE",
         "ISRO-M3",
+        "CHANDRAYAAN",
         "ISRO-MINISAR",
         "IKI-LEND",
+        "LROLEN",
+        "LRO-L-LEND",
         "USGS-LGRS",
         "ROBBINS",
+        "BROWSE-LOLA-GDR",
+        "GDRVIS",
+        "BROWINFO",
+        "MIT-EXTRAS-ILLUM-MIRROR",
+        "NAIF-DSK-LUNAR-SHAPE",
         "LROC-CURATED-WEB-MEDIA",
     }
+)
+
+_BLOCKED_FILENAME_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"_[0-9]{4}_err(?:\.|$)", re.IGNORECASE),
+    re.compile(r"(?:^|[^a-z0-9])clones?(?:[^a-z0-9]|$)", re.IGNORECASE),
 )
 
 
@@ -81,6 +99,13 @@ class ProductCatalogRule:
     min_latitude_deg: float = -90.0
     max_latitude_deg: float = 90.0
     notes: str = ""
+    provenance_summary: str = ""
+    approved_host_family: str = ""
+    checksum_authority: str = "SIZE_AND_DUAL_FETCH_ONLY"
+    datum_expectation: str = "MOON_ME"
+    nodata_expectation: str = "FLOAT32_NODATA_EXPLICIT"
+    known_scientific_limitations: str = ""
+    approval_status: str = "APPROVED_PRIVATE_ONLY"
 
 
 NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
@@ -90,6 +115,33 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
         nominal_resolution_m=2.0,
         redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
         notes="NASA LROC NAC PDS /data/ DTM (<= 2-5 m/px).",
+        provenance_summary="NASA LRO LROC Team / PDS LROLRC_2001 RDR NAC DTM.",
+        approved_host_family="pds.lroc.im-ldi.com / lroc.sese.asu.edu / pds.mcp.nasa.gov",
+        checksum_authority="UPSTREAM_SHA256",
+        datum_expectation="MOON_ME",
+        nodata_expectation="FLOAT32_NODATA_MIN",
+        known_scientific_limitations=(
+            "Small footprint per stereo pair; stereo seam/shadow artifacts near grazing incidence."
+        ),
+        approval_status="APPROVED_PUBLIC",
+    ),
+    "NAC_DTM_SHACKRDGE02": ProductCatalogRule(
+        product_identifier="NAC_DTM_SHACKRDGE02",
+        default_tier=TerrainTier.TIER_1_NEAR_FIELD,
+        nominal_resolution_m=2.0,
+        redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-88.0,
+        notes="Shackleton Connecting Ridge PDS NAC DTM sample.",
+        provenance_summary="NASA LRO LROC Team / LROLRC_2001 DATA/SDP/NAC_DTM/SHACKRDGE02.",
+        approved_host_family="pds.lroc.im-ldi.com / pds.mcp.nasa.gov",
+        checksum_authority="UPSTREAM_SHA256",
+        datum_expectation="MOON_ME",
+        nodata_expectation="FLOAT32_NODATA_MIN",
+        known_scientific_limitations=(
+            "Verify PDS3 OFFSET/SCALE/MISSING_CONSTANT against GeoTIFF Area/Point."
+        ),
+        approval_status="APPROVED_PUBLIC",
     ),
     "PGDA-104": ProductCatalogRule(
         product_identifier="PGDA-104",
@@ -97,6 +149,15 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
         nominal_resolution_m=5.0,
         redistribution_tier=RedistributionTier.CONDITIONAL,
         notes="G2-DEC-007: 2022 13 Artemis III candidate sites (Zenodo v1.3 non-military review).",
+        provenance_summary="NASA GSFC PGDA / Barker et al. Artemis III candidate site 5 m/px DTMs.",
+        approved_host_family="pgda.gsfc.nasa.gov / zenodo.org",
+        checksum_authority="UPSTREAM_SHA256",
+        datum_expectation="MOON_ME",
+        nodata_expectation="FLOAT32_NODATA_EXPLICIT",
+        known_scientific_limitations=(
+            "Conditional redistribution review required before public redistribution."
+        ),
+        approval_status="CONDITIONAL_REVIEW",
     ),
     "PGDA-78-5M": ProductCatalogRule(
         product_identifier="PGDA-78-5M",
@@ -104,6 +165,17 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
         nominal_resolution_m=5.0,
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
         notes="G2-DEC-002 Option A private research only (no Clones/).",
+        provenance_summary=(
+            "NASA GSFC PGDA Product 78 LOLA 5 m/px south-pole site DEM + LDEC/TOTERR companions."
+        ),
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        nodata_expectation="FLOAT32_NODATA_EXPLICIT",
+        known_scientific_limitations=(
+            "Sparse LOLA track coverage leaves zero-LDEC interpolated zones; use LDEC + TOTERR."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
     ),
     "PGDA-81-5M": ProductCatalogRule(
         product_identifier="PGDA-81-5M",
@@ -113,6 +185,15 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
         min_latitude_deg=-90.0,
         max_latitude_deg=-87.5,
         notes="G2-DEC-002 Option A private research only; coverage strictly 87.5S-90S.",
+        provenance_summary=(
+            "NASA GSFC PGDA Product 81 LOLA improved 5 m/px South Pole DEM (87.5S-90S)."
+        ),
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        nodata_expectation="FLOAT32_NODATA_EXPLICIT",
+        known_scientific_limitations="Hard boundary at 87.5S latitude; verify LDEC track density.",
+        approval_status="APPROVED_PRIVATE_ONLY",
     ),
     "PGDA-78-20M": ProductCatalogRule(
         product_identifier="PGDA-78-20M",
@@ -120,34 +201,223 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
         nominal_resolution_m=20.0,
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
         notes="G2-DEC-002 Option A private research only.",
+        provenance_summary="NASA GSFC PGDA Product 78 20 m/px site product.",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations="Private research only under PGDA terms; check LDEC support.",
+        approval_status="APPROVED_PRIVATE_ONLY",
+    ),
+    "PGDA-90-20M": ProductCatalogRule(
+        product_identifier="PGDA-90-20M",
+        default_tier=TerrainTier.TIER_2_MID_FIELD,
+        nominal_resolution_m=20.0,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-85.0,
+        notes="G2-DEC-002 Option A private research only (85S-90S).",
+        provenance_summary=(
+            "NASA GSFC PGDA Product 90 20 m/px adjusted LOLA DEM (LDEM_85S_20MPP_ADJ)."
+        ),
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations="Requires LDEC & EFFRES checking for track gap sensitivity.",
+        approval_status="APPROVED_PRIVATE_ONLY",
+    ),
+    "PGDA-90-30M": ProductCatalogRule(
+        product_identifier="PGDA-90-30M",
+        default_tier=TerrainTier.TIER_2_MID_FIELD,
+        nominal_resolution_m=30.0,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-80.0,
+        notes="G2-DEC-002 Option A private research only (80S-90S).",
+        provenance_summary="NASA GSFC PGDA Product 90 30 m/px adjusted LOLA DEM.",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations=(
+            "Mid-field tier; pair with ERR/EFFRES companions where available."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
     ),
     "PGDA-90-40M": ProductCatalogRule(
         product_identifier="PGDA-90-40M",
         default_tier=TerrainTier.TIER_2_MID_FIELD,
         nominal_resolution_m=40.0,
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-80.0,
         notes="G2-DEC-002 Option A private research only.",
+        provenance_summary="NASA GSFC PGDA Product 90 40 m/px adjusted LOLA DEM.",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations=(
+            "Mid-field tier; effective resolution may exceed 40 m in off-track gaps."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
+    ),
+    "PGDA-90-60M": ProductCatalogRule(
+        product_identifier="PGDA-90-60M",
+        default_tier=TerrainTier.TIER_2_MID_FIELD,
+        nominal_resolution_m=60.0,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-75.0,
+        notes="G2-DEC-002 Option A private research only.",
+        provenance_summary="NASA GSFC PGDA Product 90 60 m/px adjusted LOLA DEM.",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations="Mid/far regional bridge; verify EFFRES/ERR when present.",
+        approval_status="APPROVED_PRIVATE_ONLY",
     ),
     "PGDA-90-80M": ProductCatalogRule(
         product_identifier="PGDA-90-80M",
         default_tier=TerrainTier.TIER_2_MID_FIELD,
         nominal_resolution_m=80.0,
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
-        notes="G2-DEC-002 Option A private research only.",
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-80.0,
+        notes="G2-DEC-002 Option A private research only (80S-90S).",
+        provenance_summary=(
+            "NASA GSFC PGDA Product 90 80 m/px adjusted LOLA DEM (LDEM_80S_80MPP_ADJ)."
+        ),
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations="Regional ridge DEM; pair with LDEC/EFFRES/ERR companions.",
+        approval_status="APPROVED_PRIVATE_ONLY",
     ),
     "PGDA-90-120M": ProductCatalogRule(
         product_identifier="PGDA-90-120M",
         default_tier=TerrainTier.TIER_3_FAR_FIELD,
         nominal_resolution_m=120.0,
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-75.0,
         notes="G2-DEC-002 Option A private research only.",
+        provenance_summary="NASA GSFC PGDA Product 90 120 m/px adjusted LOLA DEM (75S-90S).",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations=(
+            "Far-field terrain smooths narrow peaks compared with Tier 1/2."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
     ),
     "PGDA-90-240M": ProductCatalogRule(
         product_identifier="PGDA-90-240M",
         default_tier=TerrainTier.TIER_3_FAR_FIELD,
         nominal_resolution_m=240.0,
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
-        notes="G2-DEC-002 Option A private research only.",
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-60.0,
+        notes="G2-DEC-002 Option A private research only (60S-90S).",
+        provenance_summary=(
+            "NASA GSFC PGDA Product 90 240 m/px adjusted LOLA DEM (LDEM_60S_240MPP_ADJ)."
+        ),
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        known_scientific_limitations="Far-field outer horizon backbone out to ~150+ km.",
+        approval_status="APPROVED_PRIVATE_ONLY",
+    ),
+    "PGDA-90-LPSR": ProductCatalogRule(
+        product_identifier="PGDA-90-LPSR",
+        default_tier=TerrainTier.TIER_2_MID_FIELD,
+        nominal_resolution_m=60.0,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-80.0,
+        notes="PGDA Product 90 auxiliary PSR classification companion (non-elevation).",
+        provenance_summary="NASA GSFC PGDA Product 90 illumination/PSR companion.",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        nodata_expectation="CATEGORICAL_MASK",
+        known_scientific_limitations=(
+            "Not a DEM elevation band; treat purely as illumination/PSR companion."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
+    ),
+    "PGDA-78-ROI-ANCILLARY": ProductCatalogRule(
+        product_identifier="PGDA-78-ROI-ANCILLARY",
+        default_tier=TerrainTier.TIER_1_NEAR_FIELD,
+        nominal_resolution_m=5.0,
+        redistribution_tier=RedistributionTier.CONDITIONAL,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-78.0,
+        notes="PGDA Product 78 ancillary ROI vector tarball (Site01_ROIs.tgz; non-raster).",
+        provenance_summary=(
+            "NASA GSFC PGDA Product 78 ROI ancillary archive (not elevation terrain)."
+        ),
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        nodata_expectation="ANCILLARY_ARCHIVE",
+        known_scientific_limitations=(
+            "Vector ROI archive only (CONDITIONAL_REVIEW pending explicit owner ROI clearance)."
+        ),
+        approval_status="CONDITIONAL_REVIEW",
+    ),
+    "PGDA-69-60M-PSR": ProductCatalogRule(
+        product_identifier="PGDA-69-60M-PSR",
+        default_tier=TerrainTier.TIER_2_MID_FIELD,
+        nominal_resolution_m=60.0,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-85.0,
+        notes="PGDA Product 69 permanently shadowed region mask (non-elevation).",
+        provenance_summary="NASA GSFC PGDA Product 69 LOLA PSR product (LPSR_85S_060M_201608).",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="G0_OBSERVED_SHA256_DUAL_FETCH",
+        datum_expectation="MOON_ME",
+        nodata_expectation="BINARY_OR_CATEGORICAL_MASK",
+        known_scientific_limitations=(
+            "Mask raster (not physical elevation); PGDA publishes no upstream SHA-256 "
+            "(digest e9544c08... is G0-observed and still requires dual-fetch stability)."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
+    ),
+    "PGDA-69-PSR": ProductCatalogRule(
+        product_identifier="PGDA-69-PSR",
+        default_tier=TerrainTier.TIER_2_MID_FIELD,
+        nominal_resolution_m=60.0,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-85.0,
+        notes="PGDA Product 69 PSR mask alias (non-elevation).",
+        provenance_summary="NASA GSFC PGDA Product 69 PSR/illumination archive.",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="G0_OBSERVED_SHA256_DUAL_FETCH",
+        datum_expectation="MOON_ME",
+        nodata_expectation="BINARY_OR_CATEGORICAL_MASK",
+        known_scientific_limitations=(
+            "Validation/illumination companion only; not an elevation surface; "
+            "PGDA publishes no upstream SHA-256 (digest is G0-observed)."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
+    ),
+    "PGDA-69-60M-VISIB": ProductCatalogRule(
+        product_identifier="PGDA-69-60M-VISIB",
+        default_tier=TerrainTier.TIER_2_MID_FIELD,
+        nominal_resolution_m=60.0,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        min_latitude_deg=-90.0,
+        max_latitude_deg=-85.0,
+        notes="PGDA Product 69 Solar visibility companion (non-elevation).",
+        provenance_summary="NASA GSFC PGDA Product 69 solar illumination/visibility map.",
+        approved_host_family="pgda.gsfc.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        nodata_expectation="FLOAT32_FRACTION_OR_MASK",
+        known_scientific_limitations=(
+            "Independent validation companion only; never mix as terrain height."
+        ),
+        approval_status="APPROVED_PRIVATE_ONLY",
     ),
     "LOLA-4-GDR-PURE": ProductCatalogRule(
         product_identifier="LOLA-4-GDR-PURE",
@@ -155,22 +425,59 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
         nominal_resolution_m=240.0,
         redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
         notes="Pure NASA PDS LOLA GDR only (never SLDEM2015).",
+        provenance_summary=(
+            "NASA PDS Geosciences Node LRO-L-LOLA-4-GDR pure LOLA polar stereographic DEM."
+        ),
+        approved_host_family="pds-geosciences.wustl.edu / pds.nasa.gov",
+        checksum_authority="SIZE_AND_DUAL_FETCH_ONLY",
+        datum_expectation="MOON_ME",
+        nodata_expectation="INT16_SCALED_WITH_PDS_OFFSET",
+        known_scientific_limitations=(
+            "INT16 DN requires applying PDS SCALING_FACTOR & OFFSET against 1,737,400 m."
+        ),
+        approval_status="APPROVED_PUBLIC",
     ),
 }
 
 _NORMALIZED_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
-    re.sub(r"[_\s/]+", "-", key): rule for key, rule in NASA_LUNAR_PRODUCT_CATALOG.items()
+    re.sub(r"[^A-Z0-9]+", "-", key).strip("-"): rule
+    for key, rule in NASA_LUNAR_PRODUCT_CATALOG.items()
 }
+
+
+def _assert_not_blocked_token(value: str, *, context: str) -> None:
+    upper = value.strip().upper()
+    normalized = re.sub(r"[^A-Z0-9]+", "-", upper).strip("-")
+    collapsed = re.sub(r"[^A-Z0-9]+", "", upper)
+    for pattern in _BLOCKED_FILENAME_PATTERNS:
+        if pattern.search(value):
+            raise RealTerrainIntegrityError(
+                f"{context} '{value}' matches blocked G2-DEC-005/clones filename pattern."
+            )
+    for blocked in EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS:
+        blocked_norm = re.sub(r"[^A-Z0-9]+", "-", blocked).strip("-")
+        blocked_collapsed = re.sub(r"[^A-Z0-9]+", "", blocked)
+        if (
+            blocked in upper
+            or blocked_norm in normalized
+            or (blocked_collapsed and blocked_collapsed in collapsed)
+        ):
+            raise RealTerrainIntegrityError(
+                f"{context} '{value}' matches G2-excluded/blocked dataset '{blocked}'."
+            )
 
 
 def validate_product_governance(
     product_identifier: str,
     origin_class: OriginClass,
     redistribution_tier: RedistributionTier,
+    *,
+    allow_synthetic_unspecified: bool = False,
+    source_filename: str | None = None,
 ) -> ProductCatalogRule | None:
-    """Enforce G2-DEC-001..008 catalog rules before admitting a product."""
+    """Enforce G2-DEC-001..008 catalog rules fail-closed before admitting a product."""
     upper = product_identifier.strip().upper()
-    normalized = re.sub(r"[_\s/]+", "-", upper)
+    normalized = re.sub(r"[^A-Z0-9]+", "-", upper).strip("-")
     if origin_class is not OriginClass.NASA_SOLE:
         raise RealTerrainIntegrityError(
             f"G2-DEC-001 rejection: '{product_identifier}' "
@@ -180,26 +487,35 @@ def validate_product_governance(
         raise RealTerrainIntegrityError(
             f"G2 governance rejection: '{product_identifier}' has BLOCKED redistribution_tier."
         )
-    for blocked in EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS:
-        blocked_norm = re.sub(r"[_\s/]+", "-", blocked)
-        if blocked in upper or blocked_norm in normalized:
-            raise RealTerrainIntegrityError(
-                f"Product '{product_identifier}' matches G2-excluded/blocked dataset '{blocked}'."
-            )
+    _assert_not_blocked_token(product_identifier, context="Product")
+    if source_filename:
+        _assert_not_blocked_token(source_filename, context="Raster filename")
     if "PGDA" in normalized and redistribution_tier is RedistributionTier.PUBLIC_ALLOWED:
         raise RealTerrainIntegrityError(
             f"G2-DEC-002/003 rejection: '{product_identifier}' cannot claim PUBLIC_ALLOWED."
         )
     rule = NASA_LUNAR_PRODUCT_CATALOG.get(upper) or _NORMALIZED_PRODUCT_CATALOG.get(normalized)
-    if rule is not None:
-        if (
-            rule.redistribution_tier
-            in {RedistributionTier.PRIVATE_RESEARCH_ONLY, RedistributionTier.CONDITIONAL}
-            and redistribution_tier is RedistributionTier.PUBLIC_ALLOWED
-        ):
-            raise RealTerrainIntegrityError(
-                f"G2-DEC-003 rejection: '{product_identifier}' cannot claim PUBLIC_ALLOWED."
-            )
+    if rule is None:
+        # Match longest documented catalog prefix (e.g. PGDA-78-5M-SURF -> PGDA-78-5M).
+        for prefix_key in sorted(_NORMALIZED_PRODUCT_CATALOG, key=len, reverse=True):
+            if normalized.startswith(prefix_key + "-"):
+                rule = _NORMALIZED_PRODUCT_CATALOG[prefix_key]
+                break
+    if rule is None:
+        if allow_synthetic_unspecified and upper in {"UNSPECIFIED_NASA_PRODUCT", "SYNTHETIC_TEST"}:
+            return None
+        raise RealTerrainIntegrityError(
+            f"Unknown or uncatalogued NASA product identifier '{product_identifier}' rejected "
+            "fail-closed under G2 governance."
+        )
+    if (
+        rule.redistribution_tier
+        in {RedistributionTier.PRIVATE_RESEARCH_ONLY, RedistributionTier.CONDITIONAL}
+        and redistribution_tier is RedistributionTier.PUBLIC_ALLOWED
+    ):
+        raise RealTerrainIntegrityError(
+            f"G2-DEC-003 rejection: '{product_identifier}' cannot claim PUBLIC_ALLOWED."
+        )
     return rule
 
 
@@ -256,6 +572,8 @@ class RealRasterSourceSpec:
     origin_class: OriginClass = OriginClass.NASA_SOLE
     redistribution_tier: RedistributionTier = RedistributionTier.PRIVATE_RESEARCH_ONLY
     product_identifier: str = "UNSPECIFIED_NASA_PRODUCT"
+    band_role: BandRole = BandRole.ELEVATION
+    allow_synthetic_unspecified: bool = False
 
     def __post_init__(self) -> None:
         """Validate source id, checksum format, NASA-sole origin, product rules, and manifest."""
@@ -272,6 +590,8 @@ class RealRasterSourceSpec:
             self.product_identifier,
             self.origin_class,
             self.redistribution_tier,
+            allow_synthetic_unspecified=self.allow_synthetic_unspecified,
+            source_filename=self.raster_path.name,
         )
         if self.manifest is not None:
             report = validate_manifest(self.manifest)
@@ -288,6 +608,7 @@ class RealRasterSourceSpec:
                 )
             if (
                 self.expected_sha256 is not None
+                and self.manifest.file.sha256 is not None
                 and self.manifest.file.sha256.lower() != self.expected_sha256.lower()
             ):
                 raise RealTerrainIntegrityError(
@@ -366,12 +687,14 @@ class VerifiedRealRasterSession:
         trusted_root: Path | None = None,
         temporary_parent: Path | None = None,
         verify_sha256_on_open: bool = True,
+        verify_sha256_before_commit: bool = False,
     ) -> None:
         self._spec = spec
         self._mode = mode
         self._trusted_root = trusted_root
         self._temporary_parent = temporary_parent
         self._verify_sha256_on_open = verify_sha256_on_open
+        self._verify_sha256_before_commit = verify_sha256_before_commit
 
         self._temp_dir: tempfile.TemporaryDirectory[str] | None = None
         self._active_path: Path | None = None
@@ -509,7 +832,11 @@ class VerifiedRealRasterSession:
             _check_no_symlinks_under_root(src_path, self._trusted_root)
 
             try:
-                pre_meta = inspect_raster(src_path, inspect_content=False)
+                pre_meta = inspect_raster(
+                    src_path,
+                    band_role=self._spec.band_role,
+                    inspect_content=False,
+                )
             except (RasterInspectionError, OSError, ValueError) as error:
                 raise RealTerrainIntegrityError(
                     f"Invalid terrain payload for '{self._spec.source_id}': {error}"
@@ -577,7 +904,11 @@ class VerifiedRealRasterSession:
                     f"Invalid lunar CRS on '{self._spec.source_id}': {error}"
                 ) from error
 
-            meta = inspect_raster(active_path, inspect_content=False)
+            meta = inspect_raster(
+                active_path,
+                band_role=self._spec.band_role,
+                inspect_content=False,
+            )
             registration = meta.pixel_registration
             if registration is PixelRegistration.UNKNOWN:
                 if self._spec.allow_unspecified_area_or_point is None:
@@ -657,6 +988,17 @@ class VerifiedRealRasterSession:
             raise RealTerrainIntegrityError(
                 "Hardlink created against VERIFIED_READONLY_STORE file mid-calculation."
             )
+        if self._identity.readonly_enforced and (int(path_stat.st_mode) & stat.S_IWUSR) != 0:
+            raise RealTerrainIntegrityError(
+                f"Read-only protection was relaxed mid-calculation for '{self._spec.source_id}'."
+            )
+        if self._verify_sha256_before_commit:
+            commit_digest = _sha256_fd(self._guard_fd).lower()
+            self._sha256_check_count += 1
+            if commit_digest != self._identity.sha256_hex:
+                raise RealTerrainIntegrityError(
+                    f"Pre-commit SHA-256 verification failed for '{self._spec.source_id}'."
+                )
 
     def close(self) -> None:
         """Close open dataset and descriptor handles before cleaning up temp snapshot."""
@@ -709,11 +1051,14 @@ class VerifiedRealRasterStore:
         manifest: TerrainDatasetManifest | None = None,
         native_resolution_m: float | None = None,
         elevation_uncertainty_m: float | None = None,
+        product_identifier: str | None = None,
+        band_role: BandRole = BandRole.ELEVATION,
+        allow_synthetic_unspecified: bool = False,
     ) -> RealRasterSourceSpec:
         """Verify and copy a validated GeoTIFF into the read-only content-addressed store."""
         _check_no_symlinks_under_root(source_path, None)
         try:
-            inspect_raster(source_path, inspect_content=False)
+            inspect_raster(source_path, band_role=band_role, inspect_content=False)
         except (RasterInspectionError, OSError, ValueError) as error:
             raise RealTerrainIntegrityError(
                 f"Cannot admit invalid terrain payload: {error}"
@@ -780,6 +1125,13 @@ class VerifiedRealRasterStore:
                 )
             _try_set_readonly(dest_path)
 
+        resolved_product_id = (
+            product_identifier
+            if product_identifier is not None
+            else (
+                manifest.product_identifier if manifest is not None else "UNSPECIFIED_NASA_PRODUCT"
+            )
+        )
         spec = RealRasterSourceSpec(
             source_id=source_id,
             raster_path=dest_path,
@@ -795,16 +1147,16 @@ class VerifiedRealRasterStore:
                 if manifest is not None
                 else RedistributionTier.PRIVATE_RESEARCH_ONLY
             ),
-            product_identifier=(
-                manifest.product_identifier if manifest is not None else "UNSPECIFIED_NASA_PRODUCT"
-            ),
+            product_identifier=resolved_product_id,
+            band_role=band_role,
+            allow_synthetic_unspecified=allow_synthetic_unspecified,
         )
-        # Validate CRS and registration eagerly on admission via a temporary read session.
+        # Validate CRS, registration, and SHA-256 eagerly on admission via a temporary read session.
         with VerifiedRealRasterSession(
             spec,
             mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
             trusted_root=self._store_root,
-            verify_sha256_on_open=False,
+            verify_sha256_on_open=True,
         ):
             pass
         return spec

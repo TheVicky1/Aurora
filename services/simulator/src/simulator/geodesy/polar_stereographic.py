@@ -43,6 +43,17 @@ class LunarFrameKind(str, Enum):
     NON_LUNAR = "NON_LUNAR"
 
 
+class CrsVerificationLevel(str, Enum):
+    """Explicit epistemic verification maturity ladder for Lunar CRS definitions."""
+
+    PARSED = "PARSED"
+    SYNTACTICALLY_VALID = "SYNTACTICALLY_VALID"
+    INTERNALLY_CONSISTENT = "INTERNALLY_CONSISTENT"
+    MATHEMATICALLY_TRANSFORMABLE = "MATHEMATICALLY_TRANSFORMABLE"
+    EMPIRICALLY_MATCHED = "EMPIRICALLY_MATCHED"
+    SCIENTIFICALLY_VALIDATED = "SCIENTIFICALLY_VALIDATED"
+
+
 @dataclass(frozen=True)
 class PolarStereographicParameters:
     """Parameters for spherical Lunar Polar Stereographic (X=Easting 90E, Y=Northing 0E)."""
@@ -221,6 +232,7 @@ def _validate_lunar_datum_crs_obj(
     crs_obj: CRS,
     *,
     require_moon_me_or_spherical_moon: bool = True,
+    allow_unspecified_lunar: bool = True,
     max_radius_deviation_m: float = 1e-3,
 ) -> tuple[str, dict[str, object], LunarFrameKind, float]:
     """Validate spherical lunar datum R=1737400 m and MOON_ME/MOON_PA separation on a CRS."""
@@ -235,6 +247,11 @@ def _validate_lunar_datum_crs_obj(
     if frame_kind is LunarFrameKind.MOON_PA and require_moon_me_or_spherical_moon:
         raise GeodesyError(
             "CRS specifies MOON_PA / Principal Axis; MOON_PA cannot be equated with MOON_ME."
+        )
+    if frame_kind is LunarFrameKind.UNSPECIFIED_LUNAR and not allow_unspecified_lunar:
+        raise GeodesyError(
+            "CRS uses spherical lunar radius R=1737400 m "
+            "without explicit MOON_ME WKT datum attestation."
         )
     if semi_major is None or semi_minor is None:
         raise GeodesyError("CRS datum must explicitly declare lunar spherical radius R=1737400 m.")
@@ -255,6 +272,7 @@ def validate_lunar_datum_crs(
     crs_input: CRS | str,
     *,
     require_moon_me_or_spherical_moon: bool = True,
+    allow_unspecified_lunar: bool = True,
     max_radius_deviation_m: float = 1e-3,
 ) -> LunarFrameKind:
     """Validate spherical lunar datum R=1737400 m without requiring polar stereographic."""
@@ -265,6 +283,7 @@ def validate_lunar_datum_crs(
     _, _, frame_kind, _ = _validate_lunar_datum_crs_obj(
         crs_obj,
         require_moon_me_or_spherical_moon=require_moon_me_or_spherical_moon,
+        allow_unspecified_lunar=allow_unspecified_lunar,
         max_radius_deviation_m=max_radius_deviation_m,
     )
     return frame_kind
@@ -274,6 +293,7 @@ def parse_lunar_polar_stereographic_crs(
     crs_input: CRS | str,
     *,
     require_moon_me_or_spherical_moon: bool = True,
+    allow_unspecified_lunar: bool = True,
     max_radius_deviation_m: float = 1e-3,
 ) -> PolarStereographicParameters:
     """Parse WKT/PROJ into validated Variant A/B Lunar Polar Stereographic parameters.
@@ -308,6 +328,7 @@ def parse_lunar_polar_stereographic_crs(
     wkt_text, proj_dict, frame_kind, semi_major = _validate_lunar_datum_crs_obj(
         crs_obj,
         require_moon_me_or_spherical_moon=require_moon_me_or_spherical_moon,
+        allow_unspecified_lunar=allow_unspecified_lunar,
         max_radius_deviation_m=max_radius_deviation_m,
     )
 
@@ -318,12 +339,14 @@ def parse_lunar_polar_stereographic_crs(
         )
 
     lat_0 = float(proj_dict.get("lat_0", 0.0))
-    if abs(abs(lat_0) - 90.0) > 1e-9:
+    if not math.isfinite(lat_0) or abs(abs(lat_0) - 90.0) > 1e-9:
         raise GeodesyError(f"Polar stereographic lat_0 must be -90 or +90, observed {lat_0}.")
     hemisphere: Literal["south", "north"] = "south" if lat_0 < 0.0 else "north"
     lon_0 = normalize_longitude_east_deg(float(proj_dict.get("lon_0", 0.0)))
     x_0 = float(proj_dict.get("x_0", 0.0))
     y_0 = float(proj_dict.get("y_0", 0.0))
+    if not (math.isfinite(lon_0) and math.isfinite(x_0) and math.isfinite(y_0)):
+        raise GeodesyError("Polar stereographic origin parameters must be finite.")
 
     has_lat_ts = "lat_ts" in proj_dict
     has_k = "k" in proj_dict or "k_0" in proj_dict
@@ -386,20 +409,48 @@ def parse_lunar_polar_stereographic_crs(
     )
 
 
-def crs_is_compatible_with_south_pole_me(crs_input: CRS | str) -> bool:
-    """Return True when `crs_input` represents Lunar South Polar Stereographic in MOON_ME."""
+def crs_is_compatible_with_south_pole_me(
+    crs_input: CRS | str,
+    *,
+    allow_unspecified_lunar: bool = False,
+    allow_variant_b: bool = True,
+    expected_radius_m: float = LUNAR_REFERENCE_RADIUS_M,
+) -> bool:
+    """Return True when `crs_input` matches South Polar Stereographic in MOON_ME.
+
+    By default, `UNSPECIFIED_LUNAR` (e.g. a bare PROJ4 string lacking WKT datum
+    attestation) returns `False` so unattested frames never pass silently; pass
+    `allow_unspecified_lunar=True` only when checking stripped PROJ strings.
+    Both canonical Variant A (`k0=1.0`) and mathematically equivalent documented
+    Variant B (`standard_parallel_deg` -> exact spherical `k0`) are checked.
+    """
     try:
         parsed = parse_lunar_polar_stereographic_crs(crs_input)
     except GeodesyError:
         return False
-    return (
-        parsed.hemisphere == "south"
-        and parsed.frame_kind in {LunarFrameKind.MOON_ME, LunarFrameKind.UNSPECIFIED_LUNAR}
-        and abs(parsed.central_meridian_deg - 0.0) <= 1e-12
-        and abs(parsed.scale_factor_k0 - 1.0) <= 1e-9
-        and abs(parsed.false_easting_m) <= 1e-9
-        and abs(parsed.false_northing_m) <= 1e-9
+
+    allowed_frames = (
+        {LunarFrameKind.MOON_ME, LunarFrameKind.UNSPECIFIED_LUNAR}
+        if allow_unspecified_lunar
+        else {LunarFrameKind.MOON_ME}
     )
+    if parsed.hemisphere != "south" or parsed.frame_kind not in allowed_frames:
+        return False
+    if abs(parsed.radius_m - expected_radius_m) > 1e-3:
+        return False
+    if (
+        abs(parsed.central_meridian_deg - 0.0) > 1e-12
+        or abs(parsed.false_easting_m) > 1e-9
+        or abs(parsed.false_northing_m) > 1e-9
+    ):
+        return False
+
+    if parsed.variant == "VARIANT_B_CONVERTED":
+        if not allow_variant_b or parsed.standard_parallel_deg is None:
+            return False
+        expected_k0 = variant_b_standard_parallel_to_k0(parsed.standard_parallel_deg, -90.0)
+        return abs(parsed.scale_factor_k0 - expected_k0) <= 1e-9
+    return abs(parsed.scale_factor_k0 - 1.0) <= 1e-9
 
 
 def forward_polar_stereographic(
@@ -518,3 +569,11 @@ class PixelGridGeometry:
         if not (0.0 <= col_center <= self.width - 1 and 0.0 <= row_center <= self.height - 1):
             return None
         return col_center, row_center
+
+    def pixel_center_projected(self, row: int, col: int) -> tuple[float, float]:
+        """Return projected `(x_m, y_m)` at pixel `(row, col)` centre under tiepoint rules."""
+        shift = 0.0 if self.declared_center_tiepoint_override else 0.5
+        return (
+            float(self.transform.c) + (col + shift) * float(self.transform.a),
+            float(self.transform.f) + (row + shift) * float(self.transform.e),
+        )

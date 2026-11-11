@@ -4,6 +4,7 @@ from simulator.geodesy.control import (
     CrsControlPointComparison,
     CrsControlSummary,
     compare_analytical_vs_proj,
+    independent_polar_stereographic_check,
     verify_declared_raster_bounds_against_projection,
 )
 from simulator.geodesy.datum import (
@@ -24,6 +25,7 @@ from simulator.geodesy.datum import (
 )
 from simulator.geodesy.polar_stereographic import (
     CANONICAL_SOUTH_POLE_STERE_SPEC,
+    CrsVerificationLevel,
     GeodesyError,
     LunarFrameKind,
     PixelGridGeometry,
@@ -50,6 +52,7 @@ __all__ = [
     "CANONICAL_SOUTH_POLE_STERE_SPEC",
     "CrsControlPointComparison",
     "CrsControlSummary",
+    "CrsVerificationLevel",
     "DEFAULT_ELEVATION_DATUM_LABEL",
     "GeodesyError",
     "LUNAR_REFERENCE_RADIUS_M",
@@ -69,6 +72,7 @@ __all__ = [
     "compare_analytical_vs_proj",
     "crs_is_compatible_with_south_pole_me",
     "forward_polar_stereographic",
+    "independent_polar_stereographic_check",
     "inverse_polar_stereographic",
     "normalize_longitude_east_deg",
     "observer_body_fixed_state",
