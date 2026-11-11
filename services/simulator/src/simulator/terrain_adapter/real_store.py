@@ -466,7 +466,13 @@ _NORMALIZED_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
 }
 
 
+def _normalize_product_identifier(value: str) -> str:
+    """Normalize a NASA product identifier for equivalence comparisons."""
+    return re.sub(r"[^A-Z0-9]+", "-", value.strip().upper()).strip("-")
+
+
 def _assert_not_blocked_token(value: str, *, context: str) -> None:
+    """Reject blocked or excluded product/filename tokens under G2-DEC-001/005."""
     upper = value.strip().upper()
     normalized = re.sub(r"[^A-Z0-9]+", "-", upper).strip("-")
     collapsed = re.sub(r"[^A-Z0-9]+", "", upper)
@@ -642,6 +648,16 @@ class RealRasterSourceSpec:
                 raise RealTerrainIntegrityError(
                     "RealRasterSourceSpec expected_sha256 conflicts with manifest file.sha256."
                 )
+            if (
+                self.product_identifier != "UNSPECIFIED_NASA_PRODUCT"
+                and _normalize_product_identifier(self.product_identifier)
+                != _normalize_product_identifier(self.manifest.product_identifier)
+            ):
+                raise RealTerrainIntegrityError(
+                    "RealRasterSourceSpec product_identifier conflicts with manifest "
+                    f"product_identifier ('{self.product_identifier}' vs "
+                    f"'{self.manifest.product_identifier}')."
+                )
 
 
 def _check_no_symlinks_under_root(path: Path, root: Path | None) -> None:
@@ -717,6 +733,7 @@ class VerifiedRealRasterSession:
         verify_sha256_on_open: bool = True,
         verify_sha256_before_commit: bool = False,
     ) -> None:
+        """Initialize an un-opened lease configuration around `spec`."""
         self._spec = spec
         self._mode = mode
         self._trusted_root = trusted_root
@@ -738,30 +755,37 @@ class VerifiedRealRasterSession:
         self._closed = False
 
     def __enter__(self) -> VerifiedRealRasterSession:
+        """Open the lease on context manager entry."""
         self.open()
         return self
 
     def __exit__(self, *_: object) -> None:
+        """Close the lease and clean up temporary state on exit."""
         self.close()
 
     @property
     def spec(self) -> RealRasterSourceSpec:
+        """Return the bound `RealRasterSourceSpec`."""
         return self._spec
 
     @property
     def mode(self) -> RealRasterSnapshotMode:
+        """Return the configured snapshot lease mode."""
         return self._mode
 
     @property
     def open_count(self) -> int:
+        """Return how many times the underlying dataset was opened in this session."""
         return self._open_count
 
     @property
     def sha256_check_count(self) -> int:
+        """Return how many SHA-256 verification passes ran in this session."""
         return self._sha256_check_count
 
     @property
     def closed(self) -> bool:
+        """Return whether the session has been closed."""
         return self._closed
 
     @property
@@ -845,12 +869,11 @@ class VerifiedRealRasterSession:
             raise RealTerrainIntegrityError("VerifiedRealRasterSession cannot be reopened.")
 
         src_path = self._spec.raster_path
+        manifest_sha = self._spec.manifest.file.sha256 if self._spec.manifest is not None else None
         expected_sha = (
             self._spec.expected_sha256.lower()
             if self._spec.expected_sha256 is not None
-            else (
-                self._spec.manifest.file.sha256.lower() if self._spec.manifest is not None else None
-            )
+            else (manifest_sha.lower() if manifest_sha is not None else None)
         )
         try:
             if not src_path.exists():
@@ -1063,11 +1086,13 @@ class VerifiedRealRasterStore:
     """Content-addressed local read-only admission store for verified NASA DEMs."""
 
     def __init__(self, store_root: Path) -> None:
+        """Initialize a content-addressed store under `store_root`."""
         self._store_root = store_root.resolve()
         self._store_root.mkdir(parents=True, exist_ok=True)
 
     @property
     def store_root(self) -> Path:
+        """Return the resolved root directory of the verified store."""
         return self._store_root
 
     def admit_raster(
@@ -1084,6 +1109,21 @@ class VerifiedRealRasterStore:
         allow_synthetic_unspecified: bool = False,
     ) -> RealRasterSourceSpec:
         """Verify and copy a validated GeoTIFF into the read-only content-addressed store."""
+        if (
+            manifest is not None
+            and product_identifier is not None
+            and _normalize_product_identifier(product_identifier)
+            != _normalize_product_identifier(manifest.product_identifier)
+        ):
+            raise RealTerrainIntegrityError(
+                "Admission aborted: product_identifier conflicts with manifest "
+                f"product_identifier ('{product_identifier}' vs "
+                f"'{manifest.product_identifier}')."
+            )
+        for part in source_path.parts[:-1]:
+            if not part or part == source_path.anchor:
+                continue
+            _assert_not_blocked_token(part, context="Raster directory")
         resolved_product_id = (
             product_identifier
             if product_identifier is not None

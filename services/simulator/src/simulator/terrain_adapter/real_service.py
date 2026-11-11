@@ -53,6 +53,7 @@ class _RequestValidationOnlyProvider:
     """Unreachable provider used strictly to run HorizonEngine request validation before I/O."""
 
     def samples_for_ray(self, *_: object) -> object:
+        """Fail if request validation ever attempts terrain sampling before opening a lease."""
         raise AssertionError("HorizonRequest validation must execute before terrain session open.")
 
 
@@ -76,6 +77,8 @@ class OrderedSourceProvenance:
     ldec_checksum_sha256: str | None = None
     effres_checksum_sha256: str | None = None
     uncertainty_checksum_sha256: str | None = None
+    companion_redistribution_tiers: tuple[RedistributionTier, ...] = ()
+    companion_origin_classes: tuple[OriginClass, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         """Serialize source provenance metadata into a JSON-safe, path-free dictionary."""
@@ -96,6 +99,10 @@ class OrderedSourceProvenance:
             "ldec_checksum_sha256": self.ldec_checksum_sha256,
             "effres_checksum_sha256": self.effres_checksum_sha256,
             "uncertainty_checksum_sha256": self.uncertainty_checksum_sha256,
+            "companion_redistribution_tiers": [
+                tier.value for tier in self.companion_redistribution_tiers
+            ],
+            "companion_origin_classes": [origin.value for origin in self.companion_origin_classes],
         }
 
 
@@ -131,6 +138,12 @@ def compute_bundle_digest_sha256(
                 "ldec_checksum_sha256": item.ldec_checksum_sha256,
                 "effres_checksum_sha256": item.effres_checksum_sha256,
                 "uncertainty_checksum_sha256": item.uncertainty_checksum_sha256,
+                "companion_redistribution_tiers": [
+                    tier.value for tier in item.companion_redistribution_tiers
+                ],
+                "companion_origin_classes": [
+                    origin.value for origin in item.companion_origin_classes
+                ],
             }
             for item in ordered_sources
         ],
@@ -144,15 +157,20 @@ def aggregate_redistribution_tier(
 ) -> tuple[RedistributionTier, bool]:
     """Derive strictest G2 redistribution tier and public-export eligibility.
 
-    Per G2-DEC-001 and G2-DEC-003 Option A, if any contributing source is PGDA or
-    otherwise restricted (`PRIVATE_RESEARCH_ONLY`, `BLOCKED`, `CONDITIONAL_REVIEW`),
-    downstream derived products cannot claim `PUBLIC_ALLOWED`.
+    Per G2-DEC-001 and G2-DEC-003 Option A, if any contributing source or
+    configured companion layer is PGDA or otherwise restricted
+    (`PRIVATE_RESEARCH_ONLY`, `BLOCKED`, `CONDITIONAL`), downstream derived
+    products cannot claim `PUBLIC_ALLOWED`.
     """
     if not ordered_sources:
         return RedistributionTier.BLOCKED, False
     tiers = {src.redistribution_tier for src in ordered_sources}
+    origins = {src.origin_class for src in ordered_sources}
+    for src in ordered_sources:
+        tiers.update(src.companion_redistribution_tiers)
+        origins.update(src.companion_origin_classes)
     if RedistributionTier.BLOCKED in tiers or any(
-        src.origin_class is not OriginClass.NASA_SOLE for src in ordered_sources
+        origin is not OriginClass.NASA_SOLE for origin in origins
     ):
         return RedistributionTier.BLOCKED, False
     if RedistributionTier.PRIVATE_RESEARCH_ONLY in tiers:
@@ -255,6 +273,7 @@ class RealHorizonApplicationService:
         tile_size: int = 256,
         max_cached_tiles: int = 32,
     ) -> None:
+        """Configure snapshot lease mode, sampling policy, and tile cache bounds."""
         self._snapshot_mode = snapshot_mode
         self._trusted_root = trusted_root
         self._temporary_parent = temporary_parent
@@ -266,6 +285,7 @@ class RealHorizonApplicationService:
 
     @staticmethod
     def validate_request(request: HorizonRequest) -> None:
+        """Validate `request` against `HorizonEngine` invariants before opening terrain files."""
         HorizonEngine(_RequestValidationOnlyProvider())._validate_request(request)
 
     def calculate(
@@ -456,6 +476,7 @@ class RealBundleBatchServiceAdapter:
     def _resolve_target(
         self, manifest_id: str
     ) -> RealRasterSourceSpec | Sequence[MultiScaleLayerConfig]:
+        """Resolve `manifest_id` against the trusted G3 bundle registry fail-closed."""
         if manifest_id not in self._registry:
             raise SyntheticHorizonCalculationError(
                 SyntheticHorizonFailure(
@@ -469,6 +490,7 @@ class RealBundleBatchServiceAdapter:
         return self._registry[manifest_id]
 
     def _multiscale_service_instance(self) -> MultiScaleHorizonApplicationService:
+        """Return configured or default `MultiScaleHorizonApplicationService` instance."""
         from simulator.terrain_adapter.multiscale import MultiScaleHorizonApplicationService
 
         return self._multiscale_service or MultiScaleHorizonApplicationService(
@@ -482,6 +504,7 @@ class RealBundleBatchServiceAdapter:
 
     @staticmethod
     def _raise_mapped_batch_error(error: BaseException) -> None:
+        """Translate internal real-terrain exceptions to M1 batch calculation failures."""
         if isinstance(error, RealTerrainIntegrityError):
             raise SyntheticHorizonCalculationError(
                 SyntheticHorizonFailure(

@@ -41,6 +41,19 @@ from simulator.data_validation import (
     sha256_file,
     validate_multiscale_overlap,
 )
+from simulator.data_validation.manifests import (
+    AcquisitionStatus,
+    DatasetCategory,
+    FileInformation,
+    Governance,
+    Provenance,
+    RedistributionStatus,
+    ScientificMetadata,
+    SpatialMetadata,
+    UsageStatus,
+    VerificationStatus,
+)
+from simulator.data_validation.models import PixelRegistration
 from simulator.data_validation.normalization import NormalizationError
 from simulator.geodesy import (
     canonical_south_pole_crs,
@@ -58,11 +71,13 @@ from simulator.terrain_adapter import (
     RealTerrainIntegrityError,
     SeamBlendMode,
     TerrainTier,
+    VerifiedRealRasterSession,
     VerifiedRealRasterStore,
 )
 
 
 def _load_policy_module() -> Any:
+    """Dynamically load `scripts/check_repository_policy.py` for unit assertions."""
     source = Path(__file__).parents[3] / "scripts" / "check_repository_policy.py"
     specification = importlib.util.spec_from_file_location("repository_policy", source)
     assert specification and specification.loader
@@ -83,6 +98,7 @@ def _write_polar_tif(
     dtype: str = "float32",
     area_or_point: str = "Area",
 ) -> Path:
+    """Write a minimal single-band polar stereographic GeoTIFF for regression tests."""
     h, w = arr.shape
     ox = -(w * pixel_size_m) / 2.0 if origin_x is None else origin_x
     oy = (h * pixel_size_m) / 2.0 if origin_y is None else origin_y
@@ -626,3 +642,215 @@ def test_multiscale_companion_mismatch_and_blend_uncertainty_and_batch_receipts(
     assert batch[1].provenance.ordered_sources[0].used_in_profile is True
     assert batch[1].provenance.ordered_sources[1].used_in_profile is True
     assert batch[1].provenance.multiscale_transitions >= 1
+
+
+def test_synthetic_manifest_none_sha_id_conflict_excluded_dir_and_companion_tier(
+    tmp_path: Path,
+) -> None:
+    """Verify follow-up CodeRabbit fixes for manifest SHA/IDs, source dirs, and companion tiers."""
+    from simulator.data_validation import AccessControlTier, TerrainDatasetManifest
+
+    dem_tif = _write_polar_tif(tmp_path / "dem.tif", np.full((16, 16), -900.0, dtype="float32"))
+
+    def _make_manifest(
+        product_id: str,
+        *,
+        sha256: str | None,
+        tier: RedistributionTier,
+        access: AccessControlTier,
+        synthetic: bool = False,
+    ) -> TerrainDatasetManifest:
+        return TerrainDatasetManifest(
+            schema_version=2,
+            dataset_id=f"ds-{product_id.lower()}",
+            name=f"Manifest {product_id}",
+            version="2026.1",
+            provider="NASA",
+            product_identifier=product_id,
+            description="Regression test manifest.",
+            category=DatasetCategory.ELEVATION,
+            spatial=SpatialMetadata(
+                crs=canonical_south_pole_crs().to_wkt(),
+                coordinate_reference_frame="MOON_ME",
+                horizontal_datum="MOON_ME",
+                vertical_datum="MOON_ME_SPHERE_R1737400M_PROVISIONAL",
+                coordinate_units="m",
+                bounds=(-800.0, -800.0, 800.0, 800.0),
+                pixel_registration=PixelRegistration.AREA,
+                resolution=(100.0, 100.0),
+                width=16,
+                height=16,
+                provisional_flags=("CRS_PROVISIONAL",),
+            ),
+            file=FileInformation(
+                storage_reference=dem_tif.name,
+                file_format="GeoTIFF",
+                size_bytes=dem_tif.stat().st_size,
+                sha256=sha256,
+                nodata="-9999.0",
+                data_type="float32",
+            ),
+            scientific=ScientificMetadata(
+                elevation_units="m",
+                effective_resolution_m=5.0,
+                effective_resolution_kind="NOMINAL_SYNTHETIC",
+            ),
+            provenance=Provenance(
+                source_url="https://pgda.gsfc.nasa.gov/products/78",
+                documentation_url="https://pgda.gsfc.nasa.gov/",
+                acquisition_date_utc="2026-11-11T00:00:00Z",
+                processing_history=("normalized",),
+                software_versions={"simulator": "0.1.0"},
+                attribution_requirements="NASA",
+                source_citation="Test citation",
+                source_archive="PGDA",
+                mission_instrument="LRO/LOLA",
+            ),
+            governance=Governance(
+                usage_status=UsageStatus.APPROVED,
+                redistribution_status=(
+                    RedistributionStatus.APPROVED
+                    if tier is RedistributionTier.PUBLIC_ALLOWED
+                    else RedistributionStatus.PRIVATE_ONLY
+                ),
+                acquisition_status=AcquisitionStatus.AVAILABLE_LOCALLY,
+                verification_status=VerificationStatus.STRUCTURALLY_VALIDATED,
+                origin_class=OriginClass.NASA_SOLE,
+                redistribution_tier=tier,
+                access_control_tier=access,
+            ),
+            synthetic=synthetic,
+        )
+
+    # 1. Synthetic manifest with file.sha256=None opens cleanly when expected_sha256=None.
+    synth_manifest = _make_manifest(
+        "SYNTHETIC_TEST",
+        sha256=None,
+        tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        access=AccessControlTier.RESTRICTED,
+        synthetic=True,
+    )
+    synth_spec = RealRasterSourceSpec(
+        "synth-no-sha",
+        dem_tif,
+        expected_sha256=None,
+        manifest=synth_manifest,
+        product_identifier="SYNTHETIC_TEST",
+        allow_synthetic_unspecified=True,
+    )
+    with VerifiedRealRasterSession(
+        synth_spec,
+        mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY,
+        trusted_root=tmp_path,
+        temporary_parent=tmp_path,
+    ) as session:
+        assert session.dataset_checksum_sha256 == sha256_file(dem_tif)
+
+    # 2. Caller product_identifier conflicting with manifest.product_identifier is rejected.
+    psr_manifest = _make_manifest(
+        "PGDA-69-PSR",
+        sha256=sha256_file(dem_tif),
+        tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        access=AccessControlTier.OPEN_ARCHIVE_PRIVATE_USE,
+    )
+    store = VerifiedRealRasterStore(tmp_path / "store")
+    with pytest.raises(RealTerrainIntegrityError, match="conflicts with manifest"):
+        store.admit_raster(
+            dem_tif,
+            "conflict-admit",
+            expected_sha256=sha256_file(dem_tif),
+            manifest=psr_manifest,
+            product_identifier="PGDA-78-5M",
+        )
+    with pytest.raises(RealTerrainIntegrityError, match="conflicts with manifest"):
+        RealRasterSourceSpec(
+            "conflict-spec",
+            dem_tif,
+            sha256_file(dem_tif),
+            manifest=psr_manifest,
+            product_identifier="PGDA-78-5M",
+        )
+
+    # 3. Excluded parent directory components (e.g. Clones/surf.tif) are rejected before copy.
+    clones_dir = tmp_path / "Clones"
+    clones_dir.mkdir(parents=True, exist_ok=True)
+    innocent_name = _write_polar_tif(
+        clones_dir / "surf.tif", np.full((16, 16), -900.0, dtype="float32")
+    )
+    with pytest.raises(RealTerrainIntegrityError, match="Raster directory"):
+        store.admit_raster(innocent_name, "clones-subdir", product_identifier="PGDA-78-5M")
+    assert not (tmp_path / "store" / "clones-subdir").exists()
+
+    # 4. Private companion (e.g. PGDA-78-5M uncertainty) blocks PUBLIC_ALLOWED on public primary.
+    pub_dem = _write_polar_tif(
+        tmp_path / "lola_pub.tif", np.full((16, 16), -900.0, dtype="float32")
+    )
+    priv_unc = _write_polar_tif(
+        tmp_path / "pgda_toterr.tif", np.full((16, 16), 2.5, dtype="float32")
+    )
+    pub_unc = _write_polar_tif(tmp_path / "lola_err.tif", np.full((16, 16), 3.0, dtype="float32"))
+    pub_spec = RealRasterSourceSpec(
+        "lola-pub",
+        pub_dem,
+        sha256_file(pub_dem),
+        product_identifier="LOLA-4-GDR-PURE",
+        redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+    )
+    priv_unc_spec = RealRasterSourceSpec(
+        "pgda-unc",
+        priv_unc,
+        sha256_file(priv_unc),
+        product_identifier="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        band_role=BandRole.UNCERTAINTY,
+    )
+    pub_unc_spec = RealRasterSourceSpec(
+        "lola-unc",
+        pub_unc,
+        sha256_file(pub_unc),
+        product_identifier="LOLA-4-GDR-PURE",
+        redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+        band_role=BandRole.UNCERTAINTY,
+    )
+    req = HorizonRequest(
+        observer=LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-900.0),
+        observer_height_m=2.0,
+        azimuths_deg=(0.0,),
+        maximum_distance_m=300.0,
+        sampling_interval_m=100.0,
+    )
+    svc = MultiScaleHorizonApplicationService(
+        snapshot_mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY,
+        trusted_root=tmp_path,
+        temporary_parent=tmp_path,
+    )
+    mixed_res = svc.calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                pub_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=400.0,
+                uncertainty_spec=priv_unc_spec,
+            )
+        ],
+    )
+    assert mixed_res.provenance.redistribution_tier is RedistributionTier.PRIVATE_RESEARCH_ONLY
+    assert mixed_res.provenance.public_export_allowed is False
+    assert mixed_res.provenance.ordered_sources[0].to_dict()["companion_redistribution_tiers"] == [
+        "PRIVATE_RESEARCH_ONLY"
+    ]
+
+    all_pub_res = svc.calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                pub_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=400.0,
+                uncertainty_spec=pub_unc_spec,
+            )
+        ],
+    )
+    assert all_pub_res.provenance.redistribution_tier is RedistributionTier.PUBLIC_ALLOWED
+    assert all_pub_res.provenance.public_export_allowed is True

@@ -293,18 +293,22 @@ class MultiScaleTerrainRayProvider:
         self._closed = False
 
     def __enter__(self) -> MultiScaleTerrainRayProvider:
+        """Open all configured primary and companion raster leases on entry."""
         self.open()
         return self
 
     def __exit__(self, *_: object) -> None:
+        """Close all opened raster leases and clean up temporary snapshots on exit."""
         self.close()
 
     @property
     def transitions(self) -> tuple[SeamTransitionRecord, ...]:
+        """Return recorded cross-tier seam transition and fallback diagnostics."""
         return tuple(self._transitions)
 
     @property
     def policy(self) -> MultiScaleSeamPolicy:
+        """Return the configured multi-scale seam blending and cutoff policy."""
         return self._policy
 
     def _verify_companion_geometry(
@@ -877,6 +881,15 @@ class MultiScaleTerrainRayProvider:
             total_opens += rt.session.open_count
             total_hashes += rt.session.sha256_check_count
             min_lat, max_lat = rt.resolved_latitude_bounds()
+            companion_specs = tuple(
+                comp
+                for comp in (
+                    rt.config.ldec_spec,
+                    rt.config.effres_spec,
+                    rt.config.uncertainty_spec,
+                )
+                if comp is not None
+            )
             ordered.append(
                 OrderedSourceProvenance(
                     source_id=rt.provider.source_id,
@@ -909,6 +922,10 @@ class MultiScaleTerrainRayProvider:
                         if rt.uncertainty_session is not None
                         else None
                     ),
+                    companion_redistribution_tiers=tuple(
+                        comp.redistribution_tier for comp in companion_specs
+                    ),
+                    companion_origin_classes=tuple(comp.origin_class for comp in companion_specs),
                 )
             )
         ordered_tuple = tuple(ordered)
