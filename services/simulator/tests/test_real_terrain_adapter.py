@@ -1,0 +1,393 @@
+"""Workstream B tests: RealRasterTerrainProvider, IFD-0 LRU tiles, threat-modeled sessions."""
+
+from __future__ import annotations
+
+import os
+import stat
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pytest
+import rasterio
+from rasterio.enums import Resampling
+from rasterio.transform import from_origin
+
+from simulator.contracts import LunarCoordinate
+from simulator.data_validation import OriginClass, RedistributionTier, sha256_file
+from simulator.geodesy import canonical_south_pole_crs, forward_polar_stereographic
+from simulator.horizon.models import CoverageState, HorizonRequest
+from simulator.terrain_adapter import (
+    BoundaryEdgePolicy,
+    RealHorizonApplicationService,
+    RealHorizonCancellationError,
+    RealRasterSnapshotMode,
+    RealRasterSourceSpec,
+    RealRasterTerrainProvider,
+    RealTerrainIntegrityError,
+    SamplingMode,
+    VerifiedRealRasterSession,
+    VerifiedRealRasterStore,
+)
+
+
+def _write_geo_dem(
+    path: Path,
+    arr: np.ndarray,
+    *,
+    origin_x: float = -2000.0,
+    origin_y: float = 2000.0,
+    pixel_size_m: float = 50.0,
+    nodata: float | None = -9999.0,
+    area_or_point: str = "Area",
+    crs=None,
+    tiled: bool = True,
+    block_size: int = 16,
+    add_fake_overviews: bool = False,
+) -> Path:
+    use_crs = canonical_south_pole_crs() if crs is None else crs
+    dtype = "float64" if arr.dtype == np.float64 else "float32"
+    profile = {
+        "driver": "GTiff",
+        "width": int(arr.shape[1]),
+        "height": int(arr.shape[0]),
+        "count": 1,
+        "dtype": dtype,
+        "crs": use_crs,
+        "transform": from_origin(origin_x, origin_y, pixel_size_m, pixel_size_m),
+        "nodata": nodata,
+        "tiled": tiled,
+    }
+    if tiled:
+        profile["blockxsize"] = block_size
+        profile["blockysize"] = block_size
+    with rasterio.open(path, "w", **profile) as dst:
+        dst.update_tags(AREA_OR_POINT=area_or_point)
+        dst.write(arr.astype(dtype), 1)
+    if add_fake_overviews:
+        with rasterio.open(path, "r+") as ds:
+            ds.build_overviews([2, 4], Resampling.average)
+    return path
+
+
+def _south_pole_request(
+    *,
+    lat_deg: float = -90.0,
+    lon_deg: float = 0.0,
+    elev_m: float = -2500.0,
+    max_dist_m: float = 1000.0,
+    step_m: float = 200.0,
+    az_step_deg: float = 30.0,
+) -> HorizonRequest:
+    azimuths = tuple(float(a) for a in range(0, 360, int(az_step_deg)))
+    return HorizonRequest(
+        observer=LunarCoordinate(
+            latitude_deg=lat_deg,
+            longitude_deg=lon_deg,
+            elevation_datum_m=elev_m,
+        ),
+        observer_height_m=2.0,
+        azimuths_deg=azimuths,
+        maximum_distance_m=max_dist_m,
+        sampling_interval_m=step_m,
+    )
+
+
+def test_real_provider_signed_bilinear_accuracy_single_open_and_cache_reuse(tmp_path: Path) -> None:
+    # Tilted negative-elevation ramp: z(x, y) = -3000 + 0.02 * x - 0.01 * y
+    pixel_size = 50.0
+    width = 64
+    height = 64
+    origin_x = -1600.0
+    origin_y = 1600.0
+    cols = origin_x + (np.arange(width) + 0.5) * pixel_size
+    rows = origin_y - (np.arange(height) + 0.5) * pixel_size
+    xx, yy = np.meshgrid(cols, rows)
+    elev = -3000.0 + 0.02 * xx - 0.01 * yy
+
+    dem_path = _write_geo_dem(
+        tmp_path / "ramp.tif",
+        elev.astype(np.float64),
+        origin_x=origin_x,
+        origin_y=origin_y,
+        pixel_size_m=pixel_size,
+        add_fake_overviews=True,
+    )
+    store = VerifiedRealRasterStore(tmp_path / "store")
+    spec = store.admit_raster(
+        dem_path,
+        source_id="pgda-test-ramp",
+        native_resolution_m=50.0,
+        elevation_uncertainty_m=0.5,
+    )
+
+    with VerifiedRealRasterSession(
+        spec,
+        mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
+        trusted_root=store.store_root,
+        verify_sha256_on_open=True,
+    ) as session:
+        provider = RealRasterTerrainProvider(
+            session,
+            sampling_mode=SamplingMode.BILINEAR,
+            tile_size=16,
+            max_cached_tiles=8,
+        )
+        # Analytical bilinear value off pixel centers must match float precision (no overviews).
+        sample = provider.sample_projected(125.0, -240.0)
+        expected_z = -3000.0 + 0.02 * 125.0 - 0.01 * (-240.0)
+        assert sample.valid
+        assert sample.elevation_m == pytest.approx(expected_z, abs=1e-9)
+
+        service_res = RealHorizonApplicationService(
+            snapshot_mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
+            trusted_root=store.store_root,
+            sampling_mode=SamplingMode.BILINEAR,
+            tile_size=16,
+            max_cached_tiles=8,
+        ).calculate(_south_pole_request(az_step_deg=5.0), spec)
+
+        assert service_res.provenance.open_count == 1
+        assert service_res.provenance.sha256_check_count == 1
+        assert service_res.provenance.tile_cache_hits > 50
+        assert service_res.provenance.public_export_allowed is False
+        assert (
+            service_res.provenance.redistribution_tier is RedistributionTier.PRIVATE_RESEARCH_ONLY
+        )
+        serialized = str(service_res.provenance.to_dict())
+        assert str(tmp_path) not in serialized
+        assert tmp_path.name not in serialized
+
+
+def test_pixel_registration_area_vs_point_vs_declared_center_tiepoint(tmp_path: Path) -> None:
+    arr = np.array([[100.0, 200.0], [300.0, 400.0]], dtype=np.float32)
+    area_tif = _write_geo_dem(
+        tmp_path / "area.tif",
+        arr,
+        origin_x=0.0,
+        origin_y=200.0,
+        pixel_size_m=100.0,
+        area_or_point="Area",
+        tiled=False,
+    )
+    point_tif = _write_geo_dem(
+        tmp_path / "point.tif",
+        arr,
+        origin_x=0.0,
+        origin_y=200.0,
+        pixel_size_m=100.0,
+        area_or_point="Point",
+        tiled=False,
+    )
+    # In standard AREA / GTiff convention, pixel (0, 0) center is at (50, 150) -> 100.0,
+    # whereas unshifted declared_center_tiepoint_override places pixel (0, 0) center at (0, 200).
+    area_spec = RealRasterSourceSpec("area", area_tif, sha256_file(area_tif))
+    point_override_spec = RealRasterSourceSpec(
+        "point-gmt",
+        point_tif,
+        sha256_file(point_tif),
+        declared_center_tiepoint_override=True,
+    )
+    with (
+        VerifiedRealRasterSession(area_spec) as s_area,
+        VerifiedRealRasterSession(point_override_spec) as s_point,
+    ):
+        p_area = RealRasterTerrainProvider(s_area, sampling_mode=SamplingMode.BILINEAR)
+        p_point = RealRasterTerrainProvider(
+            s_point,
+            sampling_mode=SamplingMode.BILINEAR,
+            boundary_edge_policy=BoundaryEdgePolicy.STRICT_CENTER_HULL,
+        )
+        assert p_area.sample_projected(50.0, 150.0).elevation_m == pytest.approx(100.0)
+        # Pixel (0, 0) center under declared center tiepoint is exact (0.0, 200.0):
+        assert p_point.sample_projected(0.0, 200.0).elevation_m == pytest.approx(100.0)
+        # Midpoint between pixel (0,0) center (0,200) and (1,0) center (100,200) -> 150.0:
+        assert p_point.sample_projected(50.0, 200.0).elevation_m == pytest.approx(150.0)
+
+
+def test_nodata_and_oob_produce_missing_intervals_never_zero(tmp_path: Path) -> None:
+    arr = np.full((32, 32), -1500.0, dtype=np.float32)
+    # Put a NoData hole in north-poleward X=0, Y>0 direction (~azimuth 0 deg)
+    arr[0:10, 14:18] = -9999.0
+    dem_path = _write_geo_dem(
+        tmp_path / "nodata_hole.tif",
+        arr,
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+        nodata=-9999.0,
+    )
+    spec = RealRasterSourceSpec("nodata-test", dem_path, sha256_file(dem_path))
+    with VerifiedRealRasterSession(spec) as session:
+        provider = RealRasterTerrainProvider(session, sampling_mode=SamplingMode.BILINEAR)
+        # Ray due North (az=0, +Y): crosses valid center, then NoData hole, then OOB (>800 m)
+        support = provider.samples_for_ray(
+            LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-1500.0),
+            azimuth_deg=0.0,
+            maximum_distance_m=1200.0,
+            sampling_interval_m=100.0,
+        )
+        assert support.coverage is CoverageState.PARTIAL
+        assert len(support.missing_intervals) >= 1
+        assert all(
+            sample.coordinate.resolved_elevation_datum_m() != 0.0 for sample in support.samples
+        )
+
+
+def test_antimeridian_and_pole_crossing_continuity(tmp_path: Path) -> None:
+    # DEM centered around (lat=-89.9, lon=180.0) crossing the +/-180 antimeridian
+    cx, cy = forward_polar_stereographic(-89.9, 180.0)
+    dem_path = _write_geo_dem(
+        tmp_path / "antimeridian.tif",
+        np.full((32, 32), -1800.0, dtype=np.float32),
+        origin_x=cx - 800.0,
+        origin_y=cy + 800.0,
+        pixel_size_m=50.0,
+    )
+    spec = RealRasterSourceSpec("antimeridian", dem_path, sha256_file(dem_path))
+    with VerifiedRealRasterSession(spec) as session:
+        provider = RealRasterTerrainProvider(session)
+        # Eastbound ray across 180 -> -179.x and Westbound across 180 -> +179.x stay inside DEM.
+        obs = LunarCoordinate(latitude_deg=-89.9, longitude_deg=180.0, elevation_datum_m=-1800.0)
+        for az in (45.0, 90.0, 270.0, 315.0):
+            sup = provider.samples_for_ray(
+                obs, az, maximum_distance_m=500.0, sampling_interval_m=100.0
+            )
+            assert sup.coverage is CoverageState.COMPLETE
+            assert len(sup.samples) == 5
+
+
+def test_isolated_snapshot_cleanup_on_cancellation_and_midrun_tamper(tmp_path: Path) -> None:
+    dem_path = _write_geo_dem(
+        tmp_path / "tamper.tif",
+        np.full((32, 32), -2000.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    temp_root = tmp_path / "temp_snaps"
+    spec = RealRasterSourceSpec("tamper-test", dem_path, sha256_file(dem_path))
+    service = RealHorizonApplicationService(
+        snapshot_mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY,
+        temporary_parent=temp_root,
+    )
+
+    class CancellingEngine:
+        def __init__(self, _provider: RealRasterTerrainProvider) -> None:
+            pass
+
+        def calculate(self, _req: HorizonRequest):
+            raise RealHorizonCancellationError("cancelled by caller")
+
+    with pytest.raises(RealHorizonCancellationError):
+        service.calculate(
+            _south_pole_request(max_dist_m=500.0, step_m=100.0),
+            spec,
+            engine_factory=CancellingEngine,
+        )
+    assert list(temp_root.glob("*")) == []
+
+    # Direct session tamper check detects mid-lease replacement / size mutation
+    with pytest.raises(RealTerrainIntegrityError, match="mutation"):
+        session = VerifiedRealRasterSession(
+            spec, mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE, verify_sha256_on_open=True
+        )
+        session.open()
+        try:
+            os.chmod(dem_path, stat.S_IRUSR | stat.S_IWUSR)
+            with dem_path.open("ab") as fh:
+                fh.write(b"corrupt")
+            session.verify_unchanged_before_commit()
+        finally:
+            session.close()
+
+
+def test_rejects_earth_crs_and_non_nasa_origin_and_supports_parallel_threads(
+    tmp_path: Path,
+) -> None:
+    earth_tif = _write_geo_dem(
+        tmp_path / "earth.tif", np.zeros((16, 16), dtype=np.float32), crs="EPSG:3032"
+    )
+    earth_spec = RealRasterSourceSpec("earth", earth_tif, sha256_file(earth_tif))
+    with pytest.raises(RealTerrainIntegrityError, match="non-lunar"):
+        with VerifiedRealRasterSession(earth_spec):
+            pass
+
+    with pytest.raises(RealTerrainIntegrityError, match="G2-DEC-001"):
+        RealRasterSourceSpec("jaxa", earth_tif, origin_class=OriginClass.MIXED_ORIGIN)
+
+    valid_tif = _write_geo_dem(
+        tmp_path / "parallel.tif",
+        np.full((32, 32), -1400.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    valid_spec = RealRasterSourceSpec("parallel", valid_tif, sha256_file(valid_tif))
+    svc = RealHorizonApplicationService(
+        snapshot_mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY, temporary_parent=tmp_path / "t"
+    )
+
+    def run_once(offset: float):
+        return svc.calculate(
+            _south_pole_request(
+                lat_deg=-90.0, elev_m=-1400.0 + offset, max_dist_m=500.0, step_m=100.0
+            ),
+            valid_spec,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(run_once, 0.0)
+        f2 = pool.submit(run_once, 1.0)
+        r1 = f1.result()
+        r2 = f2.result()
+    assert len(r1.profile.directions) == len(r2.profile.directions)
+    assert list((tmp_path / "t").glob("*")) == []
+
+
+def test_readonly_store_rejects_hardlink_and_spec_enforces_product_governance(
+    tmp_path: Path,
+) -> None:
+    src = _write_geo_dem(
+        tmp_path / "source.tif",
+        np.full((16, 16), -1200.0, dtype=np.float32),
+        origin_x=-400.0,
+        origin_y=400.0,
+        pixel_size_m=50.0,
+    )
+    digest = sha256_file(src)
+
+    with pytest.raises(RealTerrainIntegrityError, match="blocked"):
+        RealRasterSourceSpec(
+            "clones",
+            src,
+            digest,
+            product_identifier="PGDA_78_Clones",
+        )
+    with pytest.raises(RealTerrainIntegrityError, match="PUBLIC_ALLOWED"):
+        RealRasterSourceSpec(
+            "pgda-public",
+            src,
+            digest,
+            product_identifier="PGDA-78-5M",
+            redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+        )
+
+    hardlink = tmp_path / "hardlinked.tif"
+    os.link(src, hardlink)
+    linked_spec = RealRasterSourceSpec("hardlinked", hardlink, digest)
+    with pytest.raises(RealTerrainIntegrityError, match="hardlinked"):
+        with VerifiedRealRasterSession(
+            linked_spec,
+            mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
+        ):
+            pass
+
+    # Isolated copy still succeeds safely because it duplicates into a private single-link snapshot.
+    with VerifiedRealRasterSession(
+        linked_spec,
+        mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY,
+        temporary_parent=tmp_path / "iso",
+    ) as iso_session:
+        assert iso_session.active_path != hardlink
+        iso_session.verify_unchanged_before_commit()

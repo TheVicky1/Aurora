@@ -128,6 +128,20 @@ class CandidateExecutionFailure(_OrchestrationModel):
     cleanup_failure: bool = False
 
 
+class OrderedSourceSummary(_OrchestrationModel):
+    """Path-free source entry carried in M2 provenance when G3 bundles execute."""
+
+    source_id: str
+    product_identifier: str
+    dataset_checksum_sha256: str
+    origin_class: str
+    redistribution_tier: str
+    native_resolution_m: PositiveFiniteNumber
+    elevation_uncertainty_m: float | None = None
+    role: str = "primary"
+    used_in_profile: bool = True
+
+
 class CandidateExecutionProvenance(_OrchestrationModel):
     """M2.2 provenance retained for a later comparison/provenance milestone."""
 
@@ -140,6 +154,13 @@ class CandidateExecutionProvenance(_OrchestrationModel):
     azimuths_deg: tuple[FiniteNumber, ...]
     maximum_distance_m: PositiveFiniteNumber
     sampling_interval_m: PositiveFiniteNumber
+    bundle_digest_sha256: str | None = None
+    redistribution_tier: str | None = None
+    public_export_allowed: bool | None = None
+    crs_status: str | None = None
+    crs_provisional: bool | None = None
+    seam_blend_mode: str | None = None
+    ordered_sources: tuple[OrderedSourceSummary, ...] = ()
 
 
 class CandidateExecutionOutcome(_OrchestrationModel):
@@ -302,7 +323,32 @@ class CandidateBatchOrchestrator:
         configuration: BatchCalculationConfiguration,
         receipt: SyntheticHorizonProvenanceReceipt | None,
     ) -> CandidateExecutionProvenance:
-        """Record receipt data only when the exact M1 lifecycle supplied it."""
+        """Record receipt data only when the exact M1/G3 lifecycle supplied it."""
+        raw_sources = getattr(receipt, "ordered_sources", ()) if receipt is not None else ()
+        ordered_sources = tuple(
+            OrderedSourceSummary(
+                source_id=item.source_id,
+                product_identifier=item.product_identifier,
+                dataset_checksum_sha256=item.dataset_checksum_sha256,
+                origin_class=(
+                    item.origin_class.value
+                    if hasattr(item.origin_class, "value")
+                    else str(item.origin_class)
+                ),
+                redistribution_tier=(
+                    item.redistribution_tier.value
+                    if hasattr(item.redistribution_tier, "value")
+                    else str(item.redistribution_tier)
+                ),
+                native_resolution_m=float(item.native_resolution_m),
+                elevation_uncertainty_m=item.elevation_uncertainty_m,
+                role=item.role,
+                used_in_profile=bool(item.used_in_profile),
+            )
+            for item in raw_sources
+        )
+        raw_tier = getattr(receipt, "redistribution_tier", None) if receipt is not None else None
+        redistribution_tier = raw_tier.value if hasattr(raw_tier, "value") else raw_tier
         return CandidateExecutionProvenance(
             candidate=candidate,
             manifest_id=configuration.manifest_id,
@@ -315,6 +361,21 @@ class CandidateBatchOrchestrator:
             azimuths_deg=configuration.azimuths_deg,
             maximum_distance_m=configuration.maximum_distance_m,
             sampling_interval_m=configuration.sampling_interval_m,
+            bundle_digest_sha256=(
+                getattr(receipt, "bundle_digest_sha256", None) if receipt is not None else None
+            ),
+            redistribution_tier=redistribution_tier,
+            public_export_allowed=(
+                getattr(receipt, "public_export_allowed", None) if receipt is not None else None
+            ),
+            crs_status=getattr(receipt, "crs_status", None) if receipt is not None else None,
+            crs_provisional=(
+                getattr(receipt, "crs_provisional", None) if receipt is not None else None
+            ),
+            seam_blend_mode=(
+                getattr(receipt, "seam_blend_mode", None) if receipt is not None else None
+            ),
+            ordered_sources=ordered_sources,
         )
 
     @staticmethod

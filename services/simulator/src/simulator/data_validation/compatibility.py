@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+import math
+from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 
 import numpy as np
 import rasterio
 from rasterio.crs import CRS
+from rasterio.windows import Window
 
-from simulator.data_validation.inspector import RasterInspectionError, inspect_raster
-from simulator.data_validation.models import Severity, ValidationReport, ValidationStatus, finding
+from simulator.data_validation.inspector import (
+    RasterInspectionError,
+    inspect_raster,
+    source_nodata_mask,
+)
+from simulator.data_validation.models import (
+    PixelRegistration,
+    Severity,
+    ValidationReport,
+    ValidationStatus,
+    finding,
+)
 
 
 def _open_or_fail(path: Path, dataset_id: str, report: ValidationReport):
@@ -191,15 +205,35 @@ def compare_aligned_values(
     maximum_absolute_difference: float | None = None,
     dataset_id: str = "terrain-comparison",
 ) -> ValidationReport:
-    """Compare values only after exact shape/grid equality; never resample implicitly."""
+    """Compare aligned rasters window-by-window in bounded RAM; never resample implicitly."""
     report = validate_aligned_layers(reference_path, candidate_path, dataset_id)
     if report.has_errors:
         return report
+    maximum: float | None = None
+    has_common_finite = False
     with rasterio.open(reference_path) as reference, rasterio.open(candidate_path) as candidate:
-        reference_values = reference.read(1)
-        candidate_values = candidate.read(1)
-    mask = np.isfinite(reference_values) & np.isfinite(candidate_values)
-    if not np.any(mask):
+        ref_dtype = np.dtype(reference.dtypes[0])
+        cand_dtype = np.dtype(candidate.dtypes[0])
+        for _, window in reference.block_windows(1):
+            ref_block = np.empty((window.height, window.width), dtype=ref_dtype)
+            cand_block = np.empty((window.height, window.width), dtype=cand_dtype)
+            reference.read(1, window=window, out=ref_block, masked=False)
+            candidate.read(1, window=window, out=cand_block, masked=False)
+            mask = np.isfinite(ref_block) & np.isfinite(cand_block)
+            if reference.nodata is not None:
+                mask &= ~source_nodata_mask(ref_block, reference.nodata)
+            if candidate.nodata is not None:
+                mask &= ~source_nodata_mask(cand_block, candidate.nodata)
+            if not np.any(mask):
+                continue
+            has_common_finite = True
+            diff = float(
+                np.max(
+                    np.abs(ref_block[mask].astype(np.float64) - cand_block[mask].astype(np.float64))
+                )
+            )
+            maximum = diff if maximum is None else max(maximum, diff)
+    if not has_common_finite or maximum is None:
         report.add(
             finding(
                 "comparison.valid_cells",
@@ -211,7 +245,6 @@ def compare_aligned_values(
             )
         )
         return report
-    maximum = float(np.max(np.abs(reference_values[mask] - candidate_values[mask])))
     if maximum_absolute_difference is None:
         report.add(
             finding(
@@ -245,3 +278,180 @@ def compare_aligned_values(
             )
         )
     return report
+
+
+class MultiscaleOverlapStatus(str, Enum):
+    """Compatibility outcome across overlapping multi-resolution terrain tiers."""
+
+    COMPATIBLE_DIRECT = "COMPATIBLE_DIRECT"
+    COMPATIBLE_REQUIRES_EXPLICIT_BLEND = "COMPATIBLE_REQUIRES_EXPLICIT_BLEND"
+    INCOMPATIBLE_STEP_DISCONTINUITY = "INCOMPATIBLE_STEP_DISCONTINUITY"
+    INCOMPATIBLE_CRS_OR_DATUM = "INCOMPATIBLE_CRS_OR_DATUM"
+    INCOMPATIBLE_REGISTRATION = "INCOMPATIBLE_REGISTRATION"
+    NO_OVERLAP = "NO_OVERLAP"
+
+
+@dataclass(frozen=True)
+class MultiscaleOverlapDiagnostics:
+    """Measured overlap statistics between a fine tier and a coarse tier without blending."""
+
+    status: MultiscaleOverlapStatus
+    samples_evaluated: int
+    valid_overlap_samples: int
+    mean_signed_difference_m: float | None
+    max_abs_difference_m: float | None
+    rmse_m: float | None
+    resolution_ratio: float | None
+    pixel_registration_match: bool
+    crs_equivalent: bool
+    note: str
+
+
+def validate_multiscale_overlap(
+    fine_path: Path,
+    coarse_path: Path,
+    *,
+    max_blend_step_m: float = 5.0,
+    direct_tolerance_m: float = 0.05,
+    grid_samples_per_axis: int = 16,
+) -> MultiscaleOverlapDiagnostics:
+    """Measure overlap agreement across two tiers using bounded point/window reads."""
+    fine = inspect_raster(fine_path, inspect_content=False)
+    coarse = inspect_raster(coarse_path, inspect_content=False)
+    crs_ok = _crs_equivalent(fine.crs_wkt, coarse.crs_wkt)
+    reg_ok = (
+        fine.pixel_registration is not PixelRegistration.UNKNOWN
+        and fine.pixel_registration == coarse.pixel_registration
+    )
+    res_ratio = fine.resolution[0] / coarse.resolution[0] if coarse.resolution[0] else None
+
+    if not crs_ok:
+        return MultiscaleOverlapDiagnostics(
+            status=MultiscaleOverlapStatus.INCOMPATIBLE_CRS_OR_DATUM,
+            samples_evaluated=0,
+            valid_overlap_samples=0,
+            mean_signed_difference_m=None,
+            max_abs_difference_m=None,
+            rmse_m=None,
+            resolution_ratio=res_ratio,
+            pixel_registration_match=reg_ok,
+            crs_equivalent=False,
+            note="Fine and coarse tiers do not share an equivalent CRS.",
+        )
+
+    left = max(fine.bounds[0], coarse.bounds[0])
+    bottom = max(fine.bounds[1], coarse.bounds[1])
+    right = min(fine.bounds[2], coarse.bounds[2])
+    top = min(fine.bounds[3], coarse.bounds[3])
+    if left >= right or bottom >= top:
+        return MultiscaleOverlapDiagnostics(
+            status=MultiscaleOverlapStatus.NO_OVERLAP,
+            samples_evaluated=0,
+            valid_overlap_samples=0,
+            mean_signed_difference_m=None,
+            max_abs_difference_m=None,
+            rmse_m=None,
+            resolution_ratio=res_ratio,
+            pixel_registration_match=reg_ok,
+            crs_equivalent=True,
+            note="Tiers have disjoint projected bounding boxes.",
+        )
+
+    diffs: list[float] = []
+    evaluated = 0
+    xs = np.linspace(left, right, grid_samples_per_axis, endpoint=False) + (
+        (right - left) / (2.0 * grid_samples_per_axis)
+    )
+    ys = np.linspace(bottom, top, grid_samples_per_axis, endpoint=False) + (
+        (top - bottom) / (2.0 * grid_samples_per_axis)
+    )
+    with rasterio.open(fine_path) as f_ds, rasterio.open(coarse_path) as c_ds:
+        f_buf = np.empty((1, 1), dtype=np.dtype(f_ds.dtypes[0]))
+        c_buf = np.empty((1, 1), dtype=np.dtype(c_ds.dtypes[0]))
+        for y in ys:
+            for x in xs:
+                evaluated += 1
+                f_col = math.floor((x - f_ds.transform.c) / f_ds.transform.a)
+                f_row = math.floor((y - f_ds.transform.f) / f_ds.transform.e)
+                c_col = math.floor((x - c_ds.transform.c) / c_ds.transform.a)
+                c_row = math.floor((y - c_ds.transform.f) / c_ds.transform.e)
+                if not (
+                    0 <= f_col < f_ds.width
+                    and 0 <= f_row < f_ds.height
+                    and 0 <= c_col < c_ds.width
+                    and 0 <= c_row < c_ds.height
+                ):
+                    continue
+                f_ds.read(1, window=Window(f_col, f_row, 1, 1), out=f_buf, masked=False)
+                c_ds.read(1, window=Window(c_col, c_row, 1, 1), out=c_buf, masked=False)
+                if bool(source_nodata_mask(f_buf, f_ds.nodata)[0, 0]):
+                    continue
+                if bool(source_nodata_mask(c_buf, c_ds.nodata)[0, 0]):
+                    continue
+                f_val = float(f_buf[0, 0])
+                c_val = float(c_buf[0, 0])
+                if not (math.isfinite(f_val) and math.isfinite(c_val)):
+                    continue
+                diffs.append(f_val - c_val)
+
+    if not reg_ok:
+        return MultiscaleOverlapDiagnostics(
+            status=MultiscaleOverlapStatus.INCOMPATIBLE_REGISTRATION,
+            samples_evaluated=evaluated,
+            valid_overlap_samples=len(diffs),
+            mean_signed_difference_m=float(np.mean(diffs)) if diffs else None,
+            max_abs_difference_m=float(np.max(np.abs(diffs))) if diffs else None,
+            rmse_m=float(np.sqrt(np.mean(np.square(diffs)))) if diffs else None,
+            resolution_ratio=res_ratio,
+            pixel_registration_match=False,
+            crs_equivalent=True,
+            note=(
+                "Pixel registration differs between tiers; explicit tiepoint reconciliation "
+                "is required."
+            ),
+        )
+
+    if not diffs:
+        return MultiscaleOverlapDiagnostics(
+            status=MultiscaleOverlapStatus.NO_OVERLAP,
+            samples_evaluated=evaluated,
+            valid_overlap_samples=0,
+            mean_signed_difference_m=None,
+            max_abs_difference_m=None,
+            rmse_m=None,
+            resolution_ratio=res_ratio,
+            pixel_registration_match=True,
+            crs_equivalent=True,
+            note="Overlap bounds intersect but contain no paired finite samples.",
+        )
+
+    mean_diff = float(np.mean(diffs))
+    max_abs = float(np.max(np.abs(diffs)))
+    rmse = float(np.sqrt(np.mean(np.square(diffs))))
+    if max_abs <= direct_tolerance_m:
+        status = MultiscaleOverlapStatus.COMPATIBLE_DIRECT
+        note = "Overlap elevation residuals are negligible for direct tier handoff."
+    elif max_abs <= max_blend_step_m:
+        status = MultiscaleOverlapStatus.COMPATIBLE_REQUIRES_EXPLICIT_BLEND
+        note = (
+            f"Overlap step residual ({max_abs:.3f} m <= {max_blend_step_m:.3f} m) "
+            "requires explicit annular cosine blend at transition."
+        )
+    else:
+        status = MultiscaleOverlapStatus.INCOMPATIBLE_STEP_DISCONTINUITY
+        note = (
+            f"Overlap step discontinuity ({max_abs:.3f} m > {max_blend_step_m:.3f} m) "
+            "exceeds blend gate; fallback/switch must flag discontinuity."
+        )
+    return MultiscaleOverlapDiagnostics(
+        status=status,
+        samples_evaluated=evaluated,
+        valid_overlap_samples=len(diffs),
+        mean_signed_difference_m=mean_diff,
+        max_abs_difference_m=max_abs,
+        rmse_m=rmse,
+        resolution_ratio=res_ratio,
+        pixel_registration_match=True,
+        crs_equivalent=True,
+        note=note,
+    )

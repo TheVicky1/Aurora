@@ -1,0 +1,366 @@
+"""Workstream D tests: Multi-scale tiers, PGDA envelopes, companion layers, conditional seams."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+import rasterio
+from rasterio.transform import from_origin
+
+from simulator.contracts import LunarCoordinate
+from simulator.data_validation import RedistributionTier, sha256_file
+from simulator.geodesy import canonical_south_pole_crs, forward_polar_stereographic
+from simulator.horizon.models import CoverageState, HorizonRequest
+from simulator.terrain_adapter import (
+    LdecSupportPolicy,
+    MultiScaleHorizonApplicationService,
+    MultiScaleLayerConfig,
+    MultiScaleSeamPolicy,
+    MultiScaleTerrainRayProvider,
+    RealRasterSourceSpec,
+    RealTerrainIntegrityError,
+    SeamBlendMode,
+    TerrainTier,
+)
+
+
+def _write_polar_dem(
+    path: Path,
+    arr: np.ndarray,
+    *,
+    origin_x: float = -2000.0,
+    origin_y: float = 2000.0,
+    pixel_size_m: float = 50.0,
+    nodata: float = -9999.0,
+) -> Path:
+    profile = {
+        "driver": "GTiff",
+        "width": int(arr.shape[1]),
+        "height": int(arr.shape[0]),
+        "count": 1,
+        "dtype": "float32",
+        "crs": canonical_south_pole_crs(),
+        "transform": from_origin(origin_x, origin_y, pixel_size_m, pixel_size_m),
+        "nodata": nodata,
+        "tiled": False,
+    }
+    with rasterio.open(path, "w", **profile) as dst:
+        dst.update_tags(AREA_OR_POINT="Area")
+        dst.write(arr.astype(np.float32), 1)
+    return path
+
+
+def _make_spec(
+    source_id: str,
+    path: Path,
+    *,
+    product_id: str,
+    redistribution_tier: RedistributionTier,
+    res_m: float,
+) -> RealRasterSourceSpec:
+    return RealRasterSourceSpec(
+        source_id=source_id,
+        raster_path=path,
+        expected_sha256=sha256_file(path),
+        product_identifier=product_id,
+        redistribution_tier=redistribution_tier,
+        native_resolution_m=res_m,
+    )
+
+
+def test_multiscale_tier_switching_fallback_and_g2_redistribution_inheritance(
+    tmp_path: Path,
+) -> None:
+    # Tier 1 covers [-1500, 1500] at 50m (val -1000), EXCEPT row 0..5 right hole = NoData
+    arr1 = np.full((60, 60), -1000.0, dtype=np.float32)
+    arr1[10:20, 28:32] = -9999.0  # North ray around ~500-1000m hits NoData if inside cutoff
+    t1_path = _write_polar_dem(
+        tmp_path / "t1.tif", arr1, origin_x=-1500.0, origin_y=1500.0, pixel_size_m=50.0
+    )
+    # Tier 2 covers [-2000, 2000] at 100m (val -1050)
+    t2_path = _write_polar_dem(
+        tmp_path / "t2.tif",
+        np.full((40, 40), -1050.0, dtype=np.float32),
+        origin_x=-2000.0,
+        origin_y=2000.0,
+        pixel_size_m=100.0,
+    )
+    # Tier 3 covers [-3000, 3000] at 200m (val -1100)
+    t3_path = _write_polar_dem(
+        tmp_path / "t3.tif",
+        np.full((30, 30), -1100.0, dtype=np.float32),
+        origin_x=-3000.0,
+        origin_y=3000.0,
+        pixel_size_m=200.0,
+    )
+
+    layers = [
+        MultiScaleLayerConfig(
+            _make_spec(
+                "nac-t1",
+                t1_path,
+                product_id="NAC_DTM",
+                redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+                res_m=5.0,
+            ),
+            tier=TerrainTier.TIER_1_NEAR_FIELD,
+            max_distance_m=400.0,
+        ),
+        MultiScaleLayerConfig(
+            _make_spec(
+                "pgda-78-t2",
+                t2_path,
+                product_id="PGDA-78-20M",
+                redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+                res_m=20.0,
+            ),
+            tier=TerrainTier.TIER_2_MID_FIELD,
+            max_distance_m=800.0,
+        ),
+        MultiScaleLayerConfig(
+            _make_spec(
+                "lola-t3",
+                t3_path,
+                product_id="LOLA-4-GDR-PURE",
+                redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+                res_m=240.0,
+            ),
+            tier=TerrainTier.TIER_3_FAR_FIELD,
+            max_distance_m=1500.0,
+        ),
+    ]
+    policy = MultiScaleSeamPolicy(
+        tier1_max_distance_m=400.0,
+        tier2_max_distance_m=800.0,
+        tier3_max_distance_m=1500.0,
+        seam_blend_mode=SeamBlendMode.UNBLENDED_EXPLICIT,
+    )
+    req = HorizonRequest(
+        observer=LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-1000.0),
+        observer_height_m=2.0,
+        azimuths_deg=(90.0,),
+        maximum_distance_m=1200.0,
+        sampling_interval_m=200.0,
+    )
+    res = MultiScaleHorizonApplicationService(policy=policy).calculate(req, layers)
+    assert res.provenance.public_export_allowed is False
+    assert res.provenance.redistribution_tier is RedistributionTier.PRIVATE_RESEARCH_ONLY
+    assert len(res.provenance.ordered_sources) == 3
+    assert res.provenance.multiscale_transitions >= 2
+
+    # When only pure public PDS layers (NAC_DTM + LOLA-4-GDR-PURE) are bundled, export IS allowed.
+    public_res = MultiScaleHorizonApplicationService(policy=policy).calculate(
+        req, [layers[0], layers[2]]
+    )
+    assert public_res.provenance.public_export_allowed is True
+    assert public_res.provenance.redistribution_tier is RedistributionTier.PUBLIC_ALLOWED
+
+
+def test_multiscale_catalog_blocks_clones_and_pgda81_latitude_envelope(tmp_path: Path) -> None:
+    t_path = _write_polar_dem(
+        tmp_path / "dem.tif", np.full((16, 16), -500.0, dtype=np.float32), pixel_size_m=50.0
+    )
+    for blocked_id in ("PGDA-78-CLONES", "SLDEM2015", "WAC_GLD100"):
+        with pytest.raises(RealTerrainIntegrityError, match="excluded/blocked"):
+            MultiScaleLayerConfig(
+                _make_spec(
+                    "bad",
+                    t_path,
+                    product_id=blocked_id,
+                    redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+                    res_m=20.0,
+                ),
+                tier=TerrainTier.TIER_2_MID_FIELD,
+            )
+
+    # PGDA-81 strictly 87.5S-90S: disqualified at -86.0S, causing missing interval if no fallback.
+    cx, cy = forward_polar_stereographic(-86.0, 0.0)
+    pgda81_path = _write_polar_dem(
+        tmp_path / "p81.tif",
+        np.full((32, 32), -500.0, dtype=np.float32),
+        origin_x=cx - 800.0,
+        origin_y=cy + 800.0,
+        pixel_size_m=50.0,
+    )
+    layer81 = MultiScaleLayerConfig(
+        _make_spec(
+            "p81",
+            pgda81_path,
+            product_id="PGDA-81-5M",
+            redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+            res_m=5.0,
+        ),
+        tier=TerrainTier.TIER_1_NEAR_FIELD,
+    )
+    with MultiScaleTerrainRayProvider([layer81]) as ms:
+        sup = ms.samples_for_ray(
+            LunarCoordinate(latitude_deg=-86.0, longitude_deg=0.0, elevation_datum_m=-500.0),
+            azimuth_deg=0.0,
+            maximum_distance_m=300.0,
+            sampling_interval_m=100.0,
+        )
+        assert sup.coverage is CoverageState.UNKNOWN
+        assert len(sup.missing_intervals) == 1
+
+
+def test_conditional_cosine_blend_accepts_small_step_and_refuses_large_cliff(
+    tmp_path: Path,
+) -> None:
+    fine_path = _write_polar_dem(
+        tmp_path / "fine.tif",
+        np.full((40, 40), -1000.0, dtype=np.float32),
+        origin_x=-1000.0,
+        origin_y=1000.0,
+        pixel_size_m=50.0,
+    )
+    coarse_ok_path = _write_polar_dem(
+        tmp_path / "coarse_ok.tif",
+        np.full((20, 20), -1002.0, dtype=np.float32),
+        origin_x=-1000.0,
+        origin_y=1000.0,
+        pixel_size_m=100.0,
+    )
+    coarse_cliff_path = _write_polar_dem(
+        tmp_path / "coarse_cliff.tif",
+        np.full((20, 20), -1020.0, dtype=np.float32),
+        origin_x=-1000.0,
+        origin_y=1000.0,
+        pixel_size_m=100.0,
+    )
+    fine_layer = MultiScaleLayerConfig(
+        _make_spec(
+            "fine",
+            fine_path,
+            product_id="PGDA-78-5M",
+            redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+            res_m=5.0,
+        ),
+        tier=TerrainTier.TIER_1_NEAR_FIELD,
+        max_distance_m=500.0,
+    )
+    ok_layer = MultiScaleLayerConfig(
+        _make_spec(
+            "coarse-ok",
+            coarse_ok_path,
+            product_id="PGDA-90-40M",
+            redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+            res_m=40.0,
+        ),
+        tier=TerrainTier.TIER_2_MID_FIELD,
+        max_distance_m=1000.0,
+    )
+    cliff_layer = MultiScaleLayerConfig(
+        _make_spec(
+            "coarse-cliff",
+            coarse_cliff_path,
+            product_id="PGDA-90-40M",
+            redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+            res_m=40.0,
+        ),
+        tier=TerrainTier.TIER_2_MID_FIELD,
+        max_distance_m=1000.0,
+    )
+
+    blend_policy = MultiScaleSeamPolicy(
+        tier1_max_distance_m=500.0,
+        tier2_max_distance_m=1000.0,
+        seam_blend_mode=SeamBlendMode.CONDITIONAL_COSINE_ANNULUS,
+        blend_annulus_width_m=200.0,
+        max_blend_step_m=5.0,
+    )
+    with MultiScaleTerrainRayProvider([fine_layer, ok_layer], policy=blend_policy) as ms:
+        sup = ms.samples_for_ray(
+            LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-1000.0),
+            azimuth_deg=0.0,
+            maximum_distance_m=700.0,
+            sampling_interval_m=100.0,
+        )
+        # At d=400m (center of [300, 500] annulus): cosine weight w = 0.5 -> elevation = -1001.0 m!
+        sample_400 = [s for s in sup.samples if s.distance_m == pytest.approx(400.0)][0]
+        assert sample_400.coordinate.resolved_elevation_datum_m() == pytest.approx(
+            -1001.0, abs=1e-4
+        )
+        assert sample_400.source_id == "fine+coarse-ok"
+
+    # Discontinuous 20m step (> 5m) must REFUSE conditional seam blending cleanly.
+    with pytest.raises(RealTerrainIntegrityError, match="Conditional seam blending refused"):
+        with MultiScaleTerrainRayProvider([fine_layer, cliff_layer], policy=blend_policy):
+            pass
+
+
+def test_ldec_zero_support_fallback_and_effres_propagation(tmp_path: Path) -> None:
+    fine_path = _write_polar_dem(
+        tmp_path / "fine_ldec.tif",
+        np.full((32, 32), -900.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    # Mark LDEC == 0 everywhere beyond y > 150m to force coarse fallback on North ray d >= 200m
+    ldec_arr = np.full((32, 32), 4.0, dtype=np.float32)
+    ldec_arr[0:13, :] = 0.0
+    ldec_path = _write_polar_dem(
+        tmp_path / "ldec.tif",
+        ldec_arr,
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    eff_path = _write_polar_dem(
+        tmp_path / "effres.tif",
+        np.full((32, 32), 12.5, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    fallback_path = _write_polar_dem(
+        tmp_path / "fallback.tif",
+        np.full((32, 32), -950.0, dtype=np.float32),
+        origin_x=-1600.0,
+        origin_y=1600.0,
+        pixel_size_m=100.0,
+    )
+
+    layers = [
+        MultiScaleLayerConfig(
+            _make_spec(
+                "fine-with-ldec",
+                fine_path,
+                product_id="PGDA-78-5M",
+                redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+                res_m=5.0,
+            ),
+            tier=TerrainTier.TIER_1_NEAR_FIELD,
+            ldec_spec=RealRasterSourceSpec("ldec", ldec_path, sha256_file(ldec_path)),
+            effres_spec=RealRasterSourceSpec("eff", eff_path, sha256_file(eff_path)),
+            ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
+        ),
+        MultiScaleLayerConfig(
+            _make_spec(
+                "coarse-fallback",
+                fallback_path,
+                product_id="PGDA-90-40M",
+                redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+                res_m=40.0,
+            ),
+            tier=TerrainTier.TIER_2_MID_FIELD,
+        ),
+    ]
+    with MultiScaleTerrainRayProvider(layers) as ms:
+        sup = ms.samples_for_ray(
+            LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-900.0),
+            azimuth_deg=0.0,
+            maximum_distance_m=400.0,
+            sampling_interval_m=100.0,
+        )
+        assert sup.samples[0].source_id == "fine-with-ldec"
+        assert sup.samples[0].native_resolution_m == pytest.approx(12.5)
+        # Beyond 150m LDEC==0 rejects fine layer -> switches deterministically to coarse-fallback
+        assert any(s.source_id == "coarse-fallback" for s in sup.samples[1:])
+        receipt = ms.build_provenance_receipt()
+        assert receipt.ldec_zero_support_samples > 0
+        # NEAREST sampling preserves integer LDEC counts without bilinear artifacts.
+        assert receipt.ldec_feathered_samples == 0
+        assert receipt.to_dict()["ldec_zero_support_samples"] == receipt.ldec_zero_support_samples

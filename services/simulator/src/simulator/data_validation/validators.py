@@ -13,6 +13,7 @@ from simulator.data_validation.models import (
     ValidationStatus,
     finding,
 )
+from simulator.geodesy.polar_stereographic import GeodesyError, parse_lunar_polar_stereographic_crs
 
 
 def validate_raster(
@@ -244,4 +245,96 @@ def validate_raster(
                 {"tag": tag_name, "value": expected_value},
             )
         )
+
+    if metadata.min_physical_radius_m is not None:
+        radius_ok = metadata.min_physical_radius_m > 0.0
+        report.add(
+            finding(
+                "content.physical_radius",
+                dataset_id,
+                "physical_radius",
+                ValidationStatus.PASS if radius_ok else ValidationStatus.FAIL,
+                Severity.INFO if radius_ok else Severity.ERROR,
+                "Minimum physical lunar radius is strictly positive."
+                if radius_ok
+                else "Minimum physical lunar radius is non-positive (R_ref + elevation <= 0).",
+                {"min_physical_radius_m": metadata.min_physical_radius_m},
+            )
+        )
+
+    if expectations.require_tiled:
+        report.add(
+            finding(
+                "metadata.tiled",
+                dataset_id,
+                "tiled",
+                ValidationStatus.PASS if metadata.tiled else ValidationStatus.FAIL,
+                Severity.INFO if metadata.tiled else Severity.ERROR,
+                "Raster uses tiled layout." if metadata.tiled else "Raster is stripped, not tiled.",
+                {"tiled": metadata.tiled, "is_cog_compatible": metadata.is_cog_compatible},
+            )
+        )
+
+    if expectations.require_base_ifd:
+        report.add(
+            finding(
+                "metadata.base_ifd",
+                dataset_id,
+                "base_ifd",
+                ValidationStatus.PASS if metadata.base_ifd_selected else ValidationStatus.FAIL,
+                Severity.INFO if metadata.base_ifd_selected else Severity.ERROR,
+                "Base full-resolution IFD 0 selected without overview downsampling.",
+            )
+        )
+
+    if expectations.require_lunar_polar_stereographic:
+        if not metadata.crs_wkt:
+            report.add(
+                finding(
+                    "metadata.lunar_crs",
+                    dataset_id,
+                    "lunar_crs",
+                    ValidationStatus.FAIL,
+                    Severity.ERROR,
+                    "Missing CRS when Lunar Polar Stereographic is required.",
+                )
+            )
+        else:
+            try:
+                parsed_crs = parse_lunar_polar_stereographic_crs(
+                    metadata.crs_wkt,
+                    require_moon_me_or_spherical_moon=expectations.require_moon_me,
+                )
+                variant_allowed = expectations.allow_legacy_variant_b_crs or (
+                    parsed_crs.variant == "VARIANT_A"
+                )
+                report.add(
+                    finding(
+                        "metadata.lunar_crs",
+                        dataset_id,
+                        "lunar_crs",
+                        ValidationStatus.PASS if variant_allowed else ValidationStatus.FAIL,
+                        Severity.INFO if variant_allowed else Severity.ERROR,
+                        f"Parsed provisional {parsed_crs.variant} Lunar Polar Stereographic CRS."
+                        if variant_allowed
+                        else "Legacy Variant B CRS disallowed by expectations.",
+                        {
+                            "status": parsed_crs.status.value,
+                            "variant": parsed_crs.variant,
+                            "scale_factor_k0": parsed_crs.scale_factor_k0,
+                            "provisional": parsed_crs.provisional,
+                        },
+                    )
+                )
+            except GeodesyError as error:
+                report.add(
+                    finding(
+                        "metadata.lunar_crs",
+                        dataset_id,
+                        "lunar_crs",
+                        ValidationStatus.FAIL,
+                        Severity.ERROR,
+                        str(error),
+                    )
+                )
     return report

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import stat
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -100,13 +101,31 @@ class TerrainDataPipeline:
         self.registry = registry or TerrainDatasetRegistry()
 
     def discover(self, manifest: TerrainDatasetManifest) -> Path | None:
+        raw_ref = manifest.file.storage_reference.replace("\\", "/")
         candidate = Path(manifest.file.storage_reference)
-        if candidate.is_absolute():
+        if (
+            not manifest.file.storage_reference
+            or "\x00" in manifest.file.storage_reference
+            or candidate.is_absolute()
+            or any(part in {"", ".", ".."} for part in raw_ref.split("/"))
+        ):
             return None
-        resolved = (self.data_root / candidate).resolve()
+        current = self.data_root
+        for part in candidate.parts:
+            current = current / part
+            try:
+                meta = current.lstat()
+            except OSError:
+                return None
+            if stat.S_ISLNK(meta.st_mode):
+                return None
         try:
+            resolved = current.resolve(strict=True)
             resolved.relative_to(self.data_root)
-        except ValueError:
+            resolved_meta = resolved.lstat()
+            if stat.S_ISLNK(resolved_meta.st_mode) or not stat.S_ISREG(resolved_meta.st_mode):
+                return None
+        except (OSError, ValueError):
             return None
         return resolved
 
@@ -189,14 +208,20 @@ class TerrainDataPipeline:
             ),
         )
         report.findings.extend(integrity.findings)
+        is_stereographic_real = (
+            not manifest.synthetic
+            and manifest.spatial.coordinate_reference_frame != "MOON_ME_LONGLAT_DEG"
+        )
         expectations = RasterExpectations(
             width=manifest.spatial.width,
             height=manifest.spatial.height,
             dtypes=(manifest.file.data_type,) if manifest.file.data_type else None,
             expected_pixel_registration=manifest.spatial.pixel_registration,
             required_tags={"VERTICAL_REFERENCE": manifest.spatial.vertical_datum}
-            if manifest.spatial.vertical_datum
+            if (manifest.synthetic and manifest.spatial.vertical_datum)
             else {},
+            require_lunar_polar_stereographic=is_stereographic_real,
+            require_moon_me=not manifest.synthetic,
         )
         raster = validate_raster(path, manifest.dataset_id, expectations)
         report.findings.extend(raster.findings)

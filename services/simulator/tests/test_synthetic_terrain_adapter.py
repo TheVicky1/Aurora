@@ -409,13 +409,27 @@ def test_rotated_transform_is_rejected(tmp_path: Path) -> None:
         snapshot.cleanup()
 
 
-def test_negative_elevation_follows_existing_d1_05_validation(tmp_path: Path) -> None:
-    path, manifest = _fixture(tmp_path, np.full((4, 10), -1.0, dtype="float32"))
+def test_negative_elevation_is_accepted_and_subzero_radius_is_rejected(tmp_path: Path) -> None:
+    path, manifest = _fixture(tmp_path, np.full((4, 10), -4200.0, dtype="float32"))
     service = SyntheticHorizonApplicationService(
         Resolver({manifest.dataset_id: manifest}), tmp_path, temporary_parent=tmp_path
     )
-    with pytest.raises(HorizonRequestError, match="terrain elevation"):
-        service.calculate(manifest_id="synthetic-grid", request=_request())
+    profile = service.calculate(manifest_id="synthetic-grid", request=_request())
+    assert profile.directions[0].controlling_elevation_m == pytest.approx(-4200.0)
+
+    impossible_dir = tmp_path / "impossible"
+    impossible_dir.mkdir(parents=True, exist_ok=True)
+    impossible_path, impossible_manifest = _fixture(
+        impossible_dir, np.full((4, 10), -1_737_400.0, dtype="float32")
+    )
+    assert impossible_path.exists()
+    impossible_service = SyntheticHorizonApplicationService(
+        Resolver({impossible_manifest.dataset_id: impossible_manifest}),
+        impossible_dir,
+        temporary_parent=tmp_path,
+    )
+    with pytest.raises(HorizonRequestError, match="physical radius"):
+        impossible_service.calculate(manifest_id="synthetic-grid", request=_request())
     assert path.exists()
 
 

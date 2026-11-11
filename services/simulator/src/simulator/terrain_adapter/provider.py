@@ -180,11 +180,11 @@ class RegisteredRasterTerrainProvider:
                     ):
                         missing_cells.append((start, end))
                         continue
-                    # Do not independently classify signed heights: D1-05 remains authoritative.
+                    # Pass raster sample elevation through explicit signed elevation_datum_m.
                     samples.append(
                         TerrainRaySample(
                             distance,
-                            coordinate.model_copy(update={"height_m": value}),
+                            coordinate.model_copy(update={"elevation_datum_m": value}),
                             source_id=self._binding.manifest_identity,
                         )
                     )

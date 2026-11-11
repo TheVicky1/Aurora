@@ -27,7 +27,7 @@ describe("MissionConfigurationPage", () => {
         detail: {
           code: "capability_unavailable",
           message: "Simulation requires verified dependencies.",
-          request_coordinate: { latitude_deg: -89.5, longitude_deg: 45, height_m: 0, frame: "MOON_ME" }
+          request_coordinate: { latitude_deg: -89.5, longitude_deg: 45, elevation_datum_m: null, height_m: 0, frame: "MOON_ME" }
         }
       }), { status: 503 });
     }));

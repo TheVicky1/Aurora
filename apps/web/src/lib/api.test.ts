@@ -4,7 +4,7 @@ import { getCapabilities, submitSimulation } from "@/lib/api";
 import type { SimulationRequest } from "@/generated/simulator-contracts";
 
 const request: SimulationRequest = {
-  coordinate: { latitude_deg: -89.5, longitude_deg: 45, height_m: 0, frame: "MOON_ME" },
+  coordinate: { latitude_deg: -89.5, longitude_deg: 45, elevation_datum_m: null, height_m: 0, frame: "MOON_ME" },
   start_time_utc: "2026-11-13T01:30:00Z",
   mission: { id: "short_lander", duration_hours: 24 },
   configuration: { observer_height_m: 0, step_seconds: 300, ephemeris_provider: "spice", terrain_dataset_id: null }

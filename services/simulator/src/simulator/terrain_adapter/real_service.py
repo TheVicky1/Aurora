@@ -1,0 +1,445 @@
+"""Single-lease real-terrain horizon calculation service with G2/G3 provenance receipts."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from simulator.data_validation.manifests import OriginClass, RedistributionTier
+from simulator.geodesy import ObserverBodyFixedState, observer_body_fixed_state
+from simulator.horizon.engine import HorizonEngine
+from simulator.horizon.models import HorizonProfileResult, HorizonRequest
+from simulator.terrain_adapter.real_provider import (
+    BoundaryEdgePolicy,
+    RealRasterTerrainProvider,
+    SamplingMode,
+)
+from simulator.terrain_adapter.real_store import (
+    RealRasterSnapshotMode,
+    RealRasterSourceSpec,
+    RealTerrainIntegrityError,
+    VerifiedRealRasterSession,
+)
+from simulator.terrain_adapter.service import (
+    SyntheticHorizonCalculationError,
+    SyntheticHorizonFailure,
+    SyntheticHorizonFailureCategory,
+    SyntheticHorizonFailureScope,
+)
+
+if TYPE_CHECKING:
+    from simulator.terrain_adapter.multiscale import (
+        MultiScaleHorizonApplicationService,
+        MultiScaleLayerConfig,
+        MultiScaleSeamPolicy,
+    )
+
+
+class RealHorizonCancellationError(RuntimeError):
+    """Raised when a real-terrain calculation is explicitly cancelled."""
+
+
+class RealHorizonTransientError(RuntimeError):
+    """Raised on transient real-terrain execution errors safe for bounded retry."""
+
+
+class _RequestValidationOnlyProvider:
+    """Unreachable provider used strictly to run HorizonEngine request validation before I/O."""
+
+    def samples_for_ray(self, *_: object) -> object:
+        raise AssertionError("HorizonRequest validation must execute before terrain session open.")
+
+
+@dataclass(frozen=True)
+class OrderedSourceProvenance:
+    """Path-free provenance metadata for one terrain source in an ordered bundle."""
+
+    source_id: str
+    product_identifier: str
+    dataset_checksum_sha256: str
+    origin_class: OriginClass
+    redistribution_tier: RedistributionTier
+    native_resolution_m: float
+    elevation_uncertainty_m: float | None
+    role: str = "primary"
+    used_in_profile: bool = True
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "source_id": self.source_id,
+            "product_identifier": self.product_identifier,
+            "dataset_checksum_sha256": self.dataset_checksum_sha256,
+            "origin_class": self.origin_class.value,
+            "redistribution_tier": self.redistribution_tier.value,
+            "native_resolution_m": self.native_resolution_m,
+            "elevation_uncertainty_m": self.elevation_uncertainty_m,
+            "role": self.role,
+            "used_in_profile": self.used_in_profile,
+        }
+
+
+def compute_bundle_digest_sha256(
+    ordered_sources: tuple[OrderedSourceProvenance, ...],
+    *,
+    crs_status: str,
+    sampling_mode: str,
+    seam_blend_mode: str,
+) -> str:
+    """Compute a deterministic, path-free SHA-256 identity over a real-terrain source bundle."""
+    payload = {
+        "crs_status": crs_status,
+        "sampling_mode": sampling_mode,
+        "seam_blend_mode": seam_blend_mode,
+        "sources": [
+            {
+                "source_id": item.source_id,
+                "product_identifier": item.product_identifier,
+                "checksum": item.dataset_checksum_sha256,
+                "role": item.role,
+                "native_resolution_m": item.native_resolution_m,
+            }
+            for item in ordered_sources
+        ],
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def aggregate_redistribution_tier(
+    ordered_sources: tuple[OrderedSourceProvenance, ...],
+) -> tuple[RedistributionTier, bool]:
+    """Derive strictest G2 redistribution tier and public-export eligibility.
+
+    Per G2-DEC-001 and G2-DEC-003 Option A, if any contributing source is PGDA or
+    otherwise restricted (`PRIVATE_RESEARCH_ONLY`, `BLOCKED`, `CONDITIONAL_REVIEW`),
+    downstream derived products cannot claim `PUBLIC_ALLOWED`.
+    """
+    if not ordered_sources:
+        return RedistributionTier.BLOCKED, False
+    tiers = {src.redistribution_tier for src in ordered_sources}
+    if RedistributionTier.BLOCKED in tiers or any(
+        src.origin_class is not OriginClass.NASA_SOLE for src in ordered_sources
+    ):
+        return RedistributionTier.BLOCKED, False
+    if RedistributionTier.PRIVATE_RESEARCH_ONLY in tiers:
+        return RedistributionTier.PRIVATE_RESEARCH_ONLY, False
+    if RedistributionTier.CONDITIONAL in tiers:
+        return RedistributionTier.CONDITIONAL, False
+    if tiers == {RedistributionTier.PUBLIC_ALLOWED}:
+        return RedistributionTier.PUBLIC_ALLOWED, True
+    return RedistributionTier.PRIVATE_RESEARCH_ONLY, False
+
+
+@dataclass(frozen=True)
+class RealTerrainProvenanceReceipt:
+    """Immutable, path-free provenance receipt emitted for one real-terrain calculation."""
+
+    bundle_digest_sha256: str
+    ordered_sources: tuple[OrderedSourceProvenance, ...]
+    redistribution_tier: RedistributionTier
+    public_export_allowed: bool
+    crs_status: str
+    crs_provisional: bool
+    sampling_mode: str
+    seam_blend_mode: str
+    tile_cache_hits: int
+    tile_cache_misses: int
+    open_count: int
+    sha256_check_count: int
+    multiscale_transitions: int = 0
+    ldec_zero_support_samples: int = 0
+    ldec_feathered_samples: int = 0
+    observer_body_fixed_frame: str = "MOON_ME"
+
+    @property
+    def dataset_identity(self) -> str:
+        """M1/M2-compatible semantic bundle identity."""
+        if not self.ordered_sources:
+            return "unverified"
+        if len(self.ordered_sources) == 1:
+            return self.ordered_sources[0].source_id
+        return "bundle:" + "+".join(item.source_id for item in self.ordered_sources)
+
+    @property
+    def manifest_identity(self) -> str:
+        """M1/M2-compatible manifest descriptor without filesystem paths."""
+        if not self.ordered_sources:
+            return f"empty:{self.crs_status}"
+        if len(self.ordered_sources) == 1:
+            return f"{self.ordered_sources[0].product_identifier}:{self.crs_status}"
+        return f"multiscale:{self.seam_blend_mode}:{self.crs_status}"
+
+    @property
+    def dataset_checksum_sha256(self) -> str:
+        """M1/M2-compatible deterministic SHA-256 identity over the source bundle."""
+        return self.bundle_digest_sha256
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "bundle_digest_sha256": self.bundle_digest_sha256,
+            "ordered_sources": [item.to_dict() for item in self.ordered_sources],
+            "redistribution_tier": self.redistribution_tier.value,
+            "public_export_allowed": self.public_export_allowed,
+            "crs_status": self.crs_status,
+            "crs_provisional": self.crs_provisional,
+            "sampling_mode": self.sampling_mode,
+            "seam_blend_mode": self.seam_blend_mode,
+            "tile_cache_hits": self.tile_cache_hits,
+            "tile_cache_misses": self.tile_cache_misses,
+            "open_count": self.open_count,
+            "sha256_check_count": self.sha256_check_count,
+            "multiscale_transitions": self.multiscale_transitions,
+            "ldec_zero_support_samples": self.ldec_zero_support_samples,
+            "ldec_feathered_samples": self.ldec_feathered_samples,
+            "observer_body_fixed_frame": self.observer_body_fixed_frame,
+        }
+
+
+@dataclass(frozen=True)
+class RealHorizonCalculation:
+    """Result and path-free G2/G3 provenance receipt of a real-terrain calculation."""
+
+    profile: HorizonProfileResult
+    provenance: RealTerrainProvenanceReceipt
+
+
+class RealHorizonApplicationService:
+    """Internal G3 calculation service for single-source verified NASA GeoTIFFs."""
+
+    def __init__(
+        self,
+        *,
+        snapshot_mode: RealRasterSnapshotMode = RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
+        trusted_root: Path | None = None,
+        temporary_parent: Path | None = None,
+        sampling_mode: SamplingMode = SamplingMode.BILINEAR,
+        boundary_edge_policy: BoundaryEdgePolicy = BoundaryEdgePolicy.CLAMP_WITHIN_AREA,
+        verify_sha256_on_open: bool = True,
+        tile_size: int = 256,
+        max_cached_tiles: int = 32,
+    ) -> None:
+        self._snapshot_mode = snapshot_mode
+        self._trusted_root = trusted_root
+        self._temporary_parent = temporary_parent
+        self._sampling_mode = sampling_mode
+        self._boundary_edge_policy = boundary_edge_policy
+        self._verify_sha256_on_open = verify_sha256_on_open
+        self._tile_size = tile_size
+        self._max_cached_tiles = max_cached_tiles
+
+    @staticmethod
+    def validate_request(request: HorizonRequest) -> None:
+        HorizonEngine(_RequestValidationOnlyProvider())._validate_request(request)
+
+    def calculate(
+        self,
+        request: HorizonRequest,
+        source_spec: RealRasterSourceSpec,
+        *,
+        engine_factory: Callable[[RealRasterTerrainProvider], HorizonEngine] = HorizonEngine,
+    ) -> RealHorizonCalculation:
+        """Validate request, open a verified lease once, evaluate horizon, and clean up safely."""
+        self.validate_request(request)
+        session = VerifiedRealRasterSession(
+            source_spec,
+            mode=self._snapshot_mode,
+            trusted_root=self._trusted_root,
+            temporary_parent=self._temporary_parent,
+            verify_sha256_on_open=self._verify_sha256_on_open,
+        )
+        provider: RealRasterTerrainProvider | None = None
+        cleanup_errors: list[BaseException] = []
+        calc_error: BaseException | None = None
+        profile: HorizonProfileResult | None = None
+        receipt: RealTerrainProvenanceReceipt | None = None
+
+        try:
+            session.open()
+            provider = RealRasterTerrainProvider(
+                session,
+                sampling_mode=self._sampling_mode,
+                boundary_edge_policy=self._boundary_edge_policy,
+                tile_size=self._tile_size,
+                max_cached_tiles=self._max_cached_tiles,
+            )
+            calc_engine = engine_factory(provider)
+            profile = calc_engine.calculate(request)
+            session.verify_unchanged_before_commit()
+
+            src_entry = OrderedSourceProvenance(
+                source_id=source_spec.source_id,
+                product_identifier=source_spec.product_identifier,
+                dataset_checksum_sha256=session.dataset_checksum_sha256,
+                origin_class=source_spec.origin_class,
+                redistribution_tier=source_spec.redistribution_tier,
+                native_resolution_m=provider.native_resolution_m,
+                elevation_uncertainty_m=source_spec.elevation_uncertainty_m,
+                role="primary",
+                used_in_profile=(provider.sample_count > provider.nodata_count),
+            )
+            ordered = (src_entry,)
+            tier, public_allowed = aggregate_redistribution_tier(ordered)
+            bundle_digest = compute_bundle_digest_sha256(
+                ordered,
+                crs_status=session.crs_params.status.value,
+                sampling_mode=self._sampling_mode.value,
+                seam_blend_mode="SINGLE_SOURCE",
+            )
+            receipt = RealTerrainProvenanceReceipt(
+                bundle_digest_sha256=bundle_digest,
+                ordered_sources=ordered,
+                redistribution_tier=tier,
+                public_export_allowed=public_allowed,
+                crs_status=session.crs_params.status.value,
+                crs_provisional=session.crs_params.provisional,
+                sampling_mode=self._sampling_mode.value,
+                seam_blend_mode="SINGLE_SOURCE",
+                tile_cache_hits=provider.tile_cache_hits,
+                tile_cache_misses=provider.tile_cache_misses,
+                open_count=session.open_count,
+                sha256_check_count=session.sha256_check_count,
+                multiscale_transitions=0,
+                observer_body_fixed_frame="MOON_ME",
+            )
+        except BaseException as error:
+            calc_error = error
+        finally:
+            if provider is not None:
+                try:
+                    provider.invalidate()
+                except BaseException as err:
+                    cleanup_errors.append(err)
+            try:
+                session.close()
+            except BaseException as err:
+                cleanup_errors.append(err)
+
+        if calc_error is not None:
+            if cleanup_errors and isinstance(calc_error, Exception):
+                raise ExceptionGroup(
+                    "real horizon calculation and cleanup failed", [calc_error, *cleanup_errors]
+                ) from None
+            raise calc_error
+        if cleanup_errors:
+            raise RealTerrainIntegrityError(f"Real terrain cleanup failure: {cleanup_errors[0]}")
+        if profile is None or receipt is None:
+            raise RealTerrainIntegrityError(
+                "Calculation finished without producing result or receipt."
+            )
+        return RealHorizonCalculation(profile=profile, provenance=receipt)
+
+
+def build_g4_observer_handoff(request: HorizonRequest) -> ObserverBodyFixedState:
+    """Construct the clean G3 -> G4 MOON_ME body-fixed observer handoff packet."""
+    return observer_body_fixed_state(
+        request.observer,
+        observer_height_m=request.observer_height_m,
+    )
+
+
+class RealBundleBatchServiceAdapter:
+    """Bridge real single-source or multi-scale G3 services into M2 CandidateBatchOrchestrator."""
+
+    def __init__(
+        self,
+        manifest_registry: Mapping[str, RealRasterSourceSpec | Sequence[MultiScaleLayerConfig]],
+        *,
+        single_service: RealHorizonApplicationService | None = None,
+        multiscale_service: MultiScaleHorizonApplicationService | None = None,
+        policy: MultiScaleSeamPolicy | None = None,
+        sampling_mode: SamplingMode = SamplingMode.BILINEAR,
+        snapshot_mode: RealRasterSnapshotMode = RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
+        trusted_root: Path | None = None,
+        temporary_parent: Path | None = None,
+        verify_sha256_on_open: bool = True,
+    ) -> None:
+        self._registry = dict(manifest_registry)
+        self._single_service = single_service or RealHorizonApplicationService(
+            snapshot_mode=snapshot_mode,
+            trusted_root=trusted_root,
+            temporary_parent=temporary_parent,
+            sampling_mode=sampling_mode,
+            verify_sha256_on_open=verify_sha256_on_open,
+        )
+        self._multiscale_service = multiscale_service
+        self._policy = policy
+        self._sampling_mode = sampling_mode
+        self._snapshot_mode = snapshot_mode
+        self._trusted_root = trusted_root
+        self._temporary_parent = temporary_parent
+        self._verify_sha256_on_open = verify_sha256_on_open
+
+    def calculate_with_receipt(
+        self, *, manifest_id: str, request: HorizonRequest
+    ) -> RealHorizonCalculation:
+        """Execute a registered real/multi-scale terrain bundle returning M2-compatible receipts."""
+        RealHorizonApplicationService.validate_request(request)
+        if manifest_id not in self._registry:
+            raise SyntheticHorizonCalculationError(
+                SyntheticHorizonFailure(
+                    SyntheticHorizonFailureCategory.DATASET_INTEGRITY_FAILURE,
+                    SyntheticHorizonFailureScope.SHARED_DATASET,
+                    "M1_DATASET_INTEGRITY_FAILURE",
+                    "configured manifest_id is not registered in trusted G3 bundle registry",
+                    False,
+                )
+            )
+        target = self._registry[manifest_id]
+        try:
+            if isinstance(target, RealRasterSourceSpec):
+                return self._single_service.calculate(request, target)
+            from simulator.terrain_adapter.multiscale import MultiScaleHorizonApplicationService
+
+            ms_svc = self._multiscale_service or MultiScaleHorizonApplicationService(
+                policy=self._policy,
+                sampling_mode=self._sampling_mode,
+                snapshot_mode=self._snapshot_mode,
+                trusted_root=self._trusted_root,
+                temporary_parent=self._temporary_parent,
+                verify_sha256_on_open=self._verify_sha256_on_open,
+            )
+            return ms_svc.calculate(request, target)
+        except RealTerrainIntegrityError:
+            raise SyntheticHorizonCalculationError(
+                SyntheticHorizonFailure(
+                    SyntheticHorizonFailureCategory.DATASET_INTEGRITY_FAILURE,
+                    SyntheticHorizonFailureScope.SHARED_DATASET,
+                    "M1_DATASET_INTEGRITY_FAILURE",
+                    "shared real terrain integrity verification failed",
+                    False,
+                )
+            ) from None
+        except RealHorizonCancellationError:
+            raise SyntheticHorizonCalculationError(
+                SyntheticHorizonFailure(
+                    SyntheticHorizonFailureCategory.CANCELLATION,
+                    SyntheticHorizonFailureScope.CANCELLATION,
+                    "M1_CANCELLATION",
+                    "real terrain calculation was cancelled",
+                    False,
+                )
+            ) from None
+        except RealHorizonTransientError:
+            raise SyntheticHorizonCalculationError(
+                SyntheticHorizonFailure(
+                    SyntheticHorizonFailureCategory.TRANSIENT_EXECUTION_FAILURE,
+                    SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
+                    "M1_TRANSIENT_EXECUTION_FAILURE",
+                    "real terrain calculation encountered a transient failure",
+                    True,
+                )
+            ) from None
+        except Exception:
+            raise SyntheticHorizonCalculationError(
+                SyntheticHorizonFailure(
+                    SyntheticHorizonFailureCategory.CANDIDATE_EXECUTION_FAILURE,
+                    SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
+                    "M1_CANDIDATE_EXECUTION_FAILURE",
+                    "real terrain candidate calculation failed",
+                    False,
+                )
+            ) from None

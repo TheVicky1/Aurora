@@ -107,6 +107,21 @@
       "additionalProperties": false,
       "description": "Planetocentric latitude/positive-east longitude in the Moon_ME frame.",
       "properties": {
+        "elevation_datum_m": {
+          "anyOf": [
+            {
+              "description": "Signed terrain or surface elevation in metres relative to the MOON_ME reference radius R_ref = 1,737,400.0 m. Negative values are valid when R_ref + elevation > 0.",
+              "exclusiveMinimum": -1737400.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Authoritative signed elevation (metres) relative to lunar reference radius R_ref = 1,737,400.0 m in MOON_ME.",
+          "title": "Elevation Datum M"
+        },
         "frame": {
           "const": "MOON_ME",
           "default": "MOON_ME",
@@ -115,6 +130,7 @@
         },
         "height_m": {
           "default": 0.0,
+          "description": "Deprecated legacy non-negative height field (>= 0 m). Prefer signed elevation_datum_m; radial observer mast height belongs in configuration.observer_height_m.",
           "minimum": 0.0,
           "title": "Height M",
           "type": "number"
@@ -143,6 +159,21 @@
       "additionalProperties": false,
       "description": "Planetocentric latitude/positive-east longitude in the Moon_ME frame.",
       "properties": {
+        "elevation_datum_m": {
+          "anyOf": [
+            {
+              "description": "Signed terrain or surface elevation in metres relative to the MOON_ME reference radius R_ref = 1,737,400.0 m. Negative values are valid when R_ref + elevation > 0.",
+              "exclusiveMinimum": -1737400.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Authoritative signed elevation (metres) relative to lunar reference radius R_ref = 1,737,400.0 m in MOON_ME.",
+          "title": "Elevation Datum M"
+        },
         "frame": {
           "const": "MOON_ME",
           "default": "MOON_ME",
@@ -151,6 +182,7 @@
         },
         "height_m": {
           "default": 0.0,
+          "description": "Deprecated legacy non-negative height field (>= 0 m). Prefer signed elevation_datum_m; radial observer mast height belongs in configuration.observer_height_m.",
           "minimum": 0.0,
           "title": "Height M",
           "type": "number"
@@ -171,6 +203,7 @@
       "required": [
         "latitude_deg",
         "longitude_deg",
+        "elevation_datum_m",
         "height_m",
         "frame"
       ],
@@ -218,6 +251,7 @@
         },
         "observer_height_m": {
           "default": 0.0,
+          "description": "Non-negative radial mast/instrument height in metres along the MOON_ME radial zenith unit vector u_hat_Zenith (distinct from surface normal and gravity vertical).",
           "minimum": 0.0,
           "title": "Observer Height M",
           "type": "number"
@@ -256,6 +290,7 @@
         },
         "observer_height_m": {
           "default": 0.0,
+          "description": "Non-negative radial mast/instrument height in metres along the MOON_ME radial zenith unit vector u_hat_Zenith (distinct from surface normal and gravity vertical).",
           "minimum": 0.0,
           "title": "Observer Height M",
           "type": "number"

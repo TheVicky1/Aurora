@@ -40,6 +40,24 @@ def _nonblank(value: str, name: str) -> None:
         raise TerrainStatisticsContractError(f"{name} must be a non-empty string.")
 
 
+_LUNAR_REFERENCE_RADIUS_M = 1_737_400.0
+
+
+def _finite_datum_elevation(value: float, name: str) -> None:
+    try:
+        valid = (
+            not isinstance(value, bool)
+            and math.isfinite(value)
+            and (_LUNAR_REFERENCE_RADIUS_M + float(value)) > 0.0
+        )
+    except TypeError:
+        valid = False
+    if not valid:
+        raise TerrainStatisticsContractError(
+            f"{name} must be finite with physical radius R_ref + elevation > 0."
+        )
+
+
 def _finite_nonnegative(value: float, name: str) -> None:
     try:
         valid = not isinstance(value, bool) and math.isfinite(value) and value >= 0.0
@@ -115,7 +133,7 @@ class TerrainStatisticSample:
         if self.valid:
             if self.elevation_m is None:
                 raise TerrainStatisticsContractError("valid samples require elevation_m.")
-            _finite_nonnegative(self.elevation_m, "elevation_m")
+            _finite_datum_elevation(self.elevation_m, "elevation_m")
             if self.reason is not None:
                 raise TerrainStatisticsContractError("valid samples cannot include a reason.")
         else:
