@@ -35,6 +35,18 @@ class PixelRegistration(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
+class BandRole(str, Enum):
+    """Explicit scientific semantics of Band 1 so non-DEM rasters are never misread as radii."""
+
+    ELEVATION = "ELEVATION"
+    SLOPE = "SLOPE"
+    LDEC = "LDEC"
+    UNCERTAINTY = "UNCERTAINTY"
+    EFFRES = "EFFRES"
+    MASK = "MASK"
+    UNSPECIFIED = "UNSPECIFIED"
+
+
 @dataclass(frozen=True)
 class RasterMetadata:
     path: Path
@@ -64,6 +76,8 @@ class RasterMetadata:
     is_cog_compatible: bool = False
     base_ifd_selected: bool = True
     file_signature: str = "TIFF"
+    band_role: BandRole = BandRole.ELEVATION
+    geotiff_key_metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -82,6 +96,7 @@ class RasterExpectations:
     require_tiled: bool = False
     require_base_ifd: bool = True
     allow_legacy_variant_b_crs: bool = True
+    band_role: BandRole = BandRole.ELEVATION
 
 
 @dataclass(frozen=True)

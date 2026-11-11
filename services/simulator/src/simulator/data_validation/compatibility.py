@@ -308,6 +308,121 @@ class MultiscaleOverlapDiagnostics:
     pixel_registration_match: bool
     crs_equivalent: bool
     note: str
+    p95_abs_difference_m: float | None = None
+    fine_valid_fraction: float | None = None
+    coarse_valid_fraction: float | None = None
+
+
+_MAX_DENSE_OVERLAP_CELLS = 262_144
+
+
+def _world_to_col_row(ds: rasterio.DatasetReader, x: float, y: float) -> tuple[float, float]:
+    t = ds.transform
+    det = t.a * t.e - t.b * t.d
+    if det == 0.0:
+        raise ValueError("Degenerate non-invertible raster affine transform.")
+    dx = x - t.c
+    dy = y - t.f
+    return (t.e * dx - t.b * dy) / det, (-t.d * dx + t.a * dy) / det
+
+
+def _sample_window_points(
+    ds: rasterio.DatasetReader,
+    left: float,
+    bottom: float,
+    right: float,
+    top: float,
+    xs: np.ndarray,
+    ys: np.ndarray,
+    *,
+    pixel_registration: PixelRegistration = PixelRegistration.UNKNOWN,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Read bounded overlap points without pulling huge rasters fully into RAM."""
+    corner_cols_rows = [
+        _world_to_col_row(ds, left, top),
+        _world_to_col_row(ds, right, top),
+        _world_to_col_row(ds, left, bottom),
+        _world_to_col_row(ds, right, bottom),
+    ]
+    c_min = max(0, math.floor(min(c for c, _ in corner_cols_rows)) - 1)
+    c_max = min(ds.width, math.ceil(max(c for c, _ in corner_cols_rows)) + 1)
+    r_min = max(0, math.floor(min(r for _, r in corner_cols_rows)) - 1)
+    r_max = min(ds.height, math.ceil(max(r for _, r in corner_cols_rows)) + 1)
+    n_pts = len(ys) * len(xs)
+    out_vals = np.full(n_pts, np.nan, dtype=np.float64)
+    out_valid = np.zeros(n_pts, dtype=bool)
+    if c_min >= c_max or r_min >= r_max:
+        return out_vals, out_valid
+
+    grid_geom = None
+    if (
+        pixel_registration is not PixelRegistration.UNKNOWN
+        and ds.transform.b == 0.0
+        and ds.transform.d == 0.0
+        and ds.transform.a > 0.0
+        and ds.transform.e < 0.0
+    ):
+        from simulator.geodesy.polar_stereographic import PixelGridGeometry
+
+        grid_geom = PixelGridGeometry(ds.transform, ds.width, ds.height, pixel_registration)
+
+    window_cells = (c_max - c_min) * (r_max - r_min)
+    if window_cells <= _MAX_DENSE_OVERLAP_CELLS:
+        raw = ds.read(1, window=Window(c_min, r_min, c_max - c_min, r_max - r_min), masked=False)
+        nodata_mask = source_nodata_mask(raw, ds.nodata)
+        idx = 0
+        for y in ys:
+            for x in xs:
+                fx = float(x)
+                fy = float(y)
+                if grid_geom is not None:
+                    px = grid_geom.projected_to_pixel_index(fx, fy)
+                    col_g, row_g = (-1, -1) if px is None else px
+                else:
+                    col_f, row_f = _world_to_col_row(ds, fx, fy)
+                    col_g, row_g = math.floor(col_f), math.floor(row_f)
+                col_i = col_g - c_min
+                row_i = row_g - r_min
+                if 0 <= row_i < raw.shape[0] and 0 <= col_i < raw.shape[1]:
+                    if not bool(nodata_mask[row_i, col_i]):
+                        val = float(raw[row_i, col_i])
+                        if math.isfinite(val):
+                            out_vals[idx] = val
+                            out_valid[idx] = True
+                idx += 1
+        return out_vals, out_valid
+
+    # Large overlap windows read sparse 1x1 pixel windows to keep memory O(N_samples).
+    pixel_cache: dict[tuple[int, int], float | None] = {}
+    idx = 0
+    for y in ys:
+        for x in xs:
+            fx = float(x)
+            fy = float(y)
+            if grid_geom is not None:
+                px = grid_geom.projected_to_pixel_index(fx, fy)
+                if px is None:
+                    idx += 1
+                    continue
+                col_g, row_g = px
+            else:
+                col_f, row_f = _world_to_col_row(ds, fx, fy)
+                col_g, row_g = math.floor(col_f), math.floor(row_f)
+            if 0 <= row_g < ds.height and 0 <= col_g < ds.width:
+                key = (col_g, row_g)
+                if key not in pixel_cache:
+                    cell = ds.read(1, window=Window(col_g, row_g, 1, 1), masked=False)
+                    if bool(source_nodata_mask(cell, ds.nodata)[0, 0]):
+                        pixel_cache[key] = None
+                    else:
+                        fval = float(cell[0, 0])
+                        pixel_cache[key] = fval if math.isfinite(fval) else None
+                cached = pixel_cache[key]
+                if cached is not None:
+                    out_vals[idx] = cached
+                    out_valid[idx] = True
+            idx += 1
+    return out_vals, out_valid
 
 
 def validate_multiscale_overlap(
@@ -317,14 +432,32 @@ def validate_multiscale_overlap(
     max_blend_step_m: float = 5.0,
     direct_tolerance_m: float = 0.05,
     grid_samples_per_axis: int = 16,
+    min_valid_overlap_samples: int = 1,
+    fine_registration_override: PixelRegistration | None = None,
+    coarse_registration_override: PixelRegistration | None = None,
 ) -> MultiscaleOverlapDiagnostics:
-    """Measure overlap agreement across two tiers using bounded point/window reads."""
+    """Measure overlap agreement across two tiers using bounded window reads."""
+    if grid_samples_per_axis < 1:
+        raise ValueError("grid_samples_per_axis must be >= 1.")
+    if min_valid_overlap_samples < 1:
+        raise ValueError("min_valid_overlap_samples must be >= 1.")
     fine = inspect_raster(fine_path, inspect_content=False)
     coarse = inspect_raster(coarse_path, inspect_content=False)
     crs_ok = _crs_equivalent(fine.crs_wkt, coarse.crs_wkt)
+    fine_reg = (
+        fine_registration_override
+        if fine_registration_override is not None
+        else fine.pixel_registration
+    )
+    coarse_reg = (
+        coarse_registration_override
+        if coarse_registration_override is not None
+        else coarse.pixel_registration
+    )
     reg_ok = (
-        fine.pixel_registration is not PixelRegistration.UNKNOWN
-        and fine.pixel_registration == coarse.pixel_registration
+        fine_reg is not PixelRegistration.UNKNOWN
+        and coarse_reg is not PixelRegistration.UNKNOWN
+        and fine_reg == coarse_reg
     )
     res_ratio = fine.resolution[0] / coarse.resolution[0] if coarse.resolution[0] else None
 
@@ -360,42 +493,26 @@ def validate_multiscale_overlap(
             note="Tiers have disjoint projected bounding boxes.",
         )
 
-    diffs: list[float] = []
-    evaluated = 0
     xs = np.linspace(left, right, grid_samples_per_axis, endpoint=False) + (
         (right - left) / (2.0 * grid_samples_per_axis)
     )
     ys = np.linspace(bottom, top, grid_samples_per_axis, endpoint=False) + (
         (top - bottom) / (2.0 * grid_samples_per_axis)
     )
+    evaluated = len(xs) * len(ys)
     with rasterio.open(fine_path) as f_ds, rasterio.open(coarse_path) as c_ds:
-        f_buf = np.empty((1, 1), dtype=np.dtype(f_ds.dtypes[0]))
-        c_buf = np.empty((1, 1), dtype=np.dtype(c_ds.dtypes[0]))
-        for y in ys:
-            for x in xs:
-                evaluated += 1
-                f_col = math.floor((x - f_ds.transform.c) / f_ds.transform.a)
-                f_row = math.floor((y - f_ds.transform.f) / f_ds.transform.e)
-                c_col = math.floor((x - c_ds.transform.c) / c_ds.transform.a)
-                c_row = math.floor((y - c_ds.transform.f) / c_ds.transform.e)
-                if not (
-                    0 <= f_col < f_ds.width
-                    and 0 <= f_row < f_ds.height
-                    and 0 <= c_col < c_ds.width
-                    and 0 <= c_row < c_ds.height
-                ):
-                    continue
-                f_ds.read(1, window=Window(f_col, f_row, 1, 1), out=f_buf, masked=False)
-                c_ds.read(1, window=Window(c_col, c_row, 1, 1), out=c_buf, masked=False)
-                if bool(source_nodata_mask(f_buf, f_ds.nodata)[0, 0]):
-                    continue
-                if bool(source_nodata_mask(c_buf, c_ds.nodata)[0, 0]):
-                    continue
-                f_val = float(f_buf[0, 0])
-                c_val = float(c_buf[0, 0])
-                if not (math.isfinite(f_val) and math.isfinite(c_val)):
-                    continue
-                diffs.append(f_val - c_val)
+        f_vals, f_valid = _sample_window_points(
+            f_ds, left, bottom, right, top, xs, ys, pixel_registration=fine_reg
+        )
+        c_vals, c_valid = _sample_window_points(
+            c_ds, left, bottom, right, top, xs, ys, pixel_registration=coarse_reg
+        )
+
+    both_valid = f_valid & c_valid
+    diffs = (f_vals[both_valid] - c_vals[both_valid]).tolist()
+    fine_frac = float(np.mean(f_valid)) if evaluated > 0 else None
+    coarse_frac = float(np.mean(c_valid)) if evaluated > 0 else None
+    p95 = float(np.percentile(np.abs(diffs), 95)) if diffs else None
 
     if not reg_ok:
         return MultiscaleOverlapDiagnostics(
@@ -412,20 +529,30 @@ def validate_multiscale_overlap(
                 "Pixel registration differs between tiers; explicit tiepoint reconciliation "
                 "is required."
             ),
+            p95_abs_difference_m=p95,
+            fine_valid_fraction=fine_frac,
+            coarse_valid_fraction=coarse_frac,
         )
 
-    if not diffs:
+    min_required = min_valid_overlap_samples
+    if len(diffs) < min_required:
         return MultiscaleOverlapDiagnostics(
             status=MultiscaleOverlapStatus.NO_OVERLAP,
             samples_evaluated=evaluated,
-            valid_overlap_samples=0,
-            mean_signed_difference_m=None,
-            max_abs_difference_m=None,
-            rmse_m=None,
+            valid_overlap_samples=len(diffs),
+            mean_signed_difference_m=float(np.mean(diffs)) if diffs else None,
+            max_abs_difference_m=float(np.max(np.abs(diffs))) if diffs else None,
+            rmse_m=float(np.sqrt(np.mean(np.square(diffs)))) if diffs else None,
             resolution_ratio=res_ratio,
             pixel_registration_match=True,
             crs_equivalent=True,
-            note="Overlap bounds intersect but contain no paired finite samples.",
+            note=(
+                f"Overlap bounds produced {len(diffs)} paired finite samples "
+                f"(< required {min_required})."
+            ),
+            p95_abs_difference_m=p95,
+            fine_valid_fraction=fine_frac,
+            coarse_valid_fraction=coarse_frac,
         )
 
     mean_diff = float(np.mean(diffs))
@@ -457,4 +584,7 @@ def validate_multiscale_overlap(
         pixel_registration_match=True,
         crs_equivalent=True,
         note=note,
+        p95_abs_difference_m=p95,
+        fine_valid_fraction=fine_frac,
+        coarse_valid_fraction=coarse_frac,
     )

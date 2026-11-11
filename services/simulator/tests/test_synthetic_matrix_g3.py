@@ -204,7 +204,9 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
             ox=-800.0,
             oy=800.0,
         )
-        with VerifiedRealRasterSession(RealRasterSourceSpec("s09", p, sha256_file(p))) as s:
+        with VerifiedRealRasterSession(
+            RealRasterSourceSpec("s09", p, sha256_file(p), product_identifier="PGDA-78-5M")
+        ) as s:
             prov = RealRasterTerrainProvider(s, sampling_mode=SamplingMode.BILINEAR)
             assert prov.sample_projected(137.0, -214.0).elevation_m == pytest.approx(
                 -1500.0 + 1.37 - 4.28, abs=1e-9
@@ -213,20 +215,24 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
     elif scenario == "S10_nearest_cell_exactness":
         arr = np.array([[10.0, 20.0], [30.0, 40.0]], dtype=np.float32)
         p = _tif(tmp_path / "s10.tif", arr, ox=0.0, oy=200.0, res=100.0)
-        with VerifiedRealRasterSession(RealRasterSourceSpec("s10", p, sha256_file(p))) as s:
+        with VerifiedRealRasterSession(
+            RealRasterSourceSpec("s10", p, sha256_file(p), product_identifier="PGDA-78-5M")
+        ) as s:
             prov = RealRasterTerrainProvider(s, sampling_mode=SamplingMode.NEAREST)
             assert prov.sample_projected(10.0, 190.0).elevation_m == pytest.approx(10.0)
 
     elif scenario == "S11_base_ifd0_ignores_overviews":
         arr = np.tile(np.array([[-10.0, 10.0]], dtype=np.float32), (32, 16))
         p = _tif(tmp_path / "s11.tif", arr, overviews=True)
-        with VerifiedRealRasterSession(RealRasterSourceSpec("s11", p, sha256_file(p))) as s:
+        with VerifiedRealRasterSession(
+            RealRasterSourceSpec("s11", p, sha256_file(p), product_identifier="PGDA-78-5M")
+        ) as s:
             prov = RealRasterTerrainProvider(s, sampling_mode=SamplingMode.NEAREST)
             assert prov.sample_projected(-1550.0, 1550.0).elevation_m == pytest.approx(-10.0)
 
     elif scenario == "S12_bounded_lru_single_open_single_hash":
         p = _tif(tmp_path / "s12.tif", np.full((32, 32), -500.0, dtype=np.float32))
-        spec = RealRasterSourceSpec("s12", p, sha256_file(p))
+        spec = RealRasterSourceSpec("s12", p, sha256_file(p), product_identifier="PGDA-78-5M")
         res = RealHorizonApplicationService(max_cached_tiles=2).calculate(
             HorizonRequest(
                 LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-500.0),
@@ -244,7 +250,9 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
         arr = np.full((32, 32), -800.0, dtype=np.float32)
         arr[:, :] = -9999.0
         p = _tif(tmp_path / "s13.tif", arr)
-        with VerifiedRealRasterSession(RealRasterSourceSpec("s13", p, sha256_file(p))) as s:
+        with VerifiedRealRasterSession(
+            RealRasterSourceSpec("s13", p, sha256_file(p), product_identifier="PGDA-78-5M")
+        ) as s:
             sup = RealRasterTerrainProvider(s).samples_for_ray(
                 LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-800.0),
                 0.0,
@@ -261,7 +269,9 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
             oy=200.0,
             res=50.0,
         )
-        with VerifiedRealRasterSession(RealRasterSourceSpec("s14", p, sha256_file(p))) as s:
+        with VerifiedRealRasterSession(
+            RealRasterSourceSpec("s14", p, sha256_file(p), product_identifier="PGDA-78-5M")
+        ) as s:
             sup = RealRasterTerrainProvider(s).samples_for_ray(
                 LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-800.0),
                 0.0,
@@ -304,14 +314,14 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
                     200.0,
                     100.0,
                 ),
-                RealRasterSourceSpec("s16", p, sha256_file(p)),
+                RealRasterSourceSpec("s16", p, sha256_file(p), product_identifier="PGDA-78-5M"),
                 engine_factory=CancelEng,
             )
         assert list(tdir.glob("*")) == []
 
     elif scenario == "S17_concurrent_two_worker_isolation":
         p = _tif(tmp_path / "s17.tif", np.full((32, 32), -400.0, dtype=np.float32))
-        spec = RealRasterSourceSpec("s17", p, sha256_file(p))
+        spec = RealRasterSourceSpec("s17", p, sha256_file(p), product_identifier="PGDA-78-5M")
         svc = RealHorizonApplicationService()
         req1 = HorizonRequest(
             LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-400.0),
@@ -427,7 +437,9 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
         layer = MultiScaleLayerConfig(
             RealRasterSourceSpec("l1", p, sha256_file(p), product_identifier="PGDA-78-5M"),
             TerrainTier.TIER_1_NEAR_FIELD,
-            ldec_spec=RealRasterSourceSpec("ld", ldec, sha256_file(ldec)),
+            ldec_spec=RealRasterSourceSpec(
+                "ld", ldec, sha256_file(ldec), product_identifier="PGDA-78-5M"
+            ),
             ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
         )
         with MultiScaleTerrainRayProvider([layer]) as ms:
@@ -502,6 +514,7 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
                     "CENTER_LATITUDE = -90.0",
                     "CENTER_LONGITUDE = 0.0",
                     "MAP_SCALE = 100.0 <m/pixel>",
+                    'PROJECTION_LATITUDE_TYPE = "PLANETOCENTRIC"',
                     "",
                 ]
             ),

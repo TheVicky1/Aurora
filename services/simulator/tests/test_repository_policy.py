@@ -236,3 +236,92 @@ def test_repository_policy_rejects_non_manifest_files_and_added_scientific_suffi
     assert len(issues) == 1
     assert issues[0].startswith(expected_prefix)
     assert path in issues[0]
+
+
+@pytest.mark.parametrize(
+    "path,expected_prefix",
+    [
+        ("data/verified/trusted_dem.tif", "protected data path: data/verified/trusted_dem.tif"),
+        ("artifacts/dem.tif.gz", "prohibited scientific binary format: artifacts/dem.tif.gz"),
+        ("artifacts/nac.img.bz2", "prohibited scientific binary format: artifacts/nac.img.bz2"),
+        (
+            "artifacts/tile.tif.aux.xml",
+            "prohibited scientific binary format: artifacts/tile.tif.aux.xml",
+        ),
+        ("labels/nac_dtm.lbl", "prohibited scientific binary format: labels/nac_dtm.lbl"),
+        ("catalog/person.cat", "prohibited scientific binary format: catalog/person.cat"),
+        ("envi/header.hdr", "prohibited scientific binary format: envi/header.hdr"),
+        ("crs/polar.prj", "prohibited scientific binary format: crs/polar.prj"),
+        ("shapes/psr.geojson", "prohibited scientific binary format: shapes/psr.geojson"),
+        ("bundles/archive.zip", "prohibited compressed archive artifact: bundles/archive.zip"),
+        ("bundles/pack.tar.gz", "prohibited compressed archive artifact: bundles/pack.tar.gz"),
+    ],
+)
+def test_repository_policy_rejects_verified_dir_compound_suffixes_labels_and_archives(
+    tmp_path: Path, path: str, expected_prefix: str
+) -> None:
+    policy = load_policy_module()
+    write_file(tmp_path, path, b"synthetic")
+    issues = policy.violations(tmp_path, [path], 1024)
+    assert issues == [expected_prefix]
+
+
+@pytest.mark.parametrize(
+    "path,payload,expected_prefix",
+    [
+        (
+            "disguised/geotiff.dat",
+            b"II*\x00\x08\x00\x00\x00",
+            "prohibited scientific binary magic header:",
+        ),
+        (
+            "disguised/hdf5.bin",
+            b"\x89HDF\r\n\x1a\n\x00",
+            "prohibited scientific binary magic header:",
+        ),
+        ("disguised/kernel.dat", b"DAF/SPK \x00\x00", "prohibited scientific binary magic header:"),
+        (
+            "disguised/pack.dat",
+            b"PK\x03\x04\x14\x00",
+            "prohibited compressed archive magic header:",
+        ),
+        (
+            "disguised/pds3.txt",
+            b"PDS_VERSION_ID = PDS3\nRECORD_TYPE = FIXED_LENGTH\nDATA_SET_ID = LRO-L-LOLA\n",
+            "prohibited PDS label or SPICE kernel payload:",
+        ),
+        (
+            "disguised/spice.txt",
+            b"KPL/LSK\n\\begindata\nDELTET/DELTA_T_A = 32.184\n",
+            "prohibited PDS label or SPICE kernel payload:",
+        ),
+        (
+            "disguised/pds4.xml",
+            b'<?xml version="1.0"?><Product_Observational xmlns="http://pds.nasa.gov/pds4/pds/v1"/>',
+            "prohibited PDS label or SPICE kernel payload:",
+        ),
+        (
+            "disguised/plot.png",
+            b"\x89PNG\r\n\x1a\n\x00",
+            "prohibited binary image raster outside docs/assets:",
+        ),
+        (
+            "data/manifests/elevation_patch.json",
+            b'{"elevation_grid": [[1.0, 2.0]]}',
+            "prohibited derived scientific array inside data/manifests/:",
+        ),
+        (
+            "outputs/horizon_profile.csv",
+            b"azimuth_deg,elevation_m,horizon_elevation_deg\n0,10.0,1.2\n",
+            "prohibited derived CSV grid/horizon output:",
+        ),
+    ],
+)
+def test_repository_policy_rejects_magic_byte_and_derived_payload_bypasses(
+    tmp_path: Path, path: str, payload: bytes, expected_prefix: str
+) -> None:
+    policy = load_policy_module()
+    write_file(tmp_path, path, payload)
+    issues = policy.violations(tmp_path, [path], 4096)
+    assert len(issues) == 1
+    assert issues[0].startswith(expected_prefix)

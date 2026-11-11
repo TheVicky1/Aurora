@@ -21,7 +21,7 @@ from simulator.data_validation.manifests import (
     TerrainDatasetManifest,
     validate_manifest,
 )
-from simulator.data_validation.models import CoverageState, Severity, ValidationStatus
+from simulator.data_validation.models import BandRole, CoverageState, Severity, ValidationStatus
 from simulator.data_validation.normalization import (
     NormalizationError,
     NormalizedRasterResult,
@@ -33,6 +33,7 @@ from simulator.data_validation.validators import validate_raster
 
 __all__ = [
     "AccessControlTier",
+    "BandRole",
     "compare_aligned_values",
     "CoverageState",
     "inspect_file_signature",

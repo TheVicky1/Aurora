@@ -13,11 +13,14 @@ from rasterio.transform import from_origin
 from simulator.acquisition import (
     AcquisitionGovernanceError,
     AcquisitionRequest,
+    ChecksumVerificationMode,
     ControlledNasaDownloader,
     HttpStreamResponse,
     PdsLabelError,
+    UrllibHttpTransport,
     cross_validate_pds_label_with_geotiff,
     validate_acquisition_url,
+    validate_http_response_preflight,
     validate_redirect_chain,
     validate_safe_archive_member,
 )
@@ -132,14 +135,15 @@ def test_downloader_fail_closed_soft404_lfs_and_http_206_resume(tmp_path: Path) 
     assert not dest.exists()
 
     # Deceptive Git-LFS text with application/octet-stream rejected after magic check
+    lfs_bytes = b"version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 10\n"
     lfs_transport = _MockTransport(
         lambda url, _r: HttpStreamResponse(
             200,
             url,
             (url,),
             "application/octet-stream",
-            60,
-            iter([b"version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 10\n"]),
+            len(lfs_bytes),
+            iter([lfs_bytes]),
         )
     )
     with pytest.raises(AcquisitionGovernanceError, match="non-TIFF"):
@@ -160,6 +164,7 @@ def test_downloader_fail_closed_soft404_lfs_and_http_206_resume(tmp_path: Path) 
             "image/tiff",
             len(raw_bytes) - start,
             iter([raw_bytes[start : start + 512], raw_bytes[start + 512 :]]),
+            content_range=f"bytes {start}-{len(raw_bytes) - 1}/{len(raw_bytes)}",
         )
     )
     receipt = ControlledNasaDownloader(resume_transport, network_execution_enabled=True).download(
@@ -198,6 +203,7 @@ OBJECT = IMAGE_MAP_PROJECTION
   CENTER_LONGITUDE = 0.0 <deg>
   MAP_SCALE = 100.0 <m/pixel>
   POSITIVE_LONGITUDE_DIRECTION = EAST
+  PROJECTION_LATITUDE_TYPE = "PLANETOCENTRIC"
   COORDINATE_SYSTEM_NAME = "MEAN_EARTH"
 END_OBJECT = IMAGE_MAP_PROJECTION
 """,
@@ -296,3 +302,246 @@ def test_preflight_governance_failure_deletes_stale_part_file(tmp_path: Path) ->
         )
     assert not part_path.exists()
     assert not dest.exists()
+
+
+def test_lroc_pds_hosts_url_evasion_and_text_soft404_rejected() -> None:
+    assert validate_acquisition_url(
+        "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.TIF"
+    ).startswith("https://pds.lroc.im-ldi.com/")
+    assert validate_acquisition_url(
+        "https://pds.mcp.nasa.gov/lro/LROLRC_2001/data/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.LBL"
+    ).startswith("https://pds.mcp.nasa.gov/")
+    assert validate_acquisition_url(
+        "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+    ).startswith("https://naif.jpl.nasa.gov/")
+
+    for bad_url in (
+        "https://user:pass@pgda.gsfc.nasa.gov/data/dem.tif",
+        "https://pgda.gsfc.nasa.gov:8443/data/dem.tif",
+        "https://pgda.gsfc.nasa.gov/data/%252e%252e/Clones/dem.tif",
+        "https://pgda.gsfc.nasa.gov/data/..%5csecret.tif",
+        "https://pgda.gsfc.nasa.gov/portal/index.html",
+        "https://naif.jpl.nasa.gov/index.html",
+        "https://pds.lroc.im-ldi.com/news/post.html",
+        "https://zenodo.org/records/17954508/files/site01.tif",
+    ):
+        with pytest.raises(AcquisitionGovernanceError):
+            validate_acquisition_url(bad_url)
+
+    # Even non-raster documentation/label downloads reject soft-404 HTML portals
+    with pytest.raises(AcquisitionGovernanceError, match="Soft-404"):
+        validate_http_response_preflight(
+            200, "text/html; charset=utf-8", 3789, expect_binary_raster=False
+        )
+
+
+def test_dual_fetch_stability_unpinned_and_drift_rejection(tmp_path: Path) -> None:
+    tif = _write_sample_tif(tmp_path / "src_dual.tif")
+    raw_bytes = tif.read_bytes()
+    expected_sha = sha256_file(tif)
+    dest = tmp_path / "staging" / "Site01_final_adj_5mpp_surf.tif"
+
+    req = AcquisitionRequest(
+        dataset_id="pgda-78-dual",
+        product_identifier="PGDA-78-5M",
+        source_url="https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_surf.tif",
+        expected_sha256=None,
+        origin_class=OriginClass.NASA_SOLE,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        approved_for_private_acquisition=True,
+        destination_path=dest,
+        checksum_mode=ChecksumVerificationMode.LOCALLY_COMPUTED_DUAL_FETCH,
+    )
+
+    # Single-stream download rejects unpinned mode fail-closed
+    with pytest.raises(AcquisitionGovernanceError, match="dual_fetch"):
+        ControlledNasaDownloader(
+            _MockTransport(
+                lambda url, _r: HttpStreamResponse(
+                    200, url, (url,), "image/tiff", len(raw_bytes), iter([raw_bytes])
+                )
+            ),
+            network_execution_enabled=True,
+        ).download(req)
+
+    # Consistent dual-fetch succeeds with explicit non-authority disclaimer & ETag tracking
+    stable_transport = _MockTransport(
+        lambda url, _r: HttpStreamResponse(
+            200,
+            url,
+            (url,),
+            "image/tiff",
+            len(raw_bytes),
+            iter([raw_bytes]),
+            etag='"pgda-v1"',
+            last_modified="Mon, 01 Jan 2026 00:00:00 GMT",
+        )
+    )
+    receipt = ControlledNasaDownloader(
+        stable_transport, network_execution_enabled=True
+    ).download_with_dual_fetch_stability(req)
+    assert receipt.checksum_mode is ChecksumVerificationMode.LOCALLY_COMPUTED_DUAL_FETCH
+    assert receipt.dual_fetch_verified is True
+    assert "does not publish an authoritative SHA-256" in receipt.authenticity_disclaimer
+    assert receipt.sha256_hex == expected_sha
+    assert receipt.etag == '"pgda-v1"'
+
+    # Drifting stream B or ETag mismatch must fail closed without leaving destination
+    dest2 = tmp_path / "staging" / "drift.tif"
+    req2 = AcquisitionRequest(
+        dataset_id="pgda-78-drift",
+        product_identifier="PGDA-78-5M",
+        source_url="https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_surf.tif",
+        expected_sha256=None,
+        origin_class=OriginClass.NASA_SOLE,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        approved_for_private_acquisition=True,
+        destination_path=dest2,
+        checksum_mode=ChecksumVerificationMode.LOCALLY_COMPUTED_DUAL_FETCH,
+    )
+    calls = {"count": 0}
+
+    def _drifting_builder(url: str, _start: int) -> HttpStreamResponse:
+        calls["count"] += 1
+        etag = '"v1"' if calls["count"] == 1 else '"v2"'
+        return HttpStreamResponse(
+            200, url, (url,), "image/tiff", len(raw_bytes), iter([raw_bytes]), etag=etag
+        )
+
+    with pytest.raises(AcquisitionGovernanceError, match="ETag mismatch"):
+        ControlledNasaDownloader(
+            _MockTransport(_drifting_builder), network_execution_enabled=True
+        ).download_with_dual_fetch_stability(req2)
+    assert not dest2.exists()
+
+
+def test_urllib_transport_redirect_hop_guard_blocks_before_connect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured_handlers: list[object] = []
+
+    class _FakeResp:
+        status = 200
+
+        def __init__(self, final: str, payload: bytes) -> None:
+            self._final = final
+            self._buf = payload
+            self._pos = 0
+            self.headers = {
+                "Content-Type": "image/tiff",
+                "Content-Length": str(len(payload)),
+                "ETag": '"test-etag"',
+            }
+
+        def geturl(self) -> str:
+            return self._final
+
+        def read(self, n: int = -1) -> bytes:
+            if self._pos >= len(self._buf):
+                return b""
+            end = len(self._buf) if n < 0 else self._pos + n
+            chunk = self._buf[self._pos : end]
+            self._pos = len(self._buf[:end])
+            return chunk
+
+        def close(self) -> None:
+            pass
+
+    class _FakeOpener:
+        def __init__(self, *handlers: object) -> None:
+            captured_handlers.extend(handlers)
+
+        def open(self, req: object, timeout: float = 0.0) -> _FakeResp:
+            # Verify redirect handler blocks disallowed hop BEFORE opening socket
+            redirect_handler = captured_handlers[-1]
+            with pytest.raises(AcquisitionGovernanceError, match="blocked"):
+                redirect_handler.redirect_request(
+                    req,
+                    None,
+                    302,
+                    "Found",
+                    {},
+                    "https://imbrium.mit.edu/SLDEM2015/evil.tif",
+                )
+            return _FakeResp(
+                "https://pds.mcp.nasa.gov/lro/LROLRC_2001/data/SDP/NAC_DTM/SHACKRDGE02/a.tif",
+                b"II*\x00\x08\x00\x00\x00",
+            )
+
+    import urllib.request
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: _FakeOpener(*handlers))
+    transport = UrllibHttpTransport()
+    resp = transport.stream_get(
+        "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/a.tif"
+    )
+    assert resp.status_code == 200
+    assert resp.etag == '"test-etag"'
+    assert b"".join(resp.chunks) == b"II*\x00\x08\x00\x00\x00"
+
+
+def test_pds3_km_per_pixel_offsets_and_missing_constant_cross_validation(tmp_path: Path) -> None:
+    tif = _write_sample_tif(tmp_path / "nac_like.tif")
+    lbl = tmp_path / "nac_like.lbl"
+    # _write_sample_tif uses 16x16 at 100 m/px (= 0.1 km/px), origin (-800, 800) => offset 7.5
+    lbl.write_text(
+        """
+DATA_SET_ID = "LRO-L-LROC-5-RDR-V1.0"
+PRODUCT_ID = "NAC_DTM_SHACKRDGE02"
+OBJECT = IMAGE
+  LINES = 16
+  LINE_SAMPLES = 16
+  SCALING_FACTOR = 1.0
+  OFFSET = 0.0
+  MISSING_CONSTANT = -9999.0
+END_OBJECT = IMAGE
+OBJECT = IMAGE_MAP_PROJECTION
+  MAP_PROJECTION_TYPE = "POLAR STEREOGRAPHIC"
+  A_AXIS_RADIUS = 1737.4 <km>
+  B_AXIS_RADIUS = 1737.4 <km>
+  C_AXIS_RADIUS = 1737.4 <km>
+  CENTER_LATITUDE = -90.0 <deg>
+  CENTER_LONGITUDE = 0.0 <deg>
+  MAP_SCALE = 0.1 <km/pixel>
+  MAP_RESOLUTION = 303.2 <px/deg>
+  LINE_PROJECTION_OFFSET = 7.5
+  SAMPLE_PROJECTION_OFFSET = 7.5
+  LINE_FIRST_PIXEL = 1
+  LINE_LAST_PIXEL = 16
+  SAMPLE_FIRST_PIXEL = 1
+  SAMPLE_LAST_PIXEL = 16
+  MAP_PROJECTION_ROTATION = 0.0
+  PROJECTION_LATITUDE_TYPE = "PLANETOCENTRIC"
+  POSITIVE_LONGITUDE_DIRECTION = EAST
+  COORDINATE_SYSTEM_NAME = "MEAN_EARTH"
+END_OBJECT = IMAGE_MAP_PROJECTION
+""",
+        encoding="utf-8",
+    )
+    meta = cross_validate_pds_label_with_geotiff(lbl, tif)
+    assert meta.map_scale_m == pytest.approx(100.0)
+    assert meta.line_projection_offset == pytest.approx(7.5)
+    assert meta.sample_projection_offset == pytest.approx(7.5)
+    assert meta.projection_latitude_type == "PLANETOCENTRIC"
+
+    # Reject MISSING_CONSTANT conflict vs GeoTIFF nodata
+    bad_missing = tmp_path / "bad_missing.lbl"
+    bad_missing.write_text(
+        lbl.read_text(encoding="utf-8").replace(
+            "MISSING_CONSTANT = -9999.0", "MISSING_CONSTANT = -32768.0"
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(PdsLabelError, match="NoData mismatch"):
+        cross_validate_pds_label_with_geotiff(bad_missing, tif)
+
+    # Reject PLANETOGRAPHIC latitude type and offset conflicts
+    bad_offset = tmp_path / "bad_offset.lbl"
+    bad_offset.write_text(
+        lbl.read_text(encoding="utf-8").replace(
+            "SAMPLE_PROJECTION_OFFSET = 7.5", "SAMPLE_PROJECTION_OFFSET = 500.0"
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(PdsLabelError, match="PROJECTION_OFFSET"):
+        cross_validate_pds_label_with_geotiff(bad_offset, tif)

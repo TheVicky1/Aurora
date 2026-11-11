@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from simulator.data_validation.manifests import OriginClass, RedistributionTier
+from simulator.data_validation.models import BandRole
 from simulator.geodesy import ObserverBodyFixedState, observer_body_fixed_state
 from simulator.horizon.engine import HorizonEngine
 from simulator.horizon.models import HorizonProfileResult, HorizonRequest
@@ -23,6 +24,7 @@ from simulator.terrain_adapter.real_store import (
     RealRasterSourceSpec,
     RealTerrainIntegrityError,
     VerifiedRealRasterSession,
+    validate_product_governance,
 )
 from simulator.terrain_adapter.service import (
     SyntheticHorizonCalculationError,
@@ -51,6 +53,7 @@ class _RequestValidationOnlyProvider:
     """Unreachable provider used strictly to run HorizonEngine request validation before I/O."""
 
     def samples_for_ray(self, *_: object) -> object:
+        """Fail if request validation ever attempts terrain sampling before opening a lease."""
         raise AssertionError("HorizonRequest validation must execute before terrain session open.")
 
 
@@ -73,6 +76,9 @@ class OrderedSourceProvenance:
     ldec_policy: str | None = None
     ldec_checksum_sha256: str | None = None
     effres_checksum_sha256: str | None = None
+    uncertainty_checksum_sha256: str | None = None
+    companion_redistribution_tiers: tuple[RedistributionTier, ...] = ()
+    companion_origin_classes: tuple[OriginClass, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         """Serialize source provenance metadata into a JSON-safe, path-free dictionary."""
@@ -92,6 +98,11 @@ class OrderedSourceProvenance:
             "ldec_policy": self.ldec_policy,
             "ldec_checksum_sha256": self.ldec_checksum_sha256,
             "effres_checksum_sha256": self.effres_checksum_sha256,
+            "uncertainty_checksum_sha256": self.uncertainty_checksum_sha256,
+            "companion_redistribution_tiers": [
+                tier.value for tier in self.companion_redistribution_tiers
+            ],
+            "companion_origin_classes": [origin.value for origin in self.companion_origin_classes],
         }
 
 
@@ -126,6 +137,13 @@ def compute_bundle_digest_sha256(
                 "ldec_policy": item.ldec_policy,
                 "ldec_checksum_sha256": item.ldec_checksum_sha256,
                 "effres_checksum_sha256": item.effres_checksum_sha256,
+                "uncertainty_checksum_sha256": item.uncertainty_checksum_sha256,
+                "companion_redistribution_tiers": [
+                    tier.value for tier in item.companion_redistribution_tiers
+                ],
+                "companion_origin_classes": [
+                    origin.value for origin in item.companion_origin_classes
+                ],
             }
             for item in ordered_sources
         ],
@@ -139,15 +157,20 @@ def aggregate_redistribution_tier(
 ) -> tuple[RedistributionTier, bool]:
     """Derive strictest G2 redistribution tier and public-export eligibility.
 
-    Per G2-DEC-001 and G2-DEC-003 Option A, if any contributing source is PGDA or
-    otherwise restricted (`PRIVATE_RESEARCH_ONLY`, `BLOCKED`, `CONDITIONAL_REVIEW`),
-    downstream derived products cannot claim `PUBLIC_ALLOWED`.
+    Per G2-DEC-001 and G2-DEC-003 Option A, if any contributing source or
+    configured companion layer is PGDA or otherwise restricted
+    (`PRIVATE_RESEARCH_ONLY`, `BLOCKED`, `CONDITIONAL`), downstream derived
+    products cannot claim `PUBLIC_ALLOWED`.
     """
     if not ordered_sources:
         return RedistributionTier.BLOCKED, False
     tiers = {src.redistribution_tier for src in ordered_sources}
+    origins = {src.origin_class for src in ordered_sources}
+    for src in ordered_sources:
+        tiers.update(src.companion_redistribution_tiers)
+        origins.update(src.companion_origin_classes)
     if RedistributionTier.BLOCKED in tiers or any(
-        src.origin_class is not OriginClass.NASA_SOLE for src in ordered_sources
+        origin is not OriginClass.NASA_SOLE for origin in origins
     ):
         return RedistributionTier.BLOCKED, False
     if RedistributionTier.PRIVATE_RESEARCH_ONLY in tiers:
@@ -177,6 +200,7 @@ class RealTerrainProvenanceReceipt:
     sha256_check_count: int
     multiscale_transitions: int = 0
     ldec_zero_support_samples: int = 0
+    ldec_nodata_samples: int = 0
     ldec_feathered_samples: int = 0
     observer_body_fixed_frame: str = "MOON_ME"
 
@@ -220,6 +244,7 @@ class RealTerrainProvenanceReceipt:
             "sha256_check_count": self.sha256_check_count,
             "multiscale_transitions": self.multiscale_transitions,
             "ldec_zero_support_samples": self.ldec_zero_support_samples,
+            "ldec_nodata_samples": self.ldec_nodata_samples,
             "ldec_feathered_samples": self.ldec_feathered_samples,
             "observer_body_fixed_frame": self.observer_body_fixed_frame,
         }
@@ -248,6 +273,7 @@ class RealHorizonApplicationService:
         tile_size: int = 256,
         max_cached_tiles: int = 32,
     ) -> None:
+        """Configure snapshot lease mode, sampling policy, and tile cache bounds."""
         self._snapshot_mode = snapshot_mode
         self._trusted_root = trusted_root
         self._temporary_parent = temporary_parent
@@ -259,6 +285,7 @@ class RealHorizonApplicationService:
 
     @staticmethod
     def validate_request(request: HorizonRequest) -> None:
+        """Validate `request` against `HorizonEngine` invariants before opening terrain files."""
         HorizonEngine(_RequestValidationOnlyProvider())._validate_request(request)
 
     def calculate(
@@ -269,7 +296,39 @@ class RealHorizonApplicationService:
         engine_factory: Callable[[RealRasterTerrainProvider], HorizonEngine] = HorizonEngine,
     ) -> RealHorizonCalculation:
         """Validate request, open a verified lease once, evaluate horizon, and clean up safely."""
-        self.validate_request(request)
+        return self.calculate_many((request,), source_spec, engine_factory=engine_factory)[0]
+
+    def calculate_many(
+        self,
+        requests: Sequence[HorizonRequest],
+        source_spec: RealRasterSourceSpec,
+        *,
+        engine_factory: Callable[[RealRasterTerrainProvider], HorizonEngine] = HorizonEngine,
+    ) -> tuple[RealHorizonCalculation, ...]:
+        """Validate all requests, hold ONE verified session open for the batch, and verify."""
+        if not requests:
+            return ()
+        for request in requests:
+            self.validate_request(request)
+
+        if source_spec.band_role is not BandRole.ELEVATION:
+            raise RealTerrainIntegrityError(
+                "RealHorizonApplicationService requires BandRole.ELEVATION, "
+                f"got '{source_spec.band_role.value}'."
+            )
+        rule = validate_product_governance(
+            source_spec.product_identifier,
+            source_spec.origin_class,
+            source_spec.redistribution_tier,
+            allow_synthetic_unspecified=source_spec.allow_synthetic_unspecified,
+            source_filename=source_spec.raster_path.name,
+            band_role=source_spec.band_role,
+        )
+        if rule is not None and not rule.is_elevation_product:
+            raise RealTerrainIntegrityError(
+                f"Product '{source_spec.product_identifier}' is not an elevation DEM product."
+            )
+
         session = VerifiedRealRasterSession(
             source_spec,
             mode=self._snapshot_mode,
@@ -280,8 +339,8 @@ class RealHorizonApplicationService:
         provider: RealRasterTerrainProvider | None = None
         cleanup_errors: list[BaseException] = []
         calc_error: BaseException | None = None
-        profile: HorizonProfileResult | None = None
-        receipt: RealTerrainProvenanceReceipt | None = None
+        batch_runs: list[tuple[HorizonProfileResult, bool, int, int]] = []
+        results: tuple[RealHorizonCalculation, ...] = ()
 
         try:
             session.open()
@@ -293,45 +352,58 @@ class RealHorizonApplicationService:
                 max_cached_tiles=self._max_cached_tiles,
             )
             calc_engine = engine_factory(provider)
-            profile = calc_engine.calculate(request)
+            for request in requests:
+                hits_before = provider.tile_cache_hits
+                misses_before = provider.tile_cache_misses
+                valid_before = provider.sample_count - provider.nodata_count
+                profile = calc_engine.calculate(request)
+                hits_delta = provider.tile_cache_hits - hits_before
+                misses_delta = provider.tile_cache_misses - misses_before
+                used_in_profile = (provider.sample_count - provider.nodata_count) > valid_before
+                batch_runs.append((profile, used_in_profile, hits_delta, misses_delta))
+
             session.verify_unchanged_before_commit()
 
-            src_entry = OrderedSourceProvenance(
-                source_id=source_spec.source_id,
-                product_identifier=source_spec.product_identifier,
-                dataset_checksum_sha256=session.dataset_checksum_sha256,
-                origin_class=source_spec.origin_class,
-                redistribution_tier=source_spec.redistribution_tier,
-                native_resolution_m=provider.native_resolution_m,
-                elevation_uncertainty_m=source_spec.elevation_uncertainty_m,
-                role="primary",
-                used_in_profile=(provider.sample_count > provider.nodata_count),
-            )
-            ordered = (src_entry,)
-            tier, public_allowed = aggregate_redistribution_tier(ordered)
-            bundle_digest = compute_bundle_digest_sha256(
-                ordered,
-                crs_status=session.crs_params.status.value,
-                sampling_mode=self._sampling_mode.value,
-                seam_blend_mode="SINGLE_SOURCE",
-                boundary_edge_policy=self._boundary_edge_policy.value,
-            )
-            receipt = RealTerrainProvenanceReceipt(
-                bundle_digest_sha256=bundle_digest,
-                ordered_sources=ordered,
-                redistribution_tier=tier,
-                public_export_allowed=public_allowed,
-                crs_status=session.crs_params.status.value,
-                crs_provisional=session.crs_params.provisional,
-                sampling_mode=self._sampling_mode.value,
-                seam_blend_mode="SINGLE_SOURCE",
-                tile_cache_hits=provider.tile_cache_hits,
-                tile_cache_misses=provider.tile_cache_misses,
-                open_count=session.open_count,
-                sha256_check_count=session.sha256_check_count,
-                multiscale_transitions=0,
-                observer_body_fixed_frame="MOON_ME",
-            )
+            built: list[RealHorizonCalculation] = []
+            for profile, used_in_profile, hits_delta, misses_delta in batch_runs:
+                src_entry = OrderedSourceProvenance(
+                    source_id=source_spec.source_id,
+                    product_identifier=source_spec.product_identifier,
+                    dataset_checksum_sha256=session.dataset_checksum_sha256,
+                    origin_class=source_spec.origin_class,
+                    redistribution_tier=source_spec.redistribution_tier,
+                    native_resolution_m=provider.native_resolution_m,
+                    elevation_uncertainty_m=source_spec.elevation_uncertainty_m,
+                    role="primary",
+                    used_in_profile=used_in_profile,
+                )
+                ordered = (src_entry,)
+                tier, public_allowed = aggregate_redistribution_tier(ordered)
+                bundle_digest = compute_bundle_digest_sha256(
+                    ordered,
+                    crs_status=session.crs_params.status.value,
+                    sampling_mode=self._sampling_mode.value,
+                    seam_blend_mode="SINGLE_SOURCE",
+                    boundary_edge_policy=self._boundary_edge_policy.value,
+                )
+                receipt = RealTerrainProvenanceReceipt(
+                    bundle_digest_sha256=bundle_digest,
+                    ordered_sources=ordered,
+                    redistribution_tier=tier,
+                    public_export_allowed=public_allowed,
+                    crs_status=session.crs_params.status.value,
+                    crs_provisional=session.crs_params.provisional,
+                    sampling_mode=self._sampling_mode.value,
+                    seam_blend_mode="SINGLE_SOURCE",
+                    tile_cache_hits=hits_delta,
+                    tile_cache_misses=misses_delta,
+                    open_count=session.open_count,
+                    sha256_check_count=session.sha256_check_count,
+                    multiscale_transitions=0,
+                    observer_body_fixed_frame="MOON_ME",
+                )
+                built.append(RealHorizonCalculation(profile=profile, provenance=receipt))
+            results = tuple(built)
         except BaseException as error:
             calc_error = error
         finally:
@@ -353,11 +425,11 @@ class RealHorizonApplicationService:
             raise calc_error
         if cleanup_errors:
             raise RealTerrainIntegrityError(f"Real terrain cleanup failure: {cleanup_errors[0]}")
-        if profile is None or receipt is None:
+        if len(results) != len(requests):
             raise RealTerrainIntegrityError(
-                "Calculation finished without producing result or receipt."
+                "Calculation finished without producing results and receipts for full batch."
             )
-        return RealHorizonCalculation(profile=profile, provenance=receipt)
+        return results
 
 
 def build_g4_observer_handoff(request: HorizonRequest) -> ObserverBodyFixedState:
@@ -401,11 +473,10 @@ class RealBundleBatchServiceAdapter:
         self._temporary_parent = temporary_parent
         self._verify_sha256_on_open = verify_sha256_on_open
 
-    def calculate_with_receipt(
-        self, *, manifest_id: str, request: HorizonRequest
-    ) -> RealHorizonCalculation:
-        """Execute a registered real/multi-scale terrain bundle returning M2-compatible receipts."""
-        RealHorizonApplicationService.validate_request(request)
+    def _resolve_target(
+        self, manifest_id: str
+    ) -> RealRasterSourceSpec | Sequence[MultiScaleLayerConfig]:
+        """Resolve `manifest_id` against the trusted G3 bundle registry fail-closed."""
         if manifest_id not in self._registry:
             raise SyntheticHorizonCalculationError(
                 SyntheticHorizonFailure(
@@ -416,22 +487,25 @@ class RealBundleBatchServiceAdapter:
                     False,
                 )
             )
-        target = self._registry[manifest_id]
-        try:
-            if isinstance(target, RealRasterSourceSpec):
-                return self._single_service.calculate(request, target)
-            from simulator.terrain_adapter.multiscale import MultiScaleHorizonApplicationService
+        return self._registry[manifest_id]
 
-            ms_svc = self._multiscale_service or MultiScaleHorizonApplicationService(
-                policy=self._policy,
-                sampling_mode=self._sampling_mode,
-                snapshot_mode=self._snapshot_mode,
-                trusted_root=self._trusted_root,
-                temporary_parent=self._temporary_parent,
-                verify_sha256_on_open=self._verify_sha256_on_open,
-            )
-            return ms_svc.calculate(request, target)
-        except RealTerrainIntegrityError:
+    def _multiscale_service_instance(self) -> MultiScaleHorizonApplicationService:
+        """Return configured or default `MultiScaleHorizonApplicationService` instance."""
+        from simulator.terrain_adapter.multiscale import MultiScaleHorizonApplicationService
+
+        return self._multiscale_service or MultiScaleHorizonApplicationService(
+            policy=self._policy,
+            sampling_mode=self._sampling_mode,
+            snapshot_mode=self._snapshot_mode,
+            trusted_root=self._trusted_root,
+            temporary_parent=self._temporary_parent,
+            verify_sha256_on_open=self._verify_sha256_on_open,
+        )
+
+    @staticmethod
+    def _raise_mapped_batch_error(error: BaseException) -> None:
+        """Translate internal real-terrain exceptions to M1 batch calculation failures."""
+        if isinstance(error, RealTerrainIntegrityError):
             raise SyntheticHorizonCalculationError(
                 SyntheticHorizonFailure(
                     SyntheticHorizonFailureCategory.DATASET_INTEGRITY_FAILURE,
@@ -441,7 +515,7 @@ class RealBundleBatchServiceAdapter:
                     False,
                 )
             ) from None
-        except RealHorizonCancellationError:
+        if isinstance(error, RealHorizonCancellationError):
             raise SyntheticHorizonCalculationError(
                 SyntheticHorizonFailure(
                     SyntheticHorizonFailureCategory.CANCELLATION,
@@ -451,7 +525,7 @@ class RealBundleBatchServiceAdapter:
                     False,
                 )
             ) from None
-        except RealHorizonTransientError:
+        if isinstance(error, RealHorizonTransientError):
             raise SyntheticHorizonCalculationError(
                 SyntheticHorizonFailure(
                     SyntheticHorizonFailureCategory.TRANSIENT_EXECUTION_FAILURE,
@@ -461,13 +535,35 @@ class RealBundleBatchServiceAdapter:
                     True,
                 )
             ) from None
-        except Exception:
-            raise SyntheticHorizonCalculationError(
-                SyntheticHorizonFailure(
-                    SyntheticHorizonFailureCategory.CANDIDATE_EXECUTION_FAILURE,
-                    SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
-                    "M1_CANDIDATE_EXECUTION_FAILURE",
-                    "real terrain candidate calculation failed",
-                    False,
-                )
-            ) from None
+        raise SyntheticHorizonCalculationError(
+            SyntheticHorizonFailure(
+                SyntheticHorizonFailureCategory.CANDIDATE_EXECUTION_FAILURE,
+                SyntheticHorizonFailureScope.CANDIDATE_LOCAL,
+                "M1_CANDIDATE_EXECUTION_FAILURE",
+                "real terrain candidate calculation failed",
+                False,
+            )
+        ) from None
+
+    def calculate_with_receipt(
+        self, *, manifest_id: str, request: HorizonRequest
+    ) -> RealHorizonCalculation:
+        """Execute a registered real/multi-scale terrain bundle returning M2-compatible receipts."""
+        return self.calculate_many(manifest_id=manifest_id, requests=(request,))[0]
+
+    def calculate_many(
+        self, *, manifest_id: str, requests: Sequence[HorizonRequest]
+    ) -> tuple[RealHorizonCalculation, ...]:
+        """Execute a batch under ONE verified single-source or multi-scale session lease."""
+        for request in requests:
+            RealHorizonApplicationService.validate_request(request)
+        target = self._resolve_target(manifest_id)
+        if not requests:
+            return ()
+        try:
+            if isinstance(target, RealRasterSourceSpec):
+                return self._single_service.calculate_many(requests, target)
+            return self._multiscale_service_instance().calculate_many(requests, target)
+        except Exception as error:
+            self._raise_mapped_batch_error(error)
+            raise  # unreachable; keeps static analyzers satisfied

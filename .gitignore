@@ -18,6 +18,7 @@ data/raw/**
 data/snapshots/**
 data/normalized/**
 data/derived/**
+data/verified/**
 data/runtime/**
 data/kernels/**
 data/scratch/**

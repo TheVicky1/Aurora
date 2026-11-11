@@ -163,7 +163,7 @@ def test_multiscale_catalog_blocks_clones_and_pgda81_latitude_envelope(tmp_path:
         tmp_path / "dem.tif", np.full((16, 16), -500.0, dtype=np.float32), pixel_size_m=50.0
     )
     for blocked_id in ("PGDA-78-CLONES", "SLDEM2015", "WAC_GLD100"):
-        with pytest.raises(RealTerrainIntegrityError, match="excluded/blocked"):
+        with pytest.raises(RealTerrainIntegrityError, match="excluded/blocked|blocked G2-DEC-005"):
             MultiScaleLayerConfig(
                 _make_spec(
                     "bad",
@@ -333,8 +333,12 @@ def test_ldec_zero_support_fallback_and_effres_propagation(tmp_path: Path) -> No
                 res_m=5.0,
             ),
             tier=TerrainTier.TIER_1_NEAR_FIELD,
-            ldec_spec=RealRasterSourceSpec("ldec", ldec_path, sha256_file(ldec_path)),
-            effres_spec=RealRasterSourceSpec("eff", eff_path, sha256_file(eff_path)),
+            ldec_spec=RealRasterSourceSpec(
+                "ldec", ldec_path, sha256_file(ldec_path), product_identifier="PGDA-78-5M"
+            ),
+            effres_spec=RealRasterSourceSpec(
+                "eff", eff_path, sha256_file(eff_path), product_identifier="PGDA-78-5M"
+            ),
             ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
         ),
         MultiScaleLayerConfig(
@@ -356,11 +360,13 @@ def test_ldec_zero_support_fallback_and_effres_propagation(tmp_path: Path) -> No
             sampling_interval_m=100.0,
         )
         assert sup.samples[0].source_id == "fine-with-ldec"
-        assert sup.samples[0].native_resolution_m == pytest.approx(12.5)
+        assert sup.samples[0].native_resolution_m == pytest.approx(5.0)
+        assert sup.samples[0].effective_resolution_m == pytest.approx(12.5)
         # Beyond 150m LDEC==0 rejects fine layer -> switches deterministically to coarse-fallback
         assert any(s.source_id == "coarse-fallback" for s in sup.samples[1:])
         receipt = ms.build_provenance_receipt()
         assert receipt.ldec_zero_support_samples > 0
+        assert receipt.ldec_nodata_samples == 0
         # NEAREST sampling preserves integer LDEC counts without bilinear artifacts.
         assert receipt.ldec_feathered_samples == 0
         assert receipt.to_dict()["ldec_zero_support_samples"] == receipt.ldec_zero_support_samples
@@ -411,7 +417,9 @@ def test_multiscale_open_cleans_up_primary_when_companion_fails_and_digest_track
 
     monkeypatch.setattr(VerifiedRealRasterSession, "close", tracked_close)
     bad_eff_path = tmp_path / "missing_eff.tif"
-    bad_eff_spec = RealRasterSourceSpec("eff-missing", bad_eff_path)
+    bad_eff_spec = RealRasterSourceSpec(
+        "eff-missing", bad_eff_path, product_identifier="PGDA-78-5M"
+    )
     broken_provider = MultiScaleTerrainRayProvider(
         [
             MultiScaleLayerConfig(
@@ -423,7 +431,12 @@ def test_multiscale_open_cleans_up_primary_when_companion_fails_and_digest_track
                     res_m=5.0,
                 ),
                 tier=TerrainTier.TIER_1_NEAR_FIELD,
-                ldec_spec=RealRasterSourceSpec("ldec-cleanup", ldec_path, sha256_file(ldec_path)),
+                ldec_spec=RealRasterSourceSpec(
+                    "ldec-cleanup",
+                    ldec_path,
+                    sha256_file(ldec_path),
+                    product_identifier="PGDA-78-5M",
+                ),
                 effres_spec=bad_eff_spec,
             )
         ]
@@ -450,8 +463,12 @@ def test_multiscale_open_cleans_up_primary_when_companion_fails_and_digest_track
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
         res_m=5.0,
     )
-    ldec_spec = RealRasterSourceSpec("ldec-dig", ldec_path, sha256_file(ldec_path))
-    eff_spec = RealRasterSourceSpec("eff-dig", eff_path, sha256_file(eff_path))
+    ldec_spec = RealRasterSourceSpec(
+        "ldec-dig", ldec_path, sha256_file(ldec_path), product_identifier="PGDA-78-5M"
+    )
+    eff_spec = RealRasterSourceSpec(
+        "eff-dig", eff_path, sha256_file(eff_path), product_identifier="PGDA-78-5M"
+    )
 
     base_res = MultiScaleHorizonApplicationService().calculate(
         req,
@@ -501,7 +518,10 @@ def test_multiscale_open_cleans_up_primary_when_companion_fails_and_digest_track
                 max_distance_m=400.0,
                 ldec_spec=ldec_spec,
                 effres_spec=RealRasterSourceSpec(
-                    "eff-dig", eff_alt_path, sha256_file(eff_alt_path)
+                    "eff-dig",
+                    eff_alt_path,
+                    sha256_file(eff_alt_path),
+                    product_identifier="PGDA-78-5M",
                 ),
                 ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
             )
@@ -547,3 +567,266 @@ def test_multiscale_open_cleans_up_primary_when_companion_fails_and_digest_track
         diff_annulus.provenance.bundle_digest_sha256,
     }
     assert len(digests) == 6
+
+
+def test_uncertainty_companion_propagation_blending_and_companion_clones_rejection(
+    tmp_path: Path,
+) -> None:
+    import math
+
+    fine_path = _write_polar_dem(
+        tmp_path / "fine_unc.tif",
+        np.full((32, 32), -1000.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    unc_fine_path = _write_polar_dem(
+        tmp_path / "unc_fine.tif",
+        np.full((32, 32), 1.2, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    coarse_path = _write_polar_dem(
+        tmp_path / "coarse_unc.tif",
+        np.full((32, 32), -1002.0, dtype=np.float32),
+        origin_x=-1600.0,
+        origin_y=1600.0,
+        pixel_size_m=100.0,
+    )
+    unc_coarse_path = _write_polar_dem(
+        tmp_path / "unc_coarse.tif",
+        np.full((32, 32), 2.8, dtype=np.float32),
+        origin_x=-1600.0,
+        origin_y=1600.0,
+        pixel_size_m=100.0,
+    )
+
+    fine_spec = _make_spec(
+        "fine-unc",
+        fine_path,
+        product_id="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=5.0,
+    )
+    coarse_spec = _make_spec(
+        "coarse-unc",
+        coarse_path,
+        product_id="PGDA-90-40M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=40.0,
+    )
+    unc_fine_spec = _make_spec(
+        "fine-toterr",
+        unc_fine_path,
+        product_id="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=5.0,
+    )
+    unc_coarse_spec = _make_spec(
+        "coarse-toterr",
+        unc_coarse_path,
+        product_id="PGDA-90-40M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=40.0,
+    )
+
+    # Blocked/non-NASA companion product (e.g. PGDA-78-CLONES) must fail at spec construction.
+    with pytest.raises(RealTerrainIntegrityError):
+        _make_spec(
+            "bad-clones",
+            unc_fine_path,
+            product_id="PGDA-78-CLONES",
+            redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+            res_m=5.0,
+        )
+
+    blend_policy = MultiScaleSeamPolicy(
+        tier1_max_distance_m=500.0,
+        tier2_max_distance_m=1000.0,
+        seam_blend_mode=SeamBlendMode.CONDITIONAL_COSINE_ANNULUS,
+        blend_annulus_width_m=200.0,
+        max_blend_step_m=5.0,
+    )
+    layers = [
+        MultiScaleLayerConfig(
+            fine_spec,
+            tier=TerrainTier.TIER_1_NEAR_FIELD,
+            max_distance_m=500.0,
+            uncertainty_spec=unc_fine_spec,
+        ),
+        MultiScaleLayerConfig(
+            coarse_spec,
+            tier=TerrainTier.TIER_2_MID_FIELD,
+            max_distance_m=1000.0,
+            uncertainty_spec=unc_coarse_spec,
+        ),
+    ]
+    with MultiScaleTerrainRayProvider(layers, policy=blend_policy) as ms:
+        sup = ms.samples_for_ray(
+            LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-1000.0),
+            azimuth_deg=0.0,
+            maximum_distance_m=700.0,
+            sampling_interval_m=100.0,
+        )
+        # Pure fine sample at d=100m
+        assert sup.samples[0].elevation_uncertainty_m == pytest.approx(1.2)
+        assert sup.samples[0].native_resolution_m == pytest.approx(5.0)
+        assert sup.samples[0].effective_resolution_m is None
+        # Blended sample at d=400m (w = 0.5) propagates conservative RSS uncertainty
+        sample_400 = [s for s in sup.samples if s.distance_m == pytest.approx(400.0)][0]
+        assert sample_400.elevation_uncertainty_m == pytest.approx(math.hypot(0.5 * 1.2, 0.5 * 2.8))
+        # Pure coarse sample at d=600m
+        sample_600 = [s for s in sup.samples if s.distance_m == pytest.approx(600.0)][0]
+        assert sample_600.elevation_uncertainty_m == pytest.approx(2.8)
+        receipt = ms.build_provenance_receipt()
+        assert receipt.ordered_sources[0].uncertainty_checksum_sha256 == sha256_file(unc_fine_path)
+        assert receipt.ordered_sources[0].to_dict()["uncertainty_checksum_sha256"] == sha256_file(
+            unc_fine_path
+        )
+
+
+def test_ldec_nodata_distinct_from_zero_support_and_feathered_zone(tmp_path: Path) -> None:
+    fine_path = _write_polar_dem(
+        tmp_path / "fine_mix.tif",
+        np.full((32, 32), -900.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    # Row mapping at 50m pixels, origin_y=800 (centers at 775 - 50*r):
+    # y=100 falls across rows 13..14 (feathered 1.5), y=200 across rows 11..12 (zero 0.0),
+    # y=300 across rows 9..10 (NoData -9999.0).
+    ldec_arr = np.full((32, 32), 4.0, dtype=np.float32)
+    ldec_arr[13:15, :] = 1.5
+    ldec_arr[11:13, :] = 0.0
+    ldec_arr[9:11, :] = -9999.0
+    ldec_path = _write_polar_dem(
+        tmp_path / "ldec_mix.tif",
+        ldec_arr,
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    fallback_path = _write_polar_dem(
+        tmp_path / "fallback_mix.tif",
+        np.full((32, 32), -950.0, dtype=np.float32),
+        origin_x=-1600.0,
+        origin_y=1600.0,
+        pixel_size_m=100.0,
+    )
+
+    layers = [
+        MultiScaleLayerConfig(
+            _make_spec(
+                "fine-mix",
+                fine_path,
+                product_id="PGDA-78-5M",
+                redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+                res_m=5.0,
+            ),
+            tier=TerrainTier.TIER_1_NEAR_FIELD,
+            ldec_spec=RealRasterSourceSpec(
+                "ldec-mix", ldec_path, sha256_file(ldec_path), product_identifier="PGDA-78-5M"
+            ),
+            ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
+        ),
+        MultiScaleLayerConfig(
+            _make_spec(
+                "coarse-mix",
+                fallback_path,
+                product_id="PGDA-90-40M",
+                redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+                res_m=40.0,
+            ),
+            tier=TerrainTier.TIER_2_MID_FIELD,
+        ),
+    ]
+    with MultiScaleTerrainRayProvider(layers) as ms:
+        sup = ms.samples_for_ray(
+            LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-900.0),
+            azimuth_deg=0.0,
+            maximum_distance_m=300.0,
+            sampling_interval_m=100.0,
+        )
+        # d=100m hits LDEC=1.5 (feathered), d=200m (0) and d=300m (NoData) fallback
+        assert sup.samples[0].source_id == "fine-mix"
+        assert sup.samples[1].source_id == "coarse-mix"
+        assert sup.samples[2].source_id == "coarse-mix"
+        receipt = ms.build_provenance_receipt()
+        assert receipt.ldec_feathered_samples >= 1
+        assert receipt.ldec_zero_support_samples >= 1
+        assert receipt.ldec_nodata_samples >= 1
+        assert receipt.to_dict()["ldec_nodata_samples"] == receipt.ldec_nodata_samples
+
+
+def test_real_bundle_batch_adapter_calculate_many_single_open_lease(tmp_path: Path) -> None:
+    from simulator.terrain_adapter import RealBundleBatchServiceAdapter
+
+    fine_path = _write_polar_dem(
+        tmp_path / "batch_fine.tif",
+        np.full((32, 32), -900.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    coarse_path = _write_polar_dem(
+        tmp_path / "batch_coarse.tif",
+        np.full((32, 32), -910.0, dtype=np.float32),
+        origin_x=-1600.0,
+        origin_y=1600.0,
+        pixel_size_m=100.0,
+    )
+    fine_spec = _make_spec(
+        "batch-fine",
+        fine_path,
+        product_id="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=5.0,
+    )
+    coarse_spec = _make_spec(
+        "batch-coarse",
+        coarse_path,
+        product_id="PGDA-90-40M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=40.0,
+    )
+    adapter = RealBundleBatchServiceAdapter(
+        {
+            "single-bundle": fine_spec,
+            "multi-bundle": [
+                MultiScaleLayerConfig(
+                    fine_spec, tier=TerrainTier.TIER_1_NEAR_FIELD, max_distance_m=300.0
+                ),
+                MultiScaleLayerConfig(
+                    coarse_spec, tier=TerrainTier.TIER_2_MID_FIELD, max_distance_m=600.0
+                ),
+            ],
+        }
+    )
+    reqs = tuple(
+        HorizonRequest(
+            observer=LunarCoordinate(
+                latitude_deg=-89.99, longitude_deg=float(i * 45), elevation_datum_m=-900.0
+            ),
+            observer_height_m=2.0,
+            azimuths_deg=(0.0, 90.0),
+            maximum_distance_m=500.0,
+            sampling_interval_m=100.0,
+        )
+        for i in range(3)
+    )
+    single_batch = adapter.calculate_many(manifest_id="single-bundle", requests=reqs)
+    assert len(single_batch) == 3
+    assert all(item.provenance.open_count == 1 for item in single_batch)
+    assert adapter.calculate_many(manifest_id="single-bundle", requests=()) == ()
+
+    ms_batch = adapter.calculate_many(manifest_id="multi-bundle", requests=reqs)
+    assert len(ms_batch) == 3
+    assert all(item.provenance.open_count == 2 for item in ms_batch)
+    single_ms = adapter.calculate_with_receipt(manifest_id="multi-bundle", request=reqs[0])
+    assert ms_batch[0].provenance.bundle_digest_sha256 == single_ms.provenance.bundle_digest_sha256
+    assert ms_batch[0].profile.directions[0].horizon_angle_deg == pytest.approx(
+        single_ms.profile.directions[0].horizon_angle_deg
+    )

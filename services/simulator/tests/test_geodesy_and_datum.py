@@ -27,6 +27,7 @@ from simulator.geodesy import (
     compare_analytical_vs_proj,
     crs_is_compatible_with_south_pole_me,
     forward_polar_stereographic,
+    independent_polar_stereographic_check,
     inverse_polar_stereographic,
     normalize_longitude_east_deg,
     observer_body_fixed_state,
@@ -181,7 +182,10 @@ def test_variant_b_and_legacy_crs_parsing_and_moon_pa_or_earth_rejection() -> No
         "+proj=stere +lat_0=-90 +lon_0=0 +lat_ts=-90 +x_0=0 +y_0=0 +R=1737400 +units=m +no_defs"
     )
     assert legacy_b90.scale_factor_k0 == pytest.approx(1.0, abs=1e-12)
-    assert crs_is_compatible_with_south_pole_me(legacy_b90.to_rasterio_crs())
+    assert not crs_is_compatible_with_south_pole_me(legacy_b90.to_rasterio_crs())
+    assert crs_is_compatible_with_south_pole_me(
+        legacy_b90.to_rasterio_crs(), allow_unspecified_lunar=True
+    )
 
     for bad in (
         "EPSG:3032",
@@ -248,7 +252,26 @@ def test_pixel_grid_geometry_handles_area_vs_center_tiepoint_explicitly(tmp_path
         ds.write(np.zeros((1, 4, 4), dtype="float32"))
     bounds_report = verify_declared_raster_bounds_against_projection(tif_path)
     assert bounds_report["provisional"] is True
-    assert bounds_report["within_tolerance"] is True
+    assert bounds_report["control_points_supplied"] is False
+    assert bounds_report["evaluation_status"] == "NOT_EVALUATED"
+    assert bounds_report["within_tolerance"] is None
+
+    # External corner control points verify bounds explicitly (EMPIRICALLY_MATCHED).
+    ul_lat, ul_lon = inverse_polar_stereographic(-1000.0, 1000.0)
+    lr_lat, lr_lon = inverse_polar_stereographic(1000.0, -1000.0)
+    verified_bounds = verify_declared_raster_bounds_against_projection(
+        tif_path, expected_corner_lat_lon=((ul_lat, ul_lon), (lr_lat, lr_lon))
+    )
+    assert verified_bounds["control_points_supplied"] is True
+    assert verified_bounds["evaluation_status"] == "PASS"
+    assert verified_bounds["verification_level"] == "EMPIRICALLY_MATCHED"
+    assert verified_bounds["within_tolerance"] is True
+
+    shifted_bounds = verify_declared_raster_bounds_against_projection(
+        tif_path, expected_corner_lat_lon=((-89.0, 0.0), (lr_lat, lr_lon))
+    )
+    assert shifted_bounds["within_tolerance"] is False
+    assert shifted_bounds["evaluation_status"] == "FAIL"
 
 
 def test_ray_point_on_sphere_handles_pole_and_antimeridian_smoothly() -> None:
@@ -327,3 +350,29 @@ def test_geodesy_and_data_validation_cold_imports_do_not_cycle() -> None:
             check=False,
         )
         assert proc.returncode == 0, f"{stmt} failed: {proc.stderr}"
+
+
+def test_independent_conformal_check_and_attested_variant_b_compatibility() -> None:
+    ind = independent_polar_stereographic_check(
+        ((-90.0, 0.0), (-89.5, 45.0), (-85.0, -135.0), (-80.0, 180.0))
+    )
+    assert ind["passed"] is True
+    assert ind["provisional"] is True
+    assert ind["max_radial_error_m"] < 1e-9
+
+    attested_b70_wkt = (
+        'PROJCRS["Moon_ME_VariantB70",'
+        'BASEGEOGCRS["Mean Earth",DATUM["Mean Earth",'
+        'ELLIPSOID["Sphere",1737400,0,LENGTHUNIT["metre",1]]]],'
+        'CONVERSION["Polar Stereographic (variant B)",'
+        'METHOD["Polar Stereographic (variant B)",ID["EPSG",9829]],'
+        'PARAMETER["Latitude of standard parallel",-70],'
+        'PARAMETER["Longitude of origin",0],'
+        'PARAMETER["False easting",0],'
+        'PARAMETER["False northing",0]],'
+        'CS[Cartesian,2],AXIS["E",east],AXIS["N",north],LENGTHUNIT["metre",1]]'
+    )
+    assert crs_is_compatible_with_south_pole_me(attested_b70_wkt, allow_variant_b=True)
+    assert not crs_is_compatible_with_south_pole_me(attested_b70_wkt, allow_variant_b=False)
+    wrong_radius_wkt = attested_b70_wkt.replace("1737400", "1738100")
+    assert not crs_is_compatible_with_south_pole_me(wrong_radius_wkt)

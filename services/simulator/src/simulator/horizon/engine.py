@@ -269,6 +269,8 @@ class HorizonEngine:
             sample_elevation_m = _coordinate_datum_elevation_m(sample.coordinate, "sample")
             if sample.native_resolution_m is not None:
                 _finite_positive(sample.native_resolution_m, "native resolution")
+            if sample.effective_resolution_m is not None:
+                _finite_positive(sample.effective_resolution_m, "effective resolution")
             if sample.elevation_uncertainty_m is not None:
                 _finite_positive(
                     sample.elevation_uncertainty_m,
@@ -358,6 +360,7 @@ class HorizonEngine:
                 if coverage == CoverageState.COMPLETE
                 else "partial terrain support; horizon is provisional"
             ),
+            effective_resolution_m=sample.effective_resolution_m,
         )
 
     def _validate_support(self, support: TerrainRaySupport) -> None:
@@ -450,4 +453,5 @@ class HorizonEngine:
             else len(support.samples),
             missing_intervals=support.missing_intervals,
             diagnostic=diagnostic,
+            effective_resolution_m=None,
         )

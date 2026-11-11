@@ -351,4 +351,36 @@ def validate_manifest(manifest: TerrainDatasetManifest) -> ValidationReport:
                     {"redistribution_tier": manifest.governance.redistribution_tier.value},
                 )
             )
+        from simulator.terrain_adapter.real_store import validate_product_governance
+
+        try:
+            validate_product_governance(
+                manifest.product_identifier,
+                manifest.governance.origin_class,
+                manifest.governance.redistribution_tier,
+                source_filename=manifest.file.storage_reference,
+            )
+            report.add(
+                finding(
+                    "manifest.governance.catalog_rule",
+                    manifest.dataset_id,
+                    "catalog_rule",
+                    ValidationStatus.PASS,
+                    Severity.INFO,
+                    "Manifest product identifier and tier match NASA governance catalog.",
+                    {"product_identifier": manifest.product_identifier},
+                )
+            )
+        except Exception as error:
+            report.add(
+                finding(
+                    "manifest.governance.catalog_rule",
+                    manifest.dataset_id,
+                    "catalog_rule",
+                    ValidationStatus.FAIL,
+                    Severity.CRITICAL,
+                    str(error),
+                    {"product_identifier": manifest.product_identifier},
+                )
+            )
     return report
