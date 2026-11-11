@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["httpx==0.28.1", "pytest==8.3.4", "ruff==0.17.3"]
+dev = ["httpx==0.28.1", "pytest==9.2.0", "ruff==0.17.3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
