@@ -52,6 +52,7 @@ from simulator.candidate_analysis.orchestration import (
     CandidateExecutionStatus,
     CandidateOrchestrationError,
     ExecutionMode,
+    OrderedSourceSummary,
 )
 from simulator.candidate_analysis.validation import (
     CandidateCollectionValidationError,
@@ -74,6 +75,7 @@ __all__ = [
     "CandidateExecutionStatus",
     "CandidateOrchestrationError",
     "ExecutionMode",
+    "OrderedSourceSummary",
     "validate_candidates",
     "BatchEvidenceSummary",
     "BatchFailureSummary",

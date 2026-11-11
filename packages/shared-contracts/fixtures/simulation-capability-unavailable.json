@@ -3,8 +3,9 @@
     "code": "capability_unavailable",
     "message": "Simulation requires a verified SPICE kernel manifest and terrain dataset.",
     "request_coordinate": {
+      "elevation_datum_m": -2500.0,
       "frame": "MOON_ME",
-      "height_m": 2.0,
+      "height_m": 0.0,
       "latitude_deg": -89.5,
       "longitude_deg": 45.0
     }

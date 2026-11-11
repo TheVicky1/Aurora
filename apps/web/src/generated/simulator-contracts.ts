@@ -7,7 +7,14 @@ export type TerrainHorizon = boolean;
 export type UtcValidation = boolean;
 export type Code = "capability_unavailable";
 export type Message = string;
+/**
+ * Authoritative signed elevation (metres) relative to lunar reference radius R_ref = 1,737,400.0 m in MOON_ME.
+ */
+export type ElevationDatumM = number | null;
 export type Frame = "MOON_ME";
+/**
+ * Deprecated legacy non-negative height field (>= 0 m). Prefer signed elevation_datum_m; radial observer mast height belongs in configuration.observer_height_m.
+ */
 export type HeightM = number;
 export type LatitudeDeg = number;
 export type LongitudeDeg = number;
@@ -15,10 +22,20 @@ export type Service = "simulator";
 export type Status = "ok";
 export type Version = string;
 export type EphemerisProvider = "spice";
+/**
+ * Non-negative radial mast/instrument height in metres along the MOON_ME radial zenith unit vector u_hat_Zenith (distinct from surface normal and gravity vertical).
+ */
 export type ObserverHeightM = number;
 export type StepSeconds = number;
 export type TerrainDatasetId = string | null;
+/**
+ * Authoritative signed elevation (metres) relative to lunar reference radius R_ref = 1,737,400.0 m in MOON_ME.
+ */
+export type ElevationDatumM1 = number | null;
 export type Frame1 = "MOON_ME";
+/**
+ * Deprecated legacy non-negative height field (>= 0 m). Prefer signed elevation_datum_m; radial observer mast height belongs in configuration.observer_height_m.
+ */
 export type HeightM1 = number;
 export type LatitudeDeg1 = number;
 export type LongitudeDeg1 = number;
@@ -30,6 +47,9 @@ export type MissionKind = "solar_rover" | "short_lander" | "polar_lander" | "sci
 export type StartTimeUtc = string;
 export type Limitation = string;
 export type EphemerisProvider1 = "spice";
+/**
+ * Non-negative radial mast/instrument height in metres along the MOON_ME radial zenith unit vector u_hat_Zenith (distinct from surface normal and gravity vertical).
+ */
 export type ObserverHeightM1 = number;
 export type StepSeconds1 = number;
 export type TerrainDatasetId1 = string | null;
@@ -79,6 +99,7 @@ export interface CapabilityUnavailableDetail {
  * Planetocentric latitude/positive-east longitude in the Moon_ME frame.
  */
 export interface LunarCoordinate {
+  elevation_datum_m: ElevationDatumM;
   frame: Frame;
   height_m: HeightM;
   latitude_deg: LatitudeDeg;
@@ -108,6 +129,7 @@ export interface SimulationConfiguration {
  * Planetocentric latitude/positive-east longitude in the Moon_ME frame.
  */
 export interface LunarCoordinate1 {
+  elevation_datum_m?: ElevationDatumM1;
   frame?: Frame1;
   height_m?: HeightM1;
   latitude_deg: LatitudeDeg1;

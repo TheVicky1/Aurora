@@ -5,13 +5,24 @@ from enum import Enum
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, Strict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, Strict, field_validator, model_validator
 
+LUNAR_REFERENCE_RADIUS_M = 1_737_400.0
 FiniteNumber = Annotated[float, Strict(), Field(allow_inf_nan=False)]
 StrictInteger = Annotated[int, Strict()]
 LatitudeDegrees = Annotated[FiniteNumber, Field(ge=-90.0, le=90.0)]
 LongitudeDegrees = Annotated[FiniteNumber, Field(ge=-180.0, le=180.0)]
 NonNegativeMeters = Annotated[FiniteNumber, Field(ge=0.0)]
+SignedDatumElevation = Annotated[
+    FiniteNumber,
+    Field(
+        gt=-LUNAR_REFERENCE_RADIUS_M,
+        description=(
+            "Signed terrain or surface elevation in metres relative to the MOON_ME reference "
+            "radius R_ref = 1,737,400.0 m. Negative values are valid when R_ref + elevation > 0."
+        ),
+    ),
+]
 PositiveFiniteNumber = Annotated[FiniteNumber, Field(gt=0.0)]
 
 
@@ -33,8 +44,42 @@ class LunarCoordinate(ContractModel):
 
     latitude_deg: LatitudeDegrees
     longitude_deg: LongitudeDegrees
-    height_m: NonNegativeMeters = 0.0
+    elevation_datum_m: SignedDatumElevation | None = Field(
+        default=None,
+        description=(
+            "Authoritative signed elevation (metres) relative to lunar reference radius "
+            "R_ref = 1,737,400.0 m in MOON_ME."
+        ),
+    )
+    height_m: NonNegativeMeters = Field(
+        default=0.0,
+        description=(
+            "Deprecated legacy non-negative height field (>= 0 m). Prefer signed "
+            "elevation_datum_m; radial observer mast height belongs in "
+            "configuration.observer_height_m."
+        ),
+    )
     frame: Literal["MOON_ME"] = "MOON_ME"
+
+    @model_validator(mode="after")
+    def reject_conflicting_vertical_fields(self) -> "LunarCoordinate":
+        """Prevent silent ambiguity between elevation_datum_m and deprecated height_m."""
+        if (
+            self.elevation_datum_m is not None
+            and self.height_m != 0.0
+            and self.elevation_datum_m != self.height_m
+        ):
+            raise ValueError(
+                "Cannot specify conflicting elevation_datum_m and deprecated height_m; "
+                "use elevation_datum_m."
+            )
+        return self
+
+    def resolved_elevation_datum_m(self) -> float:
+        """Return the effective signed elevation in metres relative to R_ref."""
+        if self.elevation_datum_m is not None:
+            return float(self.elevation_datum_m)
+        return float(self.height_m)
 
 
 class MissionProfile(ContractModel):
@@ -43,7 +88,13 @@ class MissionProfile(ContractModel):
 
 
 class SimulationConfiguration(ContractModel):
-    observer_height_m: NonNegativeMeters = 0.0
+    observer_height_m: NonNegativeMeters = Field(
+        default=0.0,
+        description=(
+            "Non-negative radial mast/instrument height in metres along the MOON_ME radial "
+            "zenith unit vector u_hat_Zenith (distinct from surface normal and gravity vertical)."
+        ),
+    )
     step_seconds: Annotated[StrictInteger, Field(ge=1, le=86_400)] = 300
     terrain_dataset_id: str | None = None
     ephemeris_provider: Literal["spice"] = "spice"

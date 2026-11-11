@@ -96,6 +96,8 @@ class BatchProvenanceSummary(_AggregationModel):
     uniformity_state: ProvenanceUniformityState
     distinct_datasets: tuple[ObservedDatasetProvenance, ...]
     unverified_candidate_ids: tuple[str, ...]
+    redistribution_tier: str | None = None
+    public_export_allowed: bool | None = None
 
     @property
     def is_uniform(self) -> bool:
@@ -206,6 +208,21 @@ class CandidateBatchSummary(_AggregationModel):
         evidence_dict["complete_directions_count"] = self.evidence.complete_directions
         evidence_dict["partial_directions_count"] = self.evidence.partial_directions
 
+        provenance_dict: dict[str, object] = {
+            "configured_manifest_id": self.provenance.configured_manifest_id,
+            "uniformity_state": self.provenance.uniformity_state.value,
+            "distinct_datasets": [
+                item.model_dump(mode="json") for item in self.provenance.distinct_datasets
+            ],
+            "unverified_candidate_ids": list(self.provenance.unverified_candidate_ids),
+            "is_manifest_consistent": self.provenance.is_manifest_consistent,
+            "is_complete": self.provenance.is_complete,
+        }
+        if self.provenance.redistribution_tier is not None:
+            provenance_dict["redistribution_tier"] = self.provenance.redistribution_tier
+        if self.provenance.public_export_allowed is not None:
+            provenance_dict["public_export_allowed"] = self.provenance.public_export_allowed
+
         return {
             "batch_status": self.batch_status,
             "counts": self.counts.model_dump(mode="json"),
@@ -217,16 +234,7 @@ class CandidateBatchSummary(_AggregationModel):
                 "code_counts": [item.model_dump(mode="json") for item in self.failures.code_counts],
                 "records": [item.model_dump(mode="json") for item in self.failures.records],
             },
-            "provenance": {
-                "configured_manifest_id": self.provenance.configured_manifest_id,
-                "uniformity_state": self.provenance.uniformity_state.value,
-                "distinct_datasets": [
-                    item.model_dump(mode="json") for item in self.provenance.distinct_datasets
-                ],
-                "unverified_candidate_ids": list(self.provenance.unverified_candidate_ids),
-                "is_manifest_consistent": self.provenance.is_manifest_consistent,
-                "is_complete": self.provenance.is_complete,
-            },
+            "provenance": provenance_dict,
         }
 
 
@@ -481,11 +489,42 @@ def aggregate_batch_outcomes(
     else:
         uniformity_state = ProvenanceUniformityState.CONFLICTING
 
+    observed_tiers = [
+        outcome.provenance.redistribution_tier
+        for outcome in outcomes
+        if outcome.provenance is not None and outcome.provenance.redistribution_tier is not None
+    ]
+    batch_redistribution_tier: str | None = None
+    batch_public_allowed: bool | None = None
+    if observed_tiers:
+        tier_set = set(observed_tiers)
+        if "BLOCKED" in tier_set:
+            batch_redistribution_tier = "BLOCKED"
+            batch_public_allowed = False
+        elif "PRIVATE_RESEARCH_ONLY" in tier_set:
+            batch_redistribution_tier = "PRIVATE_RESEARCH_ONLY"
+            batch_public_allowed = False
+        elif "CONDITIONAL" in tier_set:
+            batch_redistribution_tier = "CONDITIONAL"
+            batch_public_allowed = False
+        elif tier_set == {"PUBLIC_ALLOWED"} and all(
+            outcome.provenance.public_export_allowed is True
+            for outcome in outcomes
+            if outcome.provenance is not None and outcome.provenance.redistribution_tier is not None
+        ):
+            batch_redistribution_tier = "PUBLIC_ALLOWED"
+            batch_public_allowed = True
+        else:
+            batch_redistribution_tier = "PRIVATE_RESEARCH_ONLY"
+            batch_public_allowed = False
+
     provenance = BatchProvenanceSummary(
         configured_manifest_id=configuration.manifest_id,
         uniformity_state=uniformity_state,
         distinct_datasets=tuple(distinct_datasets),
         unverified_candidate_ids=tuple(unverified_candidates),
+        redistribution_tier=batch_redistribution_tier,
+        public_export_allowed=batch_public_allowed,
     )
 
     return CandidateBatchSummary(

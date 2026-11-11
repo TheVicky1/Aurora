@@ -60,9 +60,12 @@ def test_schema_distinguishes_optional_request_defaults_from_required_response_d
 
     assert "configuration" not in definitions["SimulationRequest-Input"]["required"]
     assert "height_m" not in definitions["LunarCoordinate-Input"].get("required", [])
+    assert "elevation_datum_m" not in definitions["LunarCoordinate-Input"].get("required", [])
     assert {"status", "service", "version"} <= set(definitions["HealthResponse"]["required"])
     assert {"simulation_id", "status"} <= set(definitions["SimulationResult"]["required"])
-    assert {"height_m", "frame"} <= set(definitions["LunarCoordinate-Output"]["required"])
+    assert {"elevation_datum_m", "height_m", "frame"} <= set(
+        definitions["LunarCoordinate-Output"]["required"]
+    )
 
 
 def test_schema_restricts_client_timestamp_strings_to_utc_suffixes() -> None:

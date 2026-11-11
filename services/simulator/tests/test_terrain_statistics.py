@@ -185,8 +185,14 @@ def test_source_resolution_requires_finite_positive_value(resolution: float) -> 
         source(resolution_m=resolution)
 
 
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), -1.0])
-def test_valid_sample_rejects_nonfinite_or_negative_elevation(value: float) -> None:
+@pytest.mark.parametrize("value", [-1.0, -4200.0, -12_000.0, 0.0, 5000.0])
+def test_valid_sample_accepts_signed_datum_elevations_without_global_clamp(value: float) -> None:
+    observation = sample("crater", value)
+    assert observation.elevation_m == value
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -1_737_400.0, -2_000_000.0])
+def test_valid_sample_rejects_nonfinite_or_non_positive_radius_elevation(value: float) -> None:
     with pytest.raises(TerrainStatisticsContractError, match="elevation_m"):
         sample("bad", value)
 

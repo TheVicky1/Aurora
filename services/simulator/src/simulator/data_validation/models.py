@@ -58,6 +58,12 @@ class RasterMetadata:
     nan_fraction: float | None = None
     positive_infinity_count: int | None = None
     negative_infinity_count: int | None = None
+    min_elevation_m: float | None = None
+    max_elevation_m: float | None = None
+    min_physical_radius_m: float | None = None
+    is_cog_compatible: bool = False
+    base_ifd_selected: bool = True
+    file_signature: str = "TIFF"
 
 
 @dataclass(frozen=True)
@@ -71,6 +77,11 @@ class RasterExpectations:
     expected_pixel_registration: PixelRegistration | None = None
     max_nodata_fraction: float | None = None
     required_tags: dict[str, str] = field(default_factory=dict)
+    require_lunar_polar_stereographic: bool = False
+    require_moon_me: bool = False
+    require_tiled: bool = False
+    require_base_ifd: bool = True
+    allow_legacy_variant_b_crs: bool = True
 
 
 @dataclass(frozen=True)
@@ -107,6 +118,7 @@ class ValidationReport:
 
     @property
     def has_errors(self) -> bool:
+        """Return True if any finding failed with ERROR or CRITICAL severity."""
         return any(
             finding.status == ValidationStatus.FAIL
             and finding.severity in {Severity.ERROR, Severity.CRITICAL}

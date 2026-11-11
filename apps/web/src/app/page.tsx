@@ -18,6 +18,7 @@ import {
 type FormValues = {
   latitude: string;
   longitude: string;
+  datumElevation: string;
   height: string;
   localTime: string;
   timeZone: string;
@@ -30,6 +31,7 @@ type FormValues = {
 const initialValues: FormValues = {
   latitude: "-89.5",
   longitude: "45",
+  datumElevation: "",
   height: "0",
   localTime: "2026-11-13T01:30",
   timeZone: "UTC",
@@ -47,6 +49,9 @@ function finiteNumber(value: string, label: string): number {
   return parsed;
 }
 
+/**
+ * Build a validated simulator request payload in the MOON_ME reference frame from resolved UI form values.
+ */
 function buildRequest(values: FormValues, time: TimeResolution): SimulationRequest {
   if (time.kind !== "resolved") {
     throw new Error("Resolve the local time before submitting the request.");
@@ -55,11 +60,16 @@ function buildRequest(values: FormValues, time: TimeResolution): SimulationReque
   if (!Number.isInteger(stepSeconds)) {
     throw new Error("Sampling step must be a whole number of seconds.");
   }
+  const elevationDatumM =
+    values.datumElevation.trim() === ""
+      ? null
+      : finiteNumber(values.datumElevation, "Surface datum elevation");
   const request = {
     coordinate: {
       latitude_deg: finiteNumber(values.latitude, "Latitude"),
       longitude_deg: finiteNumber(values.longitude, "Longitude"),
-      height_m: finiteNumber(values.height, "Observer height"),
+      elevation_datum_m: elevationDatumM,
+      height_m: 0,
       frame: "MOON_ME" as const
     },
     start_time_utc: time.utc,
@@ -160,7 +170,8 @@ export default function MissionConfigurationPage() {
         <fieldset><legend>Moon_ME coordinate</legend>
           <label>Planetocentric latitude (degrees)<input required type="number" min="-90" max="90" step="any" value={values.latitude} onChange={(event) => update("latitude", event.target.value)} /></label>
           <label>Positive-east longitude (degrees)<input required type="number" min="-180" max="180" step="any" value={values.longitude} onChange={(event) => update("longitude", event.target.value)} /></label>
-          <label>Observer height (metres)<input required type="number" min="0" step="any" value={values.height} onChange={(event) => update("height", event.target.value)} /></label>
+          <label>Surface datum elevation (metres, optional)<input type="number" step="any" placeholder="0" value={values.datumElevation} onChange={(event) => update("datumElevation", event.target.value)} /></label>
+          <label>Observer mast height above surface (metres)<input required type="number" min="0" step="any" value={values.height} onChange={(event) => update("height", event.target.value)} /></label>
           <p className="muted">Frame: <code>MOON_ME</code>. The timezone is a planner preference, not a lunar coordinate property.</p>
         </fieldset>
         <fieldset><legend>Local civil time</legend>

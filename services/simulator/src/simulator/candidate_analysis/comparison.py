@@ -740,6 +740,16 @@ def compare_candidate_pair(
             incompatibility_reasons.append(IncompatibilityReason.MANIFEST_IDENTITY_MISMATCH)
         if prov_a.dataset_checksum_sha256 != prov_b.dataset_checksum_sha256:
             incompatibility_reasons.append(IncompatibilityReason.DATASET_CHECKSUM_MISMATCH)
+        elif (
+            prov_a.bundle_digest_sha256 is not None or prov_b.bundle_digest_sha256 is not None
+        ) and prov_a.bundle_digest_sha256 != prov_b.bundle_digest_sha256:
+            incompatibility_reasons.append(IncompatibilityReason.DATASET_CHECKSUM_MISMATCH)
+        elif (prov_a.ordered_sources or prov_b.ordered_sources) and tuple(
+            (s.source_id, s.dataset_checksum_sha256, s.role) for s in prov_a.ordered_sources
+        ) != tuple(
+            (s.source_id, s.dataset_checksum_sha256, s.role) for s in prov_b.ordered_sources
+        ):
+            incompatibility_reasons.append(IncompatibilityReason.DATASET_CHECKSUM_MISMATCH)
 
     # Reference frames
     if profile_a.observer.frame != profile_b.observer.frame:
