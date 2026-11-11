@@ -123,9 +123,9 @@
 
 ---
 
-## 6. Required Implementation Changes for PR #2
+## 6. Historical PR #2 Scoping Baseline *(Implemented on `feat/pr2-empirical-nasa-ingestion` / PR #50)*
 
-*(Items already prepared on `feat/g3-real-data-verification-prep`: `real_data` pytest marker + `readiness.py` non-downloading staging preflight + `test_real_data_verification_gate.py` skeleton. All production code changes below remain scoped cleanly for PR #2 once PR #1 merges and Linux CI passes.)*
+*(Historical Phase 1 scoping record: items originally staged on `feat/g3-real-data-verification-prep` — `real_data` pytest marker + `readiness.py` non-downloading staging preflight + `test_real_data_verification_gate.py` skeleton — together with all production code items below have since been implemented on `feat/pr2-empirical-nasa-ingestion` for PR #50. See `docs/reports/PHASE_2_REAL_DATA_VERIFICATION_REPORT.md` for current status.)*
 
 1. **Acquisition Host, Allowlist, Label & Dual-Fetch Fixes (`acquisition/`):**
    - `guards.py`: Add `pds.lroc.im-ldi.com`, `pds.mcp.nasa.gov`, `pds.nasa.gov`, and `/data/`-restricted `www.lroc.asu.edu` / `lroc.im-ldi.com`; fix `wms.lroc.asu.edu/lroc/view_rdr_product/` rule; add PDS positive path allowlists (`data/lola_gdr/`, `extras/illumination/`, `DATA/SDP/NAC_DTM/`); expand denylist (`browse/lola_gdr`, `gdrvis`, `browinfo`, `sldem`, `/gld100`, `lrolen_`, `lro-l-lend`, `/lend/`, `bistatic`, `atlases/psr`, `selene`, `_0001_err`); enforce soft-404 check even when `expect_binary_raster=False` and add zip/tar symlink + CRC + compression-ratio guards.

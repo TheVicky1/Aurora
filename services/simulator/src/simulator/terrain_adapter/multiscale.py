@@ -86,19 +86,50 @@ class MultiScaleLayerConfig:
     ldec_policy: LdecSupportPolicy = LdecSupportPolicy.FLAG_INTERPOLATED_ONLY
 
     def __post_init__(self) -> None:
-        """Validate layer product governance and positive finite max_distance_m."""
-        for candidate_spec in (
-            self.spec,
-            self.ldec_spec,
-            self.effres_spec,
-            self.uncertainty_spec,
-        ):
-            if candidate_spec is not None:
-                validate_product_governance(
-                    candidate_spec.product_identifier,
-                    candidate_spec.origin_class,
-                    candidate_spec.redistribution_tier,
+        """Validate layer product governance, band roles, and positive finite max_distance_m."""
+        if self.spec.band_role is not BandRole.ELEVATION:
+            raise RealTerrainIntegrityError(
+                "MultiScaleLayerConfig primary spec must use BandRole.ELEVATION, "
+                f"got '{self.spec.band_role.value}'."
+            )
+        primary_rule = validate_product_governance(
+            self.spec.product_identifier,
+            self.spec.origin_class,
+            self.spec.redistribution_tier,
+            allow_synthetic_unspecified=self.spec.allow_synthetic_unspecified,
+            source_filename=self.spec.raster_path.name,
+            band_role=self.spec.band_role,
+        )
+        if primary_rule is not None and not primary_rule.is_elevation_product:
+            raise RealTerrainIntegrityError(
+                f"MultiScaleLayerConfig primary product '{self.spec.product_identifier}' "
+                "is not an elevation DEM product."
+            )
+        companion_specs = (
+            (BandRole.LDEC, self.ldec_spec),
+            (BandRole.EFFRES, self.effres_spec),
+            (BandRole.UNCERTAINTY, self.uncertainty_spec),
+        )
+        for expected_role, candidate_spec in companion_specs:
+            if candidate_spec is None:
+                continue
+            if candidate_spec.band_role not in {
+                expected_role,
+                BandRole.ELEVATION,
+                BandRole.UNSPECIFIED,
+            }:
+                raise RealTerrainIntegrityError(
+                    f"Companion '{candidate_spec.source_id}' has incompatible band_role "
+                    f"'{candidate_spec.band_role.value}' for {expected_role.value} slot."
                 )
+            validate_product_governance(
+                candidate_spec.product_identifier,
+                candidate_spec.origin_class,
+                candidate_spec.redistribution_tier,
+                allow_synthetic_unspecified=candidate_spec.allow_synthetic_unspecified,
+                source_filename=candidate_spec.raster_path.name,
+                band_role=candidate_spec.band_role,
+            )
         if self.max_distance_m is not None and (
             not math.isfinite(self.max_distance_m) or self.max_distance_m <= 0.0
         ):
@@ -276,15 +307,93 @@ class MultiScaleTerrainRayProvider:
     def policy(self) -> MultiScaleSeamPolicy:
         return self._policy
 
+    def _verify_companion_geometry(
+        self,
+        primary_session: VerifiedRealRasterSession,
+        companion_session: VerifiedRealRasterSession,
+        *,
+        companion_role: str,
+        companion_source_id: str,
+    ) -> None:
+        """Require companion LDEC/EFFRES/uncertainty grids to match primary DEM geometry."""
+        pri_grid = primary_session.grid
+        cmp_grid = companion_session.grid
+        if (pri_grid.width, pri_grid.height) != (cmp_grid.width, cmp_grid.height):
+            raise RealTerrainIntegrityError(
+                f"Companion '{companion_source_id}' ({companion_role}) dimensions "
+                f"({cmp_grid.width}x{cmp_grid.height}) do not match primary layer "
+                f"({pri_grid.width}x{pri_grid.height})."
+            )
+        if pri_grid.pixel_registration != cmp_grid.pixel_registration:
+            raise RealTerrainIntegrityError(
+                f"Companion '{companion_source_id}' ({companion_role}) pixel registration "
+                f"({cmp_grid.pixel_registration.value}) differs from primary layer "
+                f"({pri_grid.pixel_registration.value})."
+            )
+        pri_t = pri_grid.transform
+        cmp_t = cmp_grid.transform
+        for attr in ("a", "b", "c", "d", "e", "f"):
+            if not math.isclose(
+                float(getattr(pri_t, attr)),
+                float(getattr(cmp_t, attr)),
+                rel_tol=1e-7,
+                abs_tol=1e-6,
+            ):
+                raise RealTerrainIntegrityError(
+                    f"Companion '{companion_source_id}' ({companion_role}) affine transform "
+                    "does not match primary DEM grid."
+                )
+        pri_crs = primary_session.crs_params
+        cmp_crs = companion_session.crs_params
+        if (
+            pri_crs.hemisphere != cmp_crs.hemisphere
+            or pri_crs.frame_kind != cmp_crs.frame_kind
+            or not math.isclose(
+                pri_crs.latitude_of_origin_deg, cmp_crs.latitude_of_origin_deg, abs_tol=1e-6
+            )
+            or not math.isclose(
+                pri_crs.central_meridian_deg, cmp_crs.central_meridian_deg, abs_tol=1e-6
+            )
+            or not math.isclose(
+                pri_crs.scale_factor_k0, cmp_crs.scale_factor_k0, rel_tol=1e-9, abs_tol=1e-9
+            )
+            or not math.isclose(pri_crs.false_easting_m, cmp_crs.false_easting_m, abs_tol=1e-6)
+            or not math.isclose(pri_crs.false_northing_m, cmp_crs.false_northing_m, abs_tol=1e-6)
+            or not math.isclose(pri_crs.radius_m, cmp_crs.radius_m, abs_tol=1e-3)
+        ):
+            raise RealTerrainIntegrityError(
+                f"Companion '{companion_source_id}' ({companion_role}) CRS parameters "
+                "do not match primary DEM CRS."
+            )
+
     def _open_single_session(
         self,
         spec: RealRasterSourceSpec,
         *,
         sampling_mode_override: SamplingMode | None = None,
-        band_role: BandRole = BandRole.ELEVATION,
+        companion_role: BandRole | None = None,
     ) -> tuple[VerifiedRealRasterSession, RealRasterTerrainProvider]:
         """Open one verified raster session and paired tile-cached provider cleanly."""
-        effective_spec = replace(spec, band_role=band_role) if spec.band_role != band_role else spec
+        if companion_role is None:
+            if spec.band_role is not BandRole.ELEVATION:
+                raise RealTerrainIntegrityError(
+                    f"Primary layer '{spec.source_id}' must use BandRole.ELEVATION, "
+                    f"got '{spec.band_role.value}'."
+                )
+            effective_spec = spec
+            active_role = spec.band_role
+        else:
+            if spec.band_role not in {companion_role, BandRole.ELEVATION, BandRole.UNSPECIFIED}:
+                raise RealTerrainIntegrityError(
+                    f"Companion '{spec.source_id}' band_role '{spec.band_role.value}' "
+                    f"conflicts with slot '{companion_role.value}'."
+                )
+            active_role = companion_role
+            effective_spec = (
+                replace(spec, band_role=companion_role)
+                if spec.band_role != companion_role
+                else spec
+            )
         session = VerifiedRealRasterSession(
             effective_spec,
             mode=self._snapshot_mode,
@@ -304,7 +413,7 @@ class MultiScaleTerrainRayProvider:
                 boundary_edge_policy=self._boundary_edge_policy,
                 tile_size=self._tile_size,
                 max_cached_tiles=self._max_cached_tiles,
-                band_role=band_role,
+                band_role=active_role,
             )
         except BaseException:
             try:
@@ -320,11 +429,22 @@ class MultiScaleTerrainRayProvider:
             raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider cannot be reopened.")
         try:
             for cfg in self._configs:
+                if cfg.spec.band_role is not BandRole.ELEVATION:
+                    raise RealTerrainIntegrityError(
+                        f"Primary layer '{cfg.spec.source_id}' must use BandRole.ELEVATION."
+                    )
                 rule = validate_product_governance(
                     cfg.spec.product_identifier,
                     cfg.spec.origin_class,
                     cfg.spec.redistribution_tier,
+                    allow_synthetic_unspecified=cfg.spec.allow_synthetic_unspecified,
+                    source_filename=cfg.spec.raster_path.name,
+                    band_role=cfg.spec.band_role,
                 )
+                if rule is not None and not rule.is_elevation_product:
+                    raise RealTerrainIntegrityError(
+                        f"Product '{cfg.spec.product_identifier}' is not an elevation DEM product."
+                    )
                 layer_sessions: list[VerifiedRealRasterSession] = []
                 try:
                     session, provider = self._open_single_session(cfg.spec)
@@ -341,27 +461,45 @@ class MultiScaleTerrainRayProvider:
                         ldec_session, ldec_provider = self._open_single_session(
                             cfg.ldec_spec,
                             sampling_mode_override=SamplingMode.NEAREST,
-                            band_role=BandRole.LDEC,
+                            companion_role=BandRole.LDEC,
                         )
                         layer_sessions.append(ldec_session)
+                        self._verify_companion_geometry(
+                            session,
+                            ldec_session,
+                            companion_role="ldec",
+                            companion_source_id=cfg.ldec_spec.source_id,
+                        )
                     effres_session = None
                     effres_provider = None
                     if cfg.effres_spec is not None:
                         effres_session, effres_provider = self._open_single_session(
                             cfg.effres_spec,
                             sampling_mode_override=SamplingMode.NEAREST,
-                            band_role=BandRole.EFFRES,
+                            companion_role=BandRole.EFFRES,
                         )
                         layer_sessions.append(effres_session)
+                        self._verify_companion_geometry(
+                            session,
+                            effres_session,
+                            companion_role="effres",
+                            companion_source_id=cfg.effres_spec.source_id,
+                        )
                     uncertainty_session = None
                     uncertainty_provider = None
                     if cfg.uncertainty_spec is not None:
                         uncertainty_session, uncertainty_provider = self._open_single_session(
                             cfg.uncertainty_spec,
                             sampling_mode_override=SamplingMode.NEAREST,
-                            band_role=BandRole.UNCERTAINTY,
+                            companion_role=BandRole.UNCERTAINTY,
                         )
                         layer_sessions.append(uncertainty_session)
+                        self._verify_companion_geometry(
+                            session,
+                            uncertainty_session,
+                            companion_role="uncertainty",
+                            companion_source_id=cfg.uncertainty_spec.source_id,
+                        )
 
                     self._runtimes.append(
                         _OpenedLayerRuntime(
@@ -603,14 +741,23 @@ class MultiScaleTerrainRayProvider:
                                 rt.provider.native_resolution_m,
                                 coarse_rt.provider.native_resolution_m,
                             )
-                            if eff_res is not None and c_eff_res is not None:
-                                chosen_eff_res = max(eff_res, c_eff_res)
+                            if w >= 1.0:
+                                chosen_eff_res = eff_res
+                                chosen_unc = unc_m
+                            elif w <= 0.0:
+                                chosen_eff_res = c_eff_res
+                                chosen_unc = c_unc_m
                             else:
-                                chosen_eff_res = eff_res if eff_res is not None else c_eff_res
-                            if unc_m is not None and c_unc_m is not None:
-                                chosen_unc = math.hypot(w * unc_m, (1.0 - w) * c_unc_m)
-                            else:
-                                chosen_unc = unc_m if unc_m is not None else c_unc_m
+                                chosen_eff_res = (
+                                    max(eff_res, c_eff_res)
+                                    if (eff_res is not None and c_eff_res is not None)
+                                    else None
+                                )
+                                chosen_unc = (
+                                    math.hypot(w * unc_m, (1.0 - w) * c_unc_m)
+                                    if (unc_m is not None and c_unc_m is not None)
+                                    else None
+                                )
                             chosen_source_id = (
                                 f"{rt.provider.source_id}+{coarse_rt.provider.source_id}"
                             )
@@ -694,24 +841,41 @@ class MultiScaleTerrainRayProvider:
             ordered_source_ids=used_source_ids,
         )
 
-    def build_provenance_receipt(self) -> RealTerrainProvenanceReceipt:
-        """Construct path-free multi-source bundle provenance after verified computation."""
+    def _snapshot_counters(self) -> tuple[int, tuple[tuple[int, int, int, int, int, int], ...]]:
+        """Capture transition count and per-layer cumulative counters for per-request deltas."""
+        return (
+            len(self._transitions),
+            tuple(
+                (
+                    rt.used_samples,
+                    rt.provider.tile_cache_hits,
+                    rt.provider.tile_cache_misses,
+                    rt.ldec_zero_hits,
+                    rt.ldec_nodata_hits,
+                    rt.ldec_feathered_hits,
+                )
+                for rt in self._runtimes
+            ),
+        )
+
+    def _build_receipt_from_counts(
+        self,
+        *,
+        used_flags: tuple[bool, ...],
+        total_hits: int,
+        total_misses: int,
+        transitions_count: int,
+        total_ldec_zero: int,
+        total_ldec_nodata: int,
+        total_ldec_feathered: int,
+    ) -> RealTerrainProvenanceReceipt:
+        """Build a path-free multi-source provenance receipt from explicit counters."""
         ordered: list[OrderedSourceProvenance] = []
-        total_hits = 0
-        total_misses = 0
         total_opens = 0
         total_hashes = 0
-        total_ldec_zero = 0
-        total_ldec_nodata = 0
-        total_ldec_feathered = 0
-        for rt in self._runtimes:
-            total_hits += rt.provider.tile_cache_hits
-            total_misses += rt.provider.tile_cache_misses
+        for rt, used in zip(self._runtimes, used_flags, strict=True):
             total_opens += rt.session.open_count
             total_hashes += rt.session.sha256_check_count
-            total_ldec_zero += rt.ldec_zero_hits
-            total_ldec_nodata += rt.ldec_nodata_hits
-            total_ldec_feathered += rt.ldec_feathered_hits
             min_lat, max_lat = rt.resolved_latitude_bounds()
             ordered.append(
                 OrderedSourceProvenance(
@@ -723,7 +887,7 @@ class MultiScaleTerrainRayProvider:
                     native_resolution_m=rt.provider.native_resolution_m,
                     elevation_uncertainty_m=rt.config.spec.elevation_uncertainty_m,
                     role=f"tier_{int(rt.config.tier)}",
-                    used_in_profile=rt.used_samples > 0,
+                    used_in_profile=used,
                     effective_max_distance_m=rt.effective_max_distance_m,
                     min_latitude_deg=min_lat,
                     max_latitude_deg=max_lat,
@@ -772,11 +936,54 @@ class MultiScaleTerrainRayProvider:
             tile_cache_misses=total_misses,
             open_count=total_opens,
             sha256_check_count=total_hashes,
-            multiscale_transitions=len(self._transitions),
+            multiscale_transitions=transitions_count,
             ldec_zero_support_samples=total_ldec_zero,
             ldec_nodata_samples=total_ldec_nodata,
             ldec_feathered_samples=total_ldec_feathered,
             observer_body_fixed_frame="MOON_ME",
+        )
+
+    def build_provenance_receipt(self) -> RealTerrainProvenanceReceipt:
+        """Construct cumulative path-free multi-source bundle provenance after computation."""
+        return self._build_receipt_from_counts(
+            used_flags=tuple(rt.used_samples > 0 for rt in self._runtimes),
+            total_hits=sum(rt.provider.tile_cache_hits for rt in self._runtimes),
+            total_misses=sum(rt.provider.tile_cache_misses for rt in self._runtimes),
+            transitions_count=len(self._transitions),
+            total_ldec_zero=sum(rt.ldec_zero_hits for rt in self._runtimes),
+            total_ldec_nodata=sum(rt.ldec_nodata_hits for rt in self._runtimes),
+            total_ldec_feathered=sum(rt.ldec_feathered_hits for rt in self._runtimes),
+        )
+
+    def build_delta_provenance_receipt(
+        self,
+        before: tuple[int, tuple[tuple[int, int, int, int, int, int], ...]],
+        after: tuple[int, tuple[tuple[int, int, int, int, int, int], ...]],
+    ) -> RealTerrainProvenanceReceipt:
+        """Construct per-request provenance receipt from before/after counter snapshots."""
+        trans_before, stats_before = before
+        trans_after, stats_after = after
+        used_flags: list[bool] = []
+        total_hits = 0
+        total_misses = 0
+        total_ldec_zero = 0
+        total_ldec_nodata = 0
+        total_ldec_feathered = 0
+        for b, a in zip(stats_before, stats_after, strict=True):
+            used_flags.append((a[0] - b[0]) > 0)
+            total_hits += a[1] - b[1]
+            total_misses += a[2] - b[2]
+            total_ldec_zero += a[3] - b[3]
+            total_ldec_nodata += a[4] - b[4]
+            total_ldec_feathered += a[5] - b[5]
+        return self._build_receipt_from_counts(
+            used_flags=tuple(used_flags),
+            total_hits=total_hits,
+            total_misses=total_misses,
+            transitions_count=trans_after - trans_before,
+            total_ldec_zero=total_ldec_zero,
+            total_ldec_nodata=total_ldec_nodata,
+            total_ldec_feathered=total_ldec_feathered,
         )
 
 
@@ -846,15 +1053,27 @@ class MultiScaleHorizonApplicationService:
         )
         calc_error: BaseException | None = None
         cleanup_errors: list[BaseException] = []
-        profiles: list[HorizonProfileResult] = []
-        receipt: RealTerrainProvenanceReceipt | None = None
+        per_request_runs: list[
+            tuple[
+                HorizonProfileResult,
+                tuple[int, tuple[tuple[int, int, int, int, int, int], ...]],
+                tuple[int, tuple[tuple[int, int, int, int, int, int], ...]],
+            ]
+        ] = []
+        receipts: list[RealTerrainProvenanceReceipt] = []
         try:
             ms_provider.open()
             engine = engine_factory(ms_provider)
             for request in requests:
-                profiles.append(engine.calculate(request))
+                before = ms_provider._snapshot_counters()
+                profile = engine.calculate(request)
+                after = ms_provider._snapshot_counters()
+                per_request_runs.append((profile, before, after))
             ms_provider.verify_all_unchanged_before_commit()
-            receipt = ms_provider.build_provenance_receipt()
+            receipts = [
+                ms_provider.build_delta_provenance_receipt(before, after)
+                for _, before, after in per_request_runs
+            ]
         except BaseException as error:
             calc_error = error
         finally:
@@ -872,10 +1091,11 @@ class MultiScaleHorizonApplicationService:
             raise calc_error
         if cleanup_errors:
             raise RealTerrainIntegrityError(f"Multi-scale cleanup failed: {cleanup_errors[0]}")
-        if len(profiles) != len(requests) or receipt is None:
+        if len(per_request_runs) != len(requests) or len(receipts) != len(requests):
             raise RealTerrainIntegrityError(
                 "Multi-scale execution failed to yield profile/receipt."
             )
         return tuple(
-            RealHorizonCalculation(profile=profile, provenance=receipt) for profile in profiles
+            RealHorizonCalculation(profile=profile, provenance=receipt)
+            for (profile, _, _), receipt in zip(per_request_runs, receipts, strict=True)
         )

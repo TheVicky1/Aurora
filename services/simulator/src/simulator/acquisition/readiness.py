@@ -166,7 +166,7 @@ def default_data_root(repo_root: Path | None = None, env: Mapping[str, str] | No
     override = source.get("AURORA_DATA_ROOT", "").strip()
     if override:
         return Path(override).resolve()
-    root = Path(__file__).resolve().parents[4] if repo_root is None else repo_root.resolve()
+    root = Path(__file__).resolve().parents[5] if repo_root is None else repo_root.resolve()
     return root / "data"
 
 

@@ -135,14 +135,15 @@ def test_downloader_fail_closed_soft404_lfs_and_http_206_resume(tmp_path: Path) 
     assert not dest.exists()
 
     # Deceptive Git-LFS text with application/octet-stream rejected after magic check
+    lfs_bytes = b"version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 10\n"
     lfs_transport = _MockTransport(
         lambda url, _r: HttpStreamResponse(
             200,
             url,
             (url,),
             "application/octet-stream",
-            60,
-            iter([b"version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 10\n"]),
+            len(lfs_bytes),
+            iter([lfs_bytes]),
         )
     )
     with pytest.raises(AcquisitionGovernanceError, match="non-TIFF"):
@@ -482,7 +483,7 @@ def test_urllib_transport_redirect_hop_guard_blocks_before_connect(
 def test_pds3_km_per_pixel_offsets_and_missing_constant_cross_validation(tmp_path: Path) -> None:
     tif = _write_sample_tif(tmp_path / "nac_like.tif")
     lbl = tmp_path / "nac_like.lbl"
-    # _write_sample_tif uses 16x16 at 100 m/px (= 0.1 km/px), origin (-800, 800) => offset 8.5
+    # _write_sample_tif uses 16x16 at 100 m/px (= 0.1 km/px), origin (-800, 800) => offset 7.5
     lbl.write_text(
         """
 DATA_SET_ID = "LRO-L-LROC-5-RDR-V1.0"
@@ -503,8 +504,8 @@ OBJECT = IMAGE_MAP_PROJECTION
   CENTER_LONGITUDE = 0.0 <deg>
   MAP_SCALE = 0.1 <km/pixel>
   MAP_RESOLUTION = 303.2 <px/deg>
-  LINE_PROJECTION_OFFSET = 8.5
-  SAMPLE_PROJECTION_OFFSET = 8.5
+  LINE_PROJECTION_OFFSET = 7.5
+  SAMPLE_PROJECTION_OFFSET = 7.5
   LINE_FIRST_PIXEL = 1
   LINE_LAST_PIXEL = 16
   SAMPLE_FIRST_PIXEL = 1
@@ -519,8 +520,8 @@ END_OBJECT = IMAGE_MAP_PROJECTION
     )
     meta = cross_validate_pds_label_with_geotiff(lbl, tif)
     assert meta.map_scale_m == pytest.approx(100.0)
-    assert meta.line_projection_offset == pytest.approx(8.5)
-    assert meta.sample_projection_offset == pytest.approx(8.5)
+    assert meta.line_projection_offset == pytest.approx(7.5)
+    assert meta.sample_projection_offset == pytest.approx(7.5)
     assert meta.projection_latitude_type == "PLANETOCENTRIC"
 
     # Reject MISSING_CONSTANT conflict vs GeoTIFF nodata
@@ -538,7 +539,7 @@ END_OBJECT = IMAGE_MAP_PROJECTION
     bad_offset = tmp_path / "bad_offset.lbl"
     bad_offset.write_text(
         lbl.read_text(encoding="utf-8").replace(
-            "SAMPLE_PROJECTION_OFFSET = 8.5", "SAMPLE_PROJECTION_OFFSET = 500.0"
+            "SAMPLE_PROJECTION_OFFSET = 7.5", "SAMPLE_PROJECTION_OFFSET = 500.0"
         ),
         encoding="utf-8",
     )

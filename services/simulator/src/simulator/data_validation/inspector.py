@@ -344,9 +344,18 @@ def inspect_raster(
                 dataset.bounds.right,
                 dataset.bounds.top,
             )
-            tiled = bool(dataset.profile.get("tiled", False))
+            tiled_flag = bool(dataset.profile.get("tiled", False))
             overview_count = len(dataset.overviews(1)) if dataset.count else 0
             block_shapes = tuple((int(row), int(col)) for row, col in dataset.block_shapes)
+            # GDAL's COG driver emits a single-block stripped IFD (tiled=False)
+            # with LAYOUT=COG when the entire raster fits inside one block (e.g. 512x512).
+            single_block_cog = bool(
+                img_tags.get("LAYOUT", "").upper() == "COG"
+                and block_shapes
+                and dataset.width <= block_shapes[0][1]
+                and dataset.height <= block_shapes[0][0]
+            )
+            tiled = tiled_flag or single_block_cog
             needs_overviews = bool(
                 block_shapes
                 and (dataset.width > block_shapes[0][1] or dataset.height > block_shapes[0][0])

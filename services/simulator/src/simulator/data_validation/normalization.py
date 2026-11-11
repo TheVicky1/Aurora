@@ -148,6 +148,10 @@ def normalize_raster_to_cog(
             OVERVIEWS="IGNORE_EXISTING",
             RESAMPLING=resampling_mode,
         )
+        if sha256_file(source_path).lower() != observed_src_sha.lower():
+            raise NormalizationError(
+                f"Source raster '{source_path.name}' changed during COG normalization."
+            )
         cog_tmp.replace(output_path)
     finally:
         stage_tmp.unlink(missing_ok=True)

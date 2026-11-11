@@ -191,8 +191,8 @@ def _inspect_content_violation(
     ):
         return f"prohibited compressed archive magic header: {relative}"
 
-    if head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) and not (
-        relative.startswith("docs/") or relative.startswith("assets/")
+    if head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) and not relative.startswith(
+        "docs/assets/"
     ):
         return f"prohibited binary image raster outside docs/assets: {relative}"
 
@@ -212,8 +212,11 @@ def _inspect_content_violation(
     )
     if suffix in {".json", ".jsonl", ".csv"} and path.stat().st_size <= effective_scan_cap:
         text = path.read_text(encoding="utf-8", errors="ignore")
-        if is_manifest_directory(relative) and any(key in text for key in _DERIVED_PAYLOAD_KEYS):
-            return f"prohibited derived scientific array inside data/manifests/: {relative}"
+        if any(key in text for key in _DERIVED_PAYLOAD_KEYS):
+            if is_manifest_directory(relative):
+                return f"prohibited derived scientific array inside data/manifests/: {relative}"
+            if relative.casefold().startswith("data/"):
+                return f"prohibited derived scientific array inside data/: {relative}"
         if (
             relative.startswith("data/")
             or not relative.startswith(("docs/", "packages/", "services/simulator/tests/"))

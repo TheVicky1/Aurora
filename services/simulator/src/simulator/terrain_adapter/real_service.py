@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from simulator.data_validation.manifests import OriginClass, RedistributionTier
+from simulator.data_validation.models import BandRole
 from simulator.geodesy import ObserverBodyFixedState, observer_body_fixed_state
 from simulator.horizon.engine import HorizonEngine
 from simulator.horizon.models import HorizonProfileResult, HorizonRequest
@@ -23,6 +24,7 @@ from simulator.terrain_adapter.real_store import (
     RealRasterSourceSpec,
     RealTerrainIntegrityError,
     VerifiedRealRasterSession,
+    validate_product_governance,
 )
 from simulator.terrain_adapter.service import (
     SyntheticHorizonCalculationError,
@@ -288,6 +290,24 @@ class RealHorizonApplicationService:
             return ()
         for request in requests:
             self.validate_request(request)
+
+        if source_spec.band_role is not BandRole.ELEVATION:
+            raise RealTerrainIntegrityError(
+                "RealHorizonApplicationService requires BandRole.ELEVATION, "
+                f"got '{source_spec.band_role.value}'."
+            )
+        rule = validate_product_governance(
+            source_spec.product_identifier,
+            source_spec.origin_class,
+            source_spec.redistribution_tier,
+            allow_synthetic_unspecified=source_spec.allow_synthetic_unspecified,
+            source_filename=source_spec.raster_path.name,
+            band_role=source_spec.band_role,
+        )
+        if rule is not None and not rule.is_elevation_product:
+            raise RealTerrainIntegrityError(
+                f"Product '{source_spec.product_identifier}' is not an elevation DEM product."
+            )
 
         session = VerifiedRealRasterSession(
             source_spec,

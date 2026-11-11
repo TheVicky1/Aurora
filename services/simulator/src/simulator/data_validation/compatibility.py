@@ -534,7 +534,7 @@ def validate_multiscale_overlap(
             coarse_valid_fraction=coarse_frac,
         )
 
-    min_required = min(min_valid_overlap_samples, evaluated)
+    min_required = min_valid_overlap_samples
     if len(diffs) < min_required:
         return MultiscaleOverlapDiagnostics(
             status=MultiscaleOverlapStatus.NO_OVERLAP,

@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 from simulator.acquisition.guards import (
     MAX_REDIRECT_HOPS,
     AcquisitionGovernanceError,
+    _parse_content_range,
     ensure_safe_contained_target,
     validate_acquisition_url,
     validate_http_response_preflight,
@@ -136,6 +137,7 @@ class UrllibHttpTransport:
         last_error: BaseException | None = None
         response: Any = None
         for attempt in range(self._max_retries + 1):
+            redirect_hops[:] = [validated_url]
             try:
                 req = urllib.request.Request(validated_url, headers=headers, method="GET")
                 response = opener.open(req, timeout=self._timeout_seconds)
@@ -202,6 +204,7 @@ def inspect_and_validate_payload(
     expected_format: str | None = None,
     max_expanded_bytes: int = 256 * 1024 * 1024,
     staging_root: Path | None = None,
+    target_filename: str | Path | None = None,
 ) -> str:
     """Verify binary signature, header format, and archive safety without blind execution."""
     import gzip
@@ -219,7 +222,11 @@ def inspect_and_validate_payload(
             f"Deceptive/invalid payload signature rejected: {error}"
         ) from error
 
-    logical_path = path.with_suffix("") if path.suffix.lower() == ".part" else path
+    if target_filename is not None:
+        logical_path = Path(target_filename)
+    else:
+        logical_name = re.sub(r"\.part(?:\.[ab])?$", "", path.name, flags=re.IGNORECASE)
+        logical_path = path.with_name(logical_name)
     suffixes = "".join(part.lower() for part in logical_path.suffixes[-2:])
     suffix = logical_path.suffix.lower()
     if expected_format is not None:
@@ -425,9 +432,19 @@ def inspect_and_validate_payload(
                                 )
                     if member_count == 0:
                         raise AcquisitionGovernanceError("Empty TGZ archive rejected.")
+                while True:
+                    tail = gz_stream.read(65_536)
+                    if not tail:
+                        break
+                    streamed_total += len(tail)
+                    if streamed_total > max_expanded_bytes:
+                        raise AcquisitionGovernanceError(
+                            f"Expanded TGZ stream exceeds limit {max_expanded_bytes} B."
+                        )
         except (
             tarfile.TarError,
             gzip.BadGzipFile,
+            zlib.error,
             OSError,
             EOFError,
             ValueError,
@@ -684,6 +701,23 @@ class ControlledNasaDownloader:
                 out_fh.write(chunk)
                 written += len(chunk)
 
+        received = written - effective_resume
+        if response.content_length is not None and received != response.content_length:
+            part_path.unlink(missing_ok=True)
+            raise AcquisitionGovernanceError(
+                f"Transferred payload size {received} B does not equal HTTP Content-Length "
+                f"{response.content_length} B."
+            )
+        if response.status_code == 206 and response.content_range is not None:
+            range_start, range_end, range_total = _parse_content_range(response.content_range)
+            expected_slice = (range_end - range_start) + 1
+            if received != expected_slice or written != range_total:
+                part_path.unlink(missing_ok=True)
+                raise AcquisitionGovernanceError(
+                    f"Resumed HTTP 206 byte counts (received={received}, total={written}) "
+                    f"do not match Content-Range '{response.content_range}'."
+                )
+
         if request.expected_bytes is not None and written != request.expected_bytes:
             part_path.unlink(missing_ok=True)
             raise AcquisitionGovernanceError(
@@ -698,6 +732,7 @@ class ControlledNasaDownloader:
                 expected_format=request.expected_format,
                 max_expanded_bytes=request.max_expanded_archive_bytes,
                 staging_root=request.destination_path.parent,
+                target_filename=request.destination_path.name,
             )
         except AcquisitionGovernanceError:
             part_path.unlink(missing_ok=True)

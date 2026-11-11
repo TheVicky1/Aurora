@@ -474,7 +474,11 @@ def test_stage_g_16_area_offline_verification_matrix(area_id: str, tmp_path: Pat
         arr = np.full((8, 8), -32768, dtype=np.int16)
         tif = _write_gate_tif(tmp_path / "i16.tif", arr, nodata=-32768, dtype="int16")
         spec = RealRasterSourceSpec(
-            "i16-nodata", tif, sha256_file(tif), product_identifier="PGDA-69-60M-PSR"
+            "i16-nodata",
+            tif,
+            sha256_file(tif),
+            product_identifier="PGDA-69-60M-PSR",
+            band_role=BandRole.MASK,
         )
         with VerifiedRealRasterSession(
             spec,
@@ -846,7 +850,9 @@ def test_real_data_e2e_staged_pipeline_when_approved() -> None:
     _, _ = _require_ready_stage("baseline-control", BASELINE_CONTROL_SAMPLE_EXPECTATIONS)
     report = require_valid_staged_groups(
         ("baseline-control", "stage1-site01", "stage2-pgda90-80m", "stage3-pgda90-240m"),
+        data_root=raw_root.parent,
         raw_root=raw_root,
+        receipt_path=(raw_root.parent / "manifests" / "staging_receipt.json"),
         check_multiscale_overlap=True,
     )
     assert report.passed

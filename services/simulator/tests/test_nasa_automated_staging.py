@@ -148,8 +148,8 @@ def _make_pds3_lbl_bytes(*, lines: int = 16, line_samples: int = 16, scale_m: fl
         f"  MAP_SCALE = {km_per_px} <km/pixel>\n"
         '  POSITIVE_LONGITUDE_DIRECTION = "EAST"\n'
         '  PROJECTION_LATITUDE_TYPE = "PLANETOCENTRIC"\n'
-        f"  LINE_PROJECTION_OFFSET = {half_span_px}\n"
-        f"  SAMPLE_PROJECTION_OFFSET = {half_span_px}\n"
+        f"  LINE_PROJECTION_OFFSET = {half_span_px - 0.5}\n"
+        f"  SAMPLE_PROJECTION_OFFSET = {half_span_px - 0.5}\n"
         "  LINE_FIRST_PIXEL = 1\n"
         f"  LINE_LAST_PIXEL = {lines}\n"
         "  SAMPLE_FIRST_PIXEL = 1\n"

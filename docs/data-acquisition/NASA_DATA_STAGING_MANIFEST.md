@@ -156,7 +156,7 @@ All commands run from `services/simulator` with `PYTHONPATH=src`:
    ```
 2. **Pre-Pipeline Staging Validation (Runs Before Any Real-Data Simulation or `pytest -m real_data`):**
    ```powershell
-   uv run python -m simulator.acquisition.staging validate --groups baseline-control stage1-site01 stage2-pgda90-80m stage3-pgda90-240m
+   uv run python -m simulator.acquisition.staging validate --groups baseline-control stage1-site01 stage2-pgda90-80m stage3-pgda90-240m --receipt ../../data/manifests/staging_receipt.json
    ```
    Verifies:
    - File presence and containment inside `data/raw/` / `data/kernels/` (rejects path traversal).
@@ -174,6 +174,6 @@ All commands run from `services/simulator` with `PYTHONPATH=src`:
      --decision-file path/to/step7_decisions.json `
      --allow-conditional-roi `
      --enable-network-execution `
-     --receipt ../../data/manifests/nasa_staging_receipt.json
+     --receipt ../../data/manifests/staging_receipt.json
    ```
    Every downloaded asset streams to `.part`, enforces byte limits, dual-fetch SHA-256 stability (`ETag` / `Last-Modified` agreement) and NAIF `aa_checksums.txt` MD5 bridge checks where applicable, atomically commits read-only (`chmod 0444`), writes a signed (`receipt_sha256`) bounded (`<= 1 MiB`) metadata receipt, and executes `StagingValidator` before returning exit code `0`.

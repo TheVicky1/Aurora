@@ -189,10 +189,8 @@ def parse_pds3_label(text: str) -> PdsPolarStereographicMetadata:
         raw = _get(k, scope=scope)
         return int(round(_parse_numeric_scalar(raw, k))) if raw is not None else None
 
-    proj_lat_type = (
-        _get("PROJECTION_LATITUDE_TYPE", scope="IMAGE_MAP_PROJECTION")
-        or _get("MAP_PROJECTION_LATITUDE_TYPE", scope="IMAGE_MAP_PROJECTION")
-        or _get("COORDINATE_SYSTEM_TYPE", scope="IMAGE_MAP_PROJECTION")
+    proj_lat_type = _get("PROJECTION_LATITUDE_TYPE", scope="IMAGE_MAP_PROJECTION") or _get(
+        "MAP_PROJECTION_LATITUDE_TYPE", scope="IMAGE_MAP_PROJECTION"
     )
     raw_corner_lat = _get("CORNER_LATITUDE", scope="IMAGE_MAP_PROJECTION")
     raw_corner_lon = _get("CORNER_LONGITUDE", scope="IMAGE_MAP_PROJECTION")
@@ -405,8 +403,8 @@ def cross_validate_pds_label_with_geotiff(
             and meta.line_projection_offset is not None
             and meta.sample_projection_offset is not None
         ):
-            expected_c = (0.5 - meta.sample_projection_offset) * meta.map_scale_m
-            expected_f = (meta.line_projection_offset - 0.5) * meta.map_scale_m
+            expected_c = -(meta.sample_projection_offset + 0.5) * meta.map_scale_m
+            expected_f = (meta.line_projection_offset + 0.5) * meta.map_scale_m
             tol_m = offset_tolerance_pixels * pixel_scale
             if (
                 abs(float(ds.transform.c) - expected_c) > tol_m

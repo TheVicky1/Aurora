@@ -106,6 +106,17 @@ class ProductCatalogRule:
     nodata_expectation: str = "FLOAT32_NODATA_EXPLICIT"
     known_scientific_limitations: str = ""
     approval_status: str = "APPROVED_PRIVATE_ONLY"
+    is_elevation_product: bool = True
+    allowed_band_roles: frozenset[BandRole] = frozenset(
+        {
+            BandRole.ELEVATION,
+            BandRole.LDEC,
+            BandRole.EFFRES,
+            BandRole.UNCERTAINTY,
+            BandRole.MASK,
+            BandRole.UNSPECIFIED,
+        }
+    )
 
 
 NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
@@ -342,6 +353,8 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
             "Not a DEM elevation band; treat purely as illumination/PSR companion."
         ),
         approval_status="APPROVED_PRIVATE_ONLY",
+        is_elevation_product=False,
+        allowed_band_roles=frozenset({BandRole.MASK, BandRole.UNSPECIFIED}),
     ),
     "PGDA-78-ROI-ANCILLARY": ProductCatalogRule(
         product_identifier="PGDA-78-ROI-ANCILLARY",
@@ -362,6 +375,8 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
             "Vector ROI archive only (CONDITIONAL_REVIEW pending explicit owner ROI clearance)."
         ),
         approval_status="CONDITIONAL_REVIEW",
+        is_elevation_product=False,
+        allowed_band_roles=frozenset({BandRole.UNSPECIFIED, BandRole.MASK}),
     ),
     "PGDA-69-60M-PSR": ProductCatalogRule(
         product_identifier="PGDA-69-60M-PSR",
@@ -381,6 +396,8 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
             "(digest e9544c08... is G0-observed and still requires dual-fetch stability)."
         ),
         approval_status="APPROVED_PRIVATE_ONLY",
+        is_elevation_product=False,
+        allowed_band_roles=frozenset({BandRole.MASK, BandRole.UNSPECIFIED}),
     ),
     "PGDA-69-PSR": ProductCatalogRule(
         product_identifier="PGDA-69-PSR",
@@ -400,6 +417,8 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
             "PGDA publishes no upstream SHA-256 (digest is G0-observed)."
         ),
         approval_status="APPROVED_PRIVATE_ONLY",
+        is_elevation_product=False,
+        allowed_band_roles=frozenset({BandRole.MASK, BandRole.UNSPECIFIED}),
     ),
     "PGDA-69-60M-VISIB": ProductCatalogRule(
         product_identifier="PGDA-69-60M-VISIB",
@@ -418,6 +437,8 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
             "Independent validation companion only; never mix as terrain height."
         ),
         approval_status="APPROVED_PRIVATE_ONLY",
+        is_elevation_product=False,
+        allowed_band_roles=frozenset({BandRole.MASK, BandRole.UNSPECIFIED}),
     ),
     "LOLA-4-GDR-PURE": ProductCatalogRule(
         product_identifier="LOLA-4-GDR-PURE",
@@ -474,6 +495,7 @@ def validate_product_governance(
     *,
     allow_synthetic_unspecified: bool = False,
     source_filename: str | None = None,
+    band_role: BandRole | None = None,
 ) -> ProductCatalogRule | None:
     """Enforce G2-DEC-001..008 catalog rules fail-closed before admitting a product."""
     upper = product_identifier.strip().upper()
@@ -515,6 +537,11 @@ def validate_product_governance(
     ):
         raise RealTerrainIntegrityError(
             f"G2-DEC-003 rejection: '{product_identifier}' cannot claim PUBLIC_ALLOWED."
+        )
+    if band_role is not None and band_role not in rule.allowed_band_roles:
+        raise RealTerrainIntegrityError(
+            f"G2/G3 role violation: product '{product_identifier}' cannot be used as "
+            f"band_role '{band_role.value}'."
         )
     return rule
 
@@ -592,6 +619,7 @@ class RealRasterSourceSpec:
             self.redistribution_tier,
             allow_synthetic_unspecified=self.allow_synthetic_unspecified,
             source_filename=self.raster_path.name,
+            band_role=self.band_role,
         )
         if self.manifest is not None:
             report = validate_manifest(self.manifest)
@@ -1056,6 +1084,29 @@ class VerifiedRealRasterStore:
         allow_synthetic_unspecified: bool = False,
     ) -> RealRasterSourceSpec:
         """Verify and copy a validated GeoTIFF into the read-only content-addressed store."""
+        resolved_product_id = (
+            product_identifier
+            if product_identifier is not None
+            else (
+                manifest.product_identifier if manifest is not None else "UNSPECIFIED_NASA_PRODUCT"
+            )
+        )
+        resolved_origin = (
+            manifest.governance.origin_class if manifest is not None else OriginClass.NASA_SOLE
+        )
+        resolved_tier = (
+            manifest.governance.redistribution_tier
+            if manifest is not None
+            else RedistributionTier.PRIVATE_RESEARCH_ONLY
+        )
+        validate_product_governance(
+            resolved_product_id,
+            resolved_origin,
+            resolved_tier,
+            allow_synthetic_unspecified=allow_synthetic_unspecified,
+            source_filename=source_path.name,
+            band_role=band_role,
+        )
         _check_no_symlinks_under_root(source_path, None)
         try:
             inspect_raster(source_path, band_role=band_role, inspect_content=False)

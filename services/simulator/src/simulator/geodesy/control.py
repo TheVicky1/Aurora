@@ -258,14 +258,18 @@ def verify_declared_raster_bounds_against_projection(
                 PixelRegistration.POINT if reg is PixelRegistration.UNKNOWN else reg,
                 declared_center_tiepoint_override=declared_center_tiepoint_override,
             )
+            pole_x0 = parsed.false_easting_m
+            pole_y0 = parsed.false_northing_m
             int_x, int_y = eff_geo.pixel_center_projected(interior_row, interior_col)
-            pole_in_bounds = eff_geo.contains_projected(0.0, 0.0)
+            pole_in_bounds = eff_geo.contains_projected(pole_x0, pole_y0)
         else:
+            pole_x0 = parsed.false_easting_m
+            pole_y0 = parsed.false_northing_m
             int_x = float(dataset.transform.c) + (interior_col + 0.5) * float(dataset.transform.a)
             int_y = float(dataset.transform.f) + (interior_row + 0.5) * float(dataset.transform.e)
             pole_in_bounds = (
-                outer_bounds[0] <= 0.0 < outer_bounds[2]
-                and outer_bounds[1] <= 0.0 < outer_bounds[3]
+                outer_bounds[0] <= pole_x0 < outer_bounds[2]
+                and outer_bounds[1] <= pole_y0 < outer_bounds[3]
             )
         int_lat, int_lon = inverse_polar_stereographic(int_x, int_y, parsed)
         rt_x, rt_y = forward_polar_stereographic(int_lat, int_lon, parsed)

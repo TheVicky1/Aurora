@@ -10,6 +10,7 @@ import re
 import shutil
 import stat
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from enum import Enum
@@ -1799,7 +1800,21 @@ class AutomatedNasaStagingService:
         receipt_payload["receipt_sha256"] = digest
         final_text = json.dumps(receipt_payload, indent=2, sort_keys=True) + "\n"
         receipt_path.parent.mkdir(parents=True, exist_ok=True)
-        receipt_path.write_text(final_text, encoding="utf-8")
+        fd, raw_tmp = tempfile.mkstemp(
+            prefix=f".{receipt_path.name}.",
+            suffix=".tmp",
+            dir=str(receipt_path.parent),
+        )
+        tmp_path = Path(raw_tmp)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(final_text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_path, receipt_path)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
         return receipt_path
 
 

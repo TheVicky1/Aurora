@@ -230,7 +230,7 @@ def test_cli_entrypoint_no_runtime_warning_and_urllib_wiring(
         "  A_AXIS_RADIUS = 1737.4 <km>\n  B_AXIS_RADIUS = 1737.4 <km>\n"
         "  C_AXIS_RADIUS = 1737.4 <km>\n  CENTER_LATITUDE = -90.0\n  CENTER_LONGITUDE = 0.0\n"
         "  MAP_SCALE = 0.002 <km/pixel>\n  LINE_FIRST_PIXEL = 1\n  SAMPLE_FIRST_PIXEL = 1\n"
-        "  LINE_PROJECTION_OFFSET = 4.5\n  SAMPLE_PROJECTION_OFFSET = 4.5\n"
+        "  LINE_PROJECTION_OFFSET = 3.5\n  SAMPLE_PROJECTION_OFFSET = 3.5\n"
         '  POSITIVE_LONGITUDE_DIRECTION = EAST\n  PROJECTION_LATITUDE_TYPE = "PLANETOCENTRIC"\n'
         "END_OBJECT = IMAGE_MAP_PROJECTION\nEND\n"
     ).encode("ascii")
