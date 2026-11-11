@@ -8,7 +8,7 @@ dependencies = [
   "pydantic==2.10.4",
   "rasterio==1.4.3",
   "spiceypy==8.3.0",
-  "uvicorn[standard]==0.34.0",
+  "uvicorn[standard]==0.54.0",
 ]
 
 [project.optional-dependencies]
