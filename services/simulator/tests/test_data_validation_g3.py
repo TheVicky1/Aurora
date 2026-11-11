@@ -342,3 +342,60 @@ def test_overlap_rejects_unknown_registration_and_masks_float32_nodata_before_wi
     unk_diag = validate_multiscale_overlap(fine_f32, coarse_f32)
     assert unk_diag.status is MultiscaleOverlapStatus.INCOMPATIBLE_REGISTRATION
     assert unk_diag.pixel_registration_match is False
+
+
+def test_manifest_blocks_redistribution_status_blocked_and_raster_validates_moon_me_geographic(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+
+    from rasterio.crs import CRS
+
+    from simulator.data_validation.models import ValidationStatus
+
+    tif = _write_polar_tif(tmp_path / "m.tif", np.full((8, 8), -100.0, dtype="float32"))
+    base_manifest = _real_manifest(tif, blocked=False)
+    blocked_redist = replace(
+        base_manifest,
+        governance=replace(
+            base_manifest.governance,
+            redistribution_status=RedistributionStatus.BLOCKED,
+        ),
+    )
+    m_report = validate_manifest(blocked_redist)
+    assert m_report.has_errors is True
+    assert any(
+        f.check_name == "blocked_status" and f.status is ValidationStatus.FAIL
+        for f in m_report.findings
+    )
+
+    geo_moon_me = _write_polar_tif(
+        tmp_path / "geo_me.tif",
+        np.full((8, 8), -100.0, dtype="float32"),
+        crs=CRS.from_proj4("+proj=longlat +R=1737400 +no_defs"),
+    )
+    ok_rep = validate_raster(
+        geo_moon_me,
+        "geo-me",
+        RasterExpectations(require_lunar_polar_stereographic=False, require_moon_me=True),
+    )
+    assert ok_rep.has_errors is False
+    assert any(
+        f.check_name == "lunar_datum" and f.status is ValidationStatus.PASS for f in ok_rep.findings
+    )
+
+    geo_earth = _write_polar_tif(
+        tmp_path / "geo_earth.tif",
+        np.full((8, 8), -100.0, dtype="float32"),
+        crs="EPSG:4326",
+    )
+    bad_rep = validate_raster(
+        geo_earth,
+        "geo-earth",
+        RasterExpectations(require_lunar_polar_stereographic=False, require_moon_me=True),
+    )
+    assert bad_rep.has_errors is True
+    assert any(
+        f.check_name == "lunar_datum" and f.status is ValidationStatus.FAIL
+        for f in bad_rep.findings
+    )

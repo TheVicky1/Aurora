@@ -149,6 +149,7 @@ def variant_b_standard_parallel_to_k0(lat_ts_deg: float, lat_0_deg: float = -90.
 def _detect_frame_kind(
     wkt_text: str, radius_m: float | None, semi_minor_m: float | None
 ) -> LunarFrameKind:
+    """Classify CRS WKT/radii into MOON_ME, MOON_PA, unspecified lunar sphere, or non-lunar."""
     lowered = wkt_text.lower()
     # Strip NASA "Mean Earth" lunar frame phrases before checking for terrestrial "earth".
     without_mean_earth = (
@@ -184,6 +185,7 @@ def _detect_frame_kind(
 def _extract_radii(
     crs_obj: CRS, proj_dict: dict[str, object], wkt_text: str
 ) -> tuple[float | None, float | None]:
+    """Extract semi-major and semi-minor datum radii (in metres) from a pyproj CRS."""
     if "R" in proj_dict:
         radius = float(proj_dict["R"])  # type: ignore[arg-type]
         return radius, radius
@@ -215,6 +217,59 @@ def _extract_radii(
     return None, None
 
 
+def _validate_lunar_datum_crs_obj(
+    crs_obj: CRS,
+    *,
+    require_moon_me_or_spherical_moon: bool = True,
+    max_radius_deviation_m: float = 1e-3,
+) -> tuple[str, dict[str, object], LunarFrameKind, float]:
+    """Validate spherical lunar datum R=1737400 m and MOON_ME/MOON_PA separation on a CRS."""
+    wkt_text = crs_obj.to_wkt()
+    proj_dict = crs_obj.to_dict()
+    semi_major, semi_minor = _extract_radii(crs_obj, proj_dict, wkt_text)
+    frame_kind = _detect_frame_kind(wkt_text, semi_major, semi_minor)
+    if frame_kind is LunarFrameKind.NON_LUNAR:
+        raise GeodesyError(
+            "CRS uses a non-lunar or Earth datum/ellipsoid; only radius R=1737400 m is allowed."
+        )
+    if frame_kind is LunarFrameKind.MOON_PA and require_moon_me_or_spherical_moon:
+        raise GeodesyError(
+            "CRS specifies MOON_PA / Principal Axis; MOON_PA cannot be equated with MOON_ME."
+        )
+    if semi_major is None or semi_minor is None:
+        raise GeodesyError("CRS datum must explicitly declare lunar spherical radius R=1737400 m.")
+    if abs(semi_major - semi_minor) > 1e-6:
+        raise GeodesyError(
+            f"Ellipsoidal lunar datum ({semi_major}, {semi_minor}) rejected; "
+            "spherical R=1737400 m required."
+        )
+    if abs(semi_major - LUNAR_REFERENCE_RADIUS_M) > max_radius_deviation_m:
+        raise GeodesyError(
+            f"Lunar radius mismatch: observed {semi_major} m "
+            f"vs canonical {LUNAR_REFERENCE_RADIUS_M} m."
+        )
+    return wkt_text, proj_dict, frame_kind, semi_major
+
+
+def validate_lunar_datum_crs(
+    crs_input: CRS | str,
+    *,
+    require_moon_me_or_spherical_moon: bool = True,
+    max_radius_deviation_m: float = 1e-3,
+) -> LunarFrameKind:
+    """Validate spherical lunar datum R=1737400 m without requiring polar stereographic."""
+    try:
+        crs_obj = crs_input if isinstance(crs_input, CRS) else CRS.from_user_input(crs_input)
+    except Exception as error:
+        raise GeodesyError(f"Unable to parse CRS definition: {error}") from error
+    _, _, frame_kind, _ = _validate_lunar_datum_crs_obj(
+        crs_obj,
+        require_moon_me_or_spherical_moon=require_moon_me_or_spherical_moon,
+        max_radius_deviation_m=max_radius_deviation_m,
+    )
+    return frame_kind
+
+
 def parse_lunar_polar_stereographic_crs(
     crs_input: CRS | str,
     *,
@@ -243,36 +298,18 @@ def parse_lunar_polar_stereographic_crs(
     except Exception as error:
         raise GeodesyError(f"Unable to parse CRS definition: {error}") from error
 
-    wkt_text = crs_obj.to_wkt()
-    proj_dict = crs_obj.to_dict()
-    proj_name = proj_dict.get("proj")
+    raw_proj_dict = crs_obj.to_dict()
+    proj_name = raw_proj_dict.get("proj")
     if proj_name != "stere":
         raise GeodesyError(
             f"Expected polar stereographic projection ('stere'), observed '{proj_name}'."
         )
 
-    semi_major, semi_minor = _extract_radii(crs_obj, proj_dict, wkt_text)
-    frame_kind = _detect_frame_kind(wkt_text, semi_major, semi_minor)
-    if frame_kind is LunarFrameKind.NON_LUNAR:
-        raise GeodesyError(
-            "CRS uses a non-lunar or Earth datum/ellipsoid; only radius R=1737400 m is allowed."
-        )
-    if frame_kind is LunarFrameKind.MOON_PA and require_moon_me_or_spherical_moon:
-        raise GeodesyError(
-            "CRS specifies MOON_PA / Principal Axis; MOON_PA cannot be equated with MOON_ME."
-        )
-    if semi_major is None or semi_minor is None:
-        raise GeodesyError("CRS datum must explicitly declare lunar spherical radius R=1737400 m.")
-    if abs(semi_major - semi_minor) > 1e-6:
-        raise GeodesyError(
-            f"Ellipsoidal lunar datum ({semi_major}, {semi_minor}) rejected; "
-            "spherical R=1737400 m required."
-        )
-    if abs(semi_major - LUNAR_REFERENCE_RADIUS_M) > max_radius_deviation_m:
-        raise GeodesyError(
-            f"Lunar radius mismatch: observed {semi_major} m "
-            f"vs canonical {LUNAR_REFERENCE_RADIUS_M} m."
-        )
+    wkt_text, proj_dict, frame_kind, semi_major = _validate_lunar_datum_crs_obj(
+        crs_obj,
+        require_moon_me_or_spherical_moon=require_moon_me_or_spherical_moon,
+        max_radius_deviation_m=max_radius_deviation_m,
+    )
 
     units = proj_dict.get("units")
     if units is not None and units != "m":
@@ -437,6 +474,7 @@ class PixelGridGeometry:
     declared_center_tiepoint_override: bool = False
 
     def __post_init__(self) -> None:
+        """Validate positive dimensions, unrotated north-up affine axes, and pixel registration."""
         if self.width <= 0 or self.height <= 0:
             raise GeodesyError("Raster dimensions must be strictly positive.")
         if self.transform.b != 0.0 or self.transform.d != 0.0:

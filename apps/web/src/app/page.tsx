@@ -49,6 +49,9 @@ function finiteNumber(value: string, label: string): number {
   return parsed;
 }
 
+/**
+ * Build a validated simulator request payload in the MOON_ME reference frame from resolved UI form values.
+ */
 function buildRequest(values: FormValues, time: TimeResolution): SimulationRequest {
   if (time.kind !== "resolved") {
     throw new Error("Resolve the local time before submitting the request.");

@@ -42,6 +42,7 @@ def inspect_file_signature(path: Path) -> str:
 
 
 def sha256_file(path: Path) -> str:
+    """Compute lowercase hexadecimal SHA-256 checksum for a local file using 1 MiB chunks."""
     digest = hashlib.sha256()
     with path.open("rb") as file_handle:
         for chunk in iter(lambda: file_handle.read(1024 * 1024), b""):

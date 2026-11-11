@@ -70,6 +70,7 @@ class _BaseIfdTileCache:
         tile_size: int = 256,
         max_cached_tiles: int = 32,
     ) -> None:
+        """Initialize bounded LRU tile cache aligned with base IFD 0 block shapes."""
         if tile_size < 16 or max_cached_tiles < 1:
             raise RealTerrainIntegrityError(
                 "Tile cache dimensions must be positive (tile_size >= 16)."
@@ -98,6 +99,7 @@ class _BaseIfdTileCache:
         self.misses = 0
 
     def _load_tile(self, tile_col: int, tile_row: int) -> tuple[int, int, np.ndarray]:
+        """Decode one base-IFD tile, mask NoData in source dtype, and return read-only float64."""
         col0 = tile_col * self._tile_w
         row0 = tile_row * self._tile_h
         col_w = min(self._tile_w, self._width - col0)
@@ -114,6 +116,7 @@ class _BaseIfdTileCache:
         return col0, row0, arr
 
     def get_pixel(self, col: int, row: int) -> float:
+        """Return float64 elevation or NaN at `(col, row)` using thread-safe tile LRU cache."""
         tile_col = col // self._tile_w
         tile_row = row // self._tile_h
         key = (tile_col, tile_row)
@@ -132,6 +135,7 @@ class _BaseIfdTileCache:
         return float(arr[row - row0, col - col0])
 
     def clear(self) -> None:
+        """Evict all decoded raster tiles from memory under lock."""
         with self._lock:
             self._tiles.clear()
 
@@ -147,6 +151,7 @@ def build_ray_support(
     """Assemble sorted samples, missing intervals, and per-source support intervals."""
 
     def _span_start(idx: int) -> float:
+        """Return interval start distance along the ray for sample index `idx`."""
         return 0.0 if idx == 0 else distances[idx - 1]
 
     samples = tuple(samples_by_index[idx] for idx in sorted(samples_by_index))
@@ -246,6 +251,7 @@ class RealRasterTerrainProvider:
 
     @property
     def native_resolution_m(self) -> float:
+        """Return configured or transform-derived planar pixel resolution in metres."""
         spec_res = self._session.spec.native_resolution_m
         if spec_res is not None:
             return spec_res
@@ -266,6 +272,7 @@ class RealRasterTerrainProvider:
             self._cache.clear()
 
     def _require_active(self) -> None:
+        """Fail closed if the provider has been invalidated or its backing lease closed."""
         if self._invalidated or self._session.closed:
             raise RealTerrainIntegrityError(
                 f"RealRasterTerrainProvider for '{self.source_id}' is closed or invalidated."
@@ -331,6 +338,7 @@ class RealRasterTerrainProvider:
         return PointSampleOutcome(total, None, in_bounds=True)
 
     def _validate_physical_elevation(self, elevation_m: float) -> None:
+        """Ensure sampled elevation produces strictly positive radial distance above centre."""
         try:
             validate_signed_elevation_datum_m(elevation_m, self._session.crs_params.radius_m)
         except DatumValidationError as error:

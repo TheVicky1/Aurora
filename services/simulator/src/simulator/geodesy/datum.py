@@ -22,6 +22,7 @@ class DatumValidationError(ValueError):
 
 
 def _require_finite_scalar(value: float, name: str) -> float:
+    """Validate that a numeric input is a non-boolean finite float."""
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         raise DatumValidationError(f"{name} must be a finite numeric scalar.")
     return float(value)

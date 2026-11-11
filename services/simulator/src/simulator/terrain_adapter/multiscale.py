@@ -84,6 +84,7 @@ class MultiScaleLayerConfig:
     ldec_policy: LdecSupportPolicy = LdecSupportPolicy.FLAG_INTERPOLATED_ONLY
 
     def __post_init__(self) -> None:
+        """Validate layer product governance and positive finite max_distance_m."""
         validate_product_governance(
             self.spec.product_identifier,
             self.spec.origin_class,
@@ -120,6 +121,7 @@ class MultiScaleSeamPolicy:
     max_blend_step_m: float = 5.0
 
     def __post_init__(self) -> None:
+        """Validate monotonic positive tier cutoffs and finite seam blend dimensions."""
         if (
             self.tier1_max_distance_m <= 0.0
             or self.tier2_max_distance_m < self.tier1_max_distance_m
@@ -134,6 +136,7 @@ class MultiScaleSeamPolicy:
             raise RealTerrainIntegrityError("max_blend_step_m must be finite and non-negative.")
 
     def default_cutoff_for_tier(self, tier: TerrainTier) -> float:
+        """Return the configured distance cutoff in metres for a terrain tier."""
         if tier is TerrainTier.TIER_1_NEAR_FIELD:
             return self.tier1_max_distance_m
         if tier is TerrainTier.TIER_2_MID_FIELD:
@@ -156,7 +159,8 @@ class _OpenedLayerRuntime:
     ldec_zero_hits: int = 0
     ldec_feathered_hits: int = 0
 
-    def allows_latitude(self, latitude_deg: float) -> bool:
+    def resolved_latitude_bounds(self) -> tuple[float | None, float | None]:
+        """Return resolved min/max latitude envelope intersected with catalog rules."""
         min_lat = self.config.min_latitude_deg
         max_lat = self.config.max_latitude_deg
         if self.catalog_rule is not None:
@@ -170,6 +174,11 @@ class _OpenedLayerRuntime:
                 if max_lat is None
                 else min(max_lat, self.catalog_rule.max_latitude_deg)
             )
+        return min_lat, max_lat
+
+    def allows_latitude(self, latitude_deg: float) -> bool:
+        """Check whether `latitude_deg` lies inside the layer's effective latitude envelope."""
+        min_lat, max_lat = self.resolved_latitude_bounds()
         if min_lat is not None and latitude_deg < min_lat:
             return False
         if max_lat is not None and latitude_deg > max_lat:
@@ -205,6 +214,7 @@ class MultiScaleTerrainRayProvider:
         tile_size: int = 256,
         max_cached_tiles: int = 32,
     ) -> None:
+        """Configure ordered multi-scale raster layers, policy, and snapshot settings."""
         if not layers:
             raise RealTerrainIntegrityError(
                 "MultiScaleTerrainRayProvider requires at least one layer."
@@ -260,6 +270,7 @@ class MultiScaleTerrainRayProvider:
         *,
         sampling_mode_override: SamplingMode | None = None,
     ) -> tuple[VerifiedRealRasterSession, RealRasterTerrainProvider]:
+        """Open one verified raster session and paired tile-cached provider cleanly."""
         session = VerifiedRealRasterSession(
             spec,
             mode=self._snapshot_mode,
@@ -268,17 +279,24 @@ class MultiScaleTerrainRayProvider:
             verify_sha256_on_open=self._verify_sha256_on_open,
         )
         session.open()
-        provider = RealRasterTerrainProvider(
-            session,
-            sampling_mode=(
-                sampling_mode_override
-                if sampling_mode_override is not None
-                else self._sampling_mode
-            ),
-            boundary_edge_policy=self._boundary_edge_policy,
-            tile_size=self._tile_size,
-            max_cached_tiles=self._max_cached_tiles,
-        )
+        try:
+            provider = RealRasterTerrainProvider(
+                session,
+                sampling_mode=(
+                    sampling_mode_override
+                    if sampling_mode_override is not None
+                    else self._sampling_mode
+                ),
+                boundary_edge_policy=self._boundary_edge_policy,
+                tile_size=self._tile_size,
+                max_cached_tiles=self._max_cached_tiles,
+            )
+        except BaseException:
+            try:
+                session.close()
+            except BaseException:
+                pass
+            raise
         return session, provider
 
     def open(self) -> None:
@@ -292,41 +310,53 @@ class MultiScaleTerrainRayProvider:
                     cfg.spec.origin_class,
                     cfg.spec.redistribution_tier,
                 )
-                session, provider = self._open_single_session(cfg.spec)
-                cutoff = (
-                    cfg.max_distance_m
-                    if cfg.max_distance_m is not None
-                    else self._policy.default_cutoff_for_tier(cfg.tier)
-                )
-                ldec_session = None
-                ldec_provider = None
-                if cfg.ldec_spec is not None:
-                    # Preserve discrete companion counts without bilinear interpolation artifacts.
-                    ldec_session, ldec_provider = self._open_single_session(
-                        cfg.ldec_spec,
-                        sampling_mode_override=SamplingMode.NEAREST,
+                layer_sessions: list[VerifiedRealRasterSession] = []
+                try:
+                    session, provider = self._open_single_session(cfg.spec)
+                    layer_sessions.append(session)
+                    cutoff = (
+                        cfg.max_distance_m
+                        if cfg.max_distance_m is not None
+                        else self._policy.default_cutoff_for_tier(cfg.tier)
                     )
-                effres_session = None
-                effres_provider = None
-                if cfg.effres_spec is not None:
-                    effres_session, effres_provider = self._open_single_session(
-                        cfg.effres_spec,
-                        sampling_mode_override=SamplingMode.NEAREST,
-                    )
+                    ldec_session = None
+                    ldec_provider = None
+                    if cfg.ldec_spec is not None:
+                        # Preserve discrete companion counts without bilinear interpolation.
+                        ldec_session, ldec_provider = self._open_single_session(
+                            cfg.ldec_spec,
+                            sampling_mode_override=SamplingMode.NEAREST,
+                        )
+                        layer_sessions.append(ldec_session)
+                    effres_session = None
+                    effres_provider = None
+                    if cfg.effres_spec is not None:
+                        effres_session, effres_provider = self._open_single_session(
+                            cfg.effres_spec,
+                            sampling_mode_override=SamplingMode.NEAREST,
+                        )
+                        layer_sessions.append(effres_session)
 
-                self._runtimes.append(
-                    _OpenedLayerRuntime(
-                        config=cfg,
-                        session=session,
-                        provider=provider,
-                        catalog_rule=rule,
-                        effective_max_distance_m=cutoff,
-                        ldec_session=ldec_session,
-                        ldec_provider=ldec_provider,
-                        effres_session=effres_session,
-                        effres_provider=effres_provider,
+                    self._runtimes.append(
+                        _OpenedLayerRuntime(
+                            config=cfg,
+                            session=session,
+                            provider=provider,
+                            catalog_rule=rule,
+                            effective_max_distance_m=cutoff,
+                            ldec_session=ldec_session,
+                            ldec_provider=ldec_provider,
+                            effres_session=effres_session,
+                            effres_provider=effres_provider,
+                        )
                     )
-                )
+                except BaseException:
+                    for open_session in reversed(layer_sessions):
+                        try:
+                            open_session.close()
+                        except BaseException:
+                            pass
+                    raise
 
             if self._policy.seam_blend_mode is SeamBlendMode.CONDITIONAL_COSINE_ANNULUS:
                 self._validate_all_adjacent_tier_overlaps()
@@ -377,6 +407,7 @@ class MultiScaleTerrainRayProvider:
                 rt.effres_session.verify_unchanged_before_commit()
 
     def invalidate(self) -> None:
+        """Invalidate all primary and companion provider tile caches across layers."""
         for rt in self._runtimes:
             rt.provider.invalidate()
             if rt.ldec_provider is not None:
@@ -604,6 +635,7 @@ class MultiScaleTerrainRayProvider:
             total_hashes += rt.session.sha256_check_count
             total_ldec_zero += rt.ldec_zero_hits
             total_ldec_feathered += rt.ldec_feathered_hits
+            min_lat, max_lat = rt.resolved_latitude_bounds()
             ordered.append(
                 OrderedSourceProvenance(
                     source_id=rt.provider.source_id,
@@ -615,6 +647,22 @@ class MultiScaleTerrainRayProvider:
                     elevation_uncertainty_m=rt.config.spec.elevation_uncertainty_m,
                     role=f"tier_{int(rt.config.tier)}",
                     used_in_profile=rt.used_samples > 0,
+                    effective_max_distance_m=rt.effective_max_distance_m,
+                    min_latitude_deg=min_lat,
+                    max_latitude_deg=max_lat,
+                    ldec_policy=(
+                        rt.config.ldec_policy.value if rt.ldec_session is not None else None
+                    ),
+                    ldec_checksum_sha256=(
+                        rt.ldec_session.dataset_checksum_sha256
+                        if rt.ldec_session is not None
+                        else None
+                    ),
+                    effres_checksum_sha256=(
+                        rt.effres_session.dataset_checksum_sha256
+                        if rt.effres_session is not None
+                        else None
+                    ),
                 )
             )
         ordered_tuple = tuple(ordered)
@@ -625,6 +673,9 @@ class MultiScaleTerrainRayProvider:
             crs_status=crs_params.status.value,
             sampling_mode=self._sampling_mode.value,
             seam_blend_mode=self._policy.seam_blend_mode.value,
+            boundary_edge_policy=self._boundary_edge_policy.value,
+            blend_annulus_width_m=self._policy.blend_annulus_width_m,
+            max_blend_step_m=self._policy.max_blend_step_m,
         )
         return RealTerrainProvenanceReceipt(
             bundle_digest_sha256=bundle_digest,
@@ -662,6 +713,7 @@ class MultiScaleHorizonApplicationService:
         tile_size: int = 256,
         max_cached_tiles: int = 32,
     ) -> None:
+        """Configure seam policy, sampling rules, and snapshot mode for bundle execution."""
         self._policy = policy or MultiScaleSeamPolicy()
         self._sampling_mode = sampling_mode
         self._boundary_edge_policy = boundary_edge_policy

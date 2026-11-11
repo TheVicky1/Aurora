@@ -320,6 +320,7 @@ def validate_manifest(manifest: TerrainDatasetManifest) -> ValidationReport:
             manifest.governance.usage_status is not UsageStatus.BLOCKED
             and manifest.governance.acquisition_status is not AcquisitionStatus.BLOCKED
             and manifest.governance.redistribution_tier is not RedistributionTier.BLOCKED
+            and manifest.governance.redistribution_status is not RedistributionStatus.BLOCKED
         )
         report.add(
             finding(

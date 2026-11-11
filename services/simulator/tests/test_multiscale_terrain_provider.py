@@ -364,3 +364,186 @@ def test_ldec_zero_support_fallback_and_effres_propagation(tmp_path: Path) -> No
         # NEAREST sampling preserves integer LDEC counts without bilinear artifacts.
         assert receipt.ldec_feathered_samples == 0
         assert receipt.to_dict()["ldec_zero_support_samples"] == receipt.ldec_zero_support_samples
+
+
+def test_multiscale_open_cleans_up_primary_when_companion_fails_and_digest_tracks_composition(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.terrain_adapter import BoundaryEdgePolicy, VerifiedRealRasterSession
+
+    fine_path = _write_polar_dem(
+        tmp_path / "fine_comp.tif",
+        np.full((32, 32), -900.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    ldec_path = _write_polar_dem(
+        tmp_path / "ldec_comp.tif",
+        np.full((32, 32), 2.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    eff_path = _write_polar_dem(
+        tmp_path / "eff_comp.tif",
+        np.full((32, 32), 10.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+    eff_alt_path = _write_polar_dem(
+        tmp_path / "eff_comp_alt.tif",
+        np.full((32, 32), 15.0, dtype=np.float32),
+        origin_x=-800.0,
+        origin_y=800.0,
+        pixel_size_m=50.0,
+    )
+
+    # Finding #5: failing companion open closes already-opened primary/LDEC sessions on that layer.
+    closed_sources: list[str] = []
+    real_close = VerifiedRealRasterSession.close
+
+    def tracked_close(self_sess: VerifiedRealRasterSession) -> None:
+        closed_sources.append(self_sess.spec.source_id)
+        real_close(self_sess)
+
+    monkeypatch.setattr(VerifiedRealRasterSession, "close", tracked_close)
+    bad_eff_path = tmp_path / "missing_eff.tif"
+    bad_eff_spec = RealRasterSourceSpec("eff-missing", bad_eff_path)
+    broken_provider = MultiScaleTerrainRayProvider(
+        [
+            MultiScaleLayerConfig(
+                _make_spec(
+                    "fine-cleanup",
+                    fine_path,
+                    product_id="PGDA-78-5M",
+                    redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+                    res_m=5.0,
+                ),
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                ldec_spec=RealRasterSourceSpec("ldec-cleanup", ldec_path, sha256_file(ldec_path)),
+                effres_spec=bad_eff_spec,
+            )
+        ]
+    )
+    with pytest.raises(RealTerrainIntegrityError):
+        broken_provider.open()
+    assert "fine-cleanup" in closed_sources
+    assert "ldec-cleanup" in closed_sources
+
+    monkeypatch.undo()
+
+    # Finding #6: bundle digest changes with composition params or companion checksums.
+    req = HorizonRequest(
+        observer=LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-900.0),
+        observer_height_m=2.0,
+        azimuths_deg=(0.0,),
+        maximum_distance_m=500.0,
+        sampling_interval_m=100.0,
+    )
+    fine_spec = _make_spec(
+        "fine-dig",
+        fine_path,
+        product_id="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=5.0,
+    )
+    ldec_spec = RealRasterSourceSpec("ldec-dig", ldec_path, sha256_file(ldec_path))
+    eff_spec = RealRasterSourceSpec("eff-dig", eff_path, sha256_file(eff_path))
+
+    base_res = MultiScaleHorizonApplicationService().calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                fine_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=400.0,
+                ldec_spec=ldec_spec,
+                effres_spec=eff_spec,
+                ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
+            )
+        ],
+    )
+    diff_cutoff = MultiScaleHorizonApplicationService().calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                fine_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=450.0,
+                ldec_spec=ldec_spec,
+                effres_spec=eff_spec,
+                ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
+            )
+        ],
+    )
+    diff_policy = MultiScaleHorizonApplicationService().calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                fine_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=400.0,
+                ldec_spec=ldec_spec,
+                effres_spec=eff_spec,
+                ldec_policy=LdecSupportPolicy.FLAG_INTERPOLATED_ONLY,
+            )
+        ],
+    )
+    diff_eff = MultiScaleHorizonApplicationService().calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                fine_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=400.0,
+                ldec_spec=ldec_spec,
+                effres_spec=RealRasterSourceSpec(
+                    "eff-dig", eff_alt_path, sha256_file(eff_alt_path)
+                ),
+                ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
+            )
+        ],
+    )
+    diff_edge = MultiScaleHorizonApplicationService(
+        boundary_edge_policy=BoundaryEdgePolicy.STRICT_CENTER_HULL
+    ).calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                fine_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=400.0,
+                ldec_spec=ldec_spec,
+                effres_spec=eff_spec,
+                ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
+            )
+        ],
+    )
+    diff_annulus = MultiScaleHorizonApplicationService(
+        policy=MultiScaleSeamPolicy(blend_annulus_width_m=250.0)
+    ).calculate(
+        req,
+        [
+            MultiScaleLayerConfig(
+                fine_spec,
+                tier=TerrainTier.TIER_1_NEAR_FIELD,
+                max_distance_m=400.0,
+                ldec_spec=ldec_spec,
+                effres_spec=eff_spec,
+                ldec_policy=LdecSupportPolicy.REJECT_ZERO_SUPPORT,
+            )
+        ],
+    )
+
+    digests = {
+        base_res.provenance.bundle_digest_sha256,
+        diff_cutoff.provenance.bundle_digest_sha256,
+        diff_policy.provenance.bundle_digest_sha256,
+        diff_eff.provenance.bundle_digest_sha256,
+        diff_edge.provenance.bundle_digest_sha256,
+        diff_annulus.provenance.bundle_digest_sha256,
+    }
+    assert len(digests) == 6

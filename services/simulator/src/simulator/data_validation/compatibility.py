@@ -27,6 +27,7 @@ from simulator.data_validation.models import (
 
 
 def _open_or_fail(path: Path, dataset_id: str, report: ValidationReport):
+    """Inspect a raster path or record a critical open failure finding in `report`."""
     try:
         return inspect_raster(path)
     except RasterInspectionError as error:
@@ -107,6 +108,7 @@ def validate_aligned_layers(
 
 
 def _intersects(first: tuple[float, ...], second: tuple[float, ...]) -> bool:
+    """Return whether two `(left, bottom, right, top)` bounding boxes have non-empty overlap."""
     left = max(first[0], second[0])
     bottom = max(first[1], second[1])
     right = min(first[2], second[2])
@@ -115,6 +117,7 @@ def _intersects(first: tuple[float, ...], second: tuple[float, ...]) -> bool:
 
 
 def _grid_origins_align(fine, coarse) -> bool:
+    """Verify fine raster origin aligns to integer multiples of coarse pixel resolution."""
     x_ratio = (fine.transform[2] - coarse.transform[2]) / coarse.resolution[0]
     y_ratio = (fine.transform[5] - coarse.transform[5]) / coarse.resolution[1]
     return bool(np.isclose(x_ratio, round(x_ratio)) and np.isclose(y_ratio, round(y_ratio)))

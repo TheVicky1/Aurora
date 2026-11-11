@@ -264,3 +264,35 @@ def test_encoded_clone_url_and_unvalidated_final_url_redirect_rejected(tmp_path:
     )
     with pytest.raises(AcquisitionGovernanceError, match="blocked"):
         ControlledNasaDownloader(bad_final_transport, network_execution_enabled=True).download(req)
+
+
+def test_preflight_governance_failure_deletes_stale_part_file(tmp_path: Path) -> None:
+    dest = tmp_path / "stale_resume.tif"
+    part_path = dest.with_name(dest.name + ".part")
+    part_path.write_bytes(b"stale-partial-data")
+    req = AcquisitionRequest(
+        dataset_id="stale-part-test",
+        product_identifier="PGDA-90-40M",
+        source_url="https://pgda.gsfc.nasa.gov/data/dem.tif",
+        expected_sha256="c" * 64,
+        origin_class=OriginClass.NASA_SOLE,
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        approved_for_private_acquisition=True,
+        destination_path=dest,
+    )
+    html_preflight_transport = _MockTransport(
+        lambda url, start: HttpStreamResponse(
+            200,
+            url,
+            (url,),
+            "text/html; charset=utf-8",
+            256,
+            iter([b"<html>not a tiff</html>"]),
+        )
+    )
+    with pytest.raises(AcquisitionGovernanceError, match="text/html"):
+        ControlledNasaDownloader(html_preflight_transport, network_execution_enabled=True).download(
+            req
+        )
+    assert not part_path.exists()
+    assert not dest.exists()

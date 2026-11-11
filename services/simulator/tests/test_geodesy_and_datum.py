@@ -290,3 +290,40 @@ def test_mean_earth_lunar_wkt_accepted_while_terrestrial_earth_rejected() -> Non
     terrestrial_earth_wkt = mean_earth_wkt.replace("Mean Earth", "Earth")
     with pytest.raises(GeodesyError, match="non-lunar"):
         parse_lunar_polar_stereographic_crs(terrestrial_earth_wkt)
+
+
+def test_validate_lunar_datum_crs_handles_geographic_and_blocks_pa_or_earth() -> None:
+    from simulator.geodesy import validate_lunar_datum_crs
+
+    geographic_me = CRS.from_proj4("+proj=longlat +R=1737400 +no_defs")
+    assert validate_lunar_datum_crs(geographic_me) is LunarFrameKind.UNSPECIFIED_LUNAR
+
+    with pytest.raises(GeodesyError, match="non-lunar"):
+        validate_lunar_datum_crs("EPSG:4326")
+
+    pa_wkt = (
+        'GEOGCS["Moon_PA_IAU_2015",'
+        'DATUM["Moon_PA",SPHEROID["Moon",1737400,0]],'
+        'PRIMEM["Reference_Meridian",0],UNIT["degree",0.0174532925199433]]'
+    )
+    with pytest.raises(GeodesyError, match="MOON_PA"):
+        validate_lunar_datum_crs(pa_wkt, require_moon_me_or_spherical_moon=True)
+
+
+def test_geodesy_and_data_validation_cold_imports_do_not_cycle() -> None:
+    import os
+    import subprocess
+    import sys
+
+    sim_dir = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(sim_dir / "src")}
+    for stmt in ("import simulator.data_validation", "import simulator.geodesy"):
+        proc = subprocess.run(
+            [sys.executable, "-c", stmt],
+            cwd=str(sim_dir),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, f"{stmt} failed: {proc.stderr}"

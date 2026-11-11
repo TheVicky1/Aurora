@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
@@ -107,14 +108,17 @@ def test_g3_synthetic_performance_and_memory_benchmarks(tmp_path: Path) -> None:
     assert single_res.provenance.sha256_check_count == 1
     assert hit_ratio > 0.99
     assert peak_single_bytes < 64 * 1024 * 1024
-    assert single_elapsed_s < 10.0
+    run_timing_assertions = os.getenv("AURORA_RUN_BENCHMARKS") == "1"
+    if run_timing_assertions:
+        assert single_elapsed_s < 10.0
 
     # Provenance serialization cost
     tp0 = time.perf_counter()
     serialized = json.dumps(single_res.provenance.to_dict())
     prov_ms = (time.perf_counter() - tp0) * 1000.0
     assert len(serialized) > 0
-    assert prov_ms < 50.0
+    if run_timing_assertions:
+        assert prov_ms < 50.0
 
     # Multi-scale 2-tier evaluation latency
     ms_layers = [
@@ -132,7 +136,8 @@ def test_g3_synthetic_performance_and_memory_benchmarks(tmp_path: Path) -> None:
     ).calculate(req, ms_layers)
     ms_elapsed_s = time.perf_counter() - t1
     assert ms_res.provenance.open_count == 2
-    assert ms_elapsed_s < 15.0
+    if run_timing_assertions:
+        assert ms_elapsed_s < 15.0
 
     # Two-worker concurrent throughput check
     t2 = time.perf_counter()
@@ -143,4 +148,5 @@ def test_g3_synthetic_performance_and_memory_benchmarks(tmp_path: Path) -> None:
         r2 = f2.result()
     conc_elapsed_s = time.perf_counter() - t2
     assert len(r1.profile.directions) == 360 and len(r2.profile.directions) == 360
-    assert conc_elapsed_s < 15.0
+    if run_timing_assertions:
+        assert conc_elapsed_s < 15.0

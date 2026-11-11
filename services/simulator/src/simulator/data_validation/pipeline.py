@@ -45,6 +45,7 @@ class PipelineReport:
 
     @property
     def overall_status(self) -> ValidationStatus:
+        """Aggregate worst validation status across all findings (FAIL > WARNING > PASS)."""
         if any(item.status == ValidationStatus.FAIL for item in self.findings):
             return ValidationStatus.FAIL
         if any(item.status == ValidationStatus.WARNING for item in self.findings):
@@ -52,7 +53,10 @@ class PipelineReport:
         return ValidationStatus.PASS
 
     def to_dict(self) -> dict[str, object]:
+        """Serialize the pipeline validation report into a path-free JSON dictionary."""
+
         def finding_dict(item: ValidationFinding) -> dict[str, object]:
+            """Convert one finding into JSON-safe fields with local file paths redacted."""
             return {
                 "validation_id": item.validation_id,
                 "dataset_id": item.dataset_id,
@@ -97,10 +101,12 @@ class TerrainDataPipeline:
     """Orchestrate local validation; no acquisition, network, merge, or resampling."""
 
     def __init__(self, data_root: Path, registry: TerrainDatasetRegistry | None = None) -> None:
+        """Initialize the local validation pipeline rooted at a trusted data directory."""
         self.data_root = data_root.resolve()
         self.registry = registry or TerrainDatasetRegistry()
 
     def discover(self, manifest: TerrainDatasetManifest) -> Path | None:
+        """Safely resolve a manifest storage reference inside `data_root` without symlink escape."""
         raw_ref = manifest.file.storage_reference.replace("\\", "/")
         candidate = Path(manifest.file.storage_reference)
         if (
@@ -138,6 +144,7 @@ class TerrainDataPipeline:
         run_id: str | None = None,
         timestamp_utc: str | None = None,
     ) -> PipelineReport:
+        """Execute fail-closed governance, integrity, metadata, and compatibility validation."""
         report = PipelineReport(
             run_id=run_id or str(uuid4()),
             timestamp_utc=timestamp_utc or datetime.now(UTC).isoformat(),
@@ -253,6 +260,7 @@ class TerrainDataPipeline:
         related: tuple[TerrainDatasetManifest, ...],
         report: PipelineReport,
     ) -> None:
+        """Validate declared paired uncertainty and multi-scale parent dataset compatibility."""
         uncertainty = next(
             (
                 item

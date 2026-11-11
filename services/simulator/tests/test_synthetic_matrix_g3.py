@@ -313,15 +313,32 @@ def test_g3_synthetic_validation_matrix_23_scenarios(scenario: str, tmp_path: Pa
         p = _tif(tmp_path / "s17.tif", np.full((32, 32), -400.0, dtype=np.float32))
         spec = RealRasterSourceSpec("s17", p, sha256_file(p))
         svc = RealHorizonApplicationService()
-        req = HorizonRequest(
+        req1 = HorizonRequest(
             LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-400.0),
             1.0,
             (0.0, 90.0),
             400.0,
             200.0,
         )
+        req2 = HorizonRequest(
+            LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-398.0),
+            1.0,
+            (0.0, 90.0),
+            400.0,
+            200.0,
+        )
         with ThreadPoolExecutor(max_workers=2) as pool:
-            assert len(pool.submit(svc.calculate, req, spec).result().profile.directions) == 2
+            f1 = pool.submit(svc.calculate, req1, spec)
+            f2 = pool.submit(svc.calculate, req2, spec)
+            res1 = f1.result()
+            res2 = f2.result()
+        assert len(res1.profile.directions) == 2
+        assert len(res2.profile.directions) == 2
+        assert res1.provenance.open_count == 1
+        assert res2.provenance.open_count == 1
+        assert res1.profile.directions[0].horizon_angle_deg != pytest.approx(
+            res2.profile.directions[0].horizon_angle_deg
+        )
 
     elif scenario == "S18_multiscale_tiers_and_g2_inheritance":
         p1 = _tif(tmp_path / "s18a.tif", np.full((32, 32), -1000.0, dtype=np.float32))

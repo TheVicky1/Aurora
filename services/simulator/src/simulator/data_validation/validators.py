@@ -13,7 +13,6 @@ from simulator.data_validation.models import (
     ValidationStatus,
     finding,
 )
-from simulator.geodesy.polar_stereographic import GeodesyError, parse_lunar_polar_stereographic_crs
 
 
 def validate_raster(
@@ -287,6 +286,13 @@ def validate_raster(
             )
         )
 
+    if expectations.require_lunar_polar_stereographic or expectations.require_moon_me:
+        from simulator.geodesy.polar_stereographic import (
+            GeodesyError,
+            parse_lunar_polar_stereographic_crs,
+            validate_lunar_datum_crs,
+        )
+
     if expectations.require_lunar_polar_stereographic:
         if not metadata.crs_wkt:
             report.add(
@@ -332,6 +338,46 @@ def validate_raster(
                         "metadata.lunar_crs",
                         dataset_id,
                         "lunar_crs",
+                        ValidationStatus.FAIL,
+                        Severity.ERROR,
+                        str(error),
+                    )
+                )
+    elif expectations.require_moon_me:
+        if not metadata.crs_wkt:
+            report.add(
+                finding(
+                    "metadata.lunar_datum",
+                    dataset_id,
+                    "lunar_datum",
+                    ValidationStatus.FAIL,
+                    Severity.ERROR,
+                    "Missing CRS when MOON_ME lunar datum is required.",
+                )
+            )
+        else:
+            try:
+                frame_kind = validate_lunar_datum_crs(
+                    metadata.crs_wkt,
+                    require_moon_me_or_spherical_moon=True,
+                )
+                report.add(
+                    finding(
+                        "metadata.lunar_datum",
+                        dataset_id,
+                        "lunar_datum",
+                        ValidationStatus.PASS,
+                        Severity.INFO,
+                        f"Validated spherical lunar datum frame ({frame_kind.value}).",
+                        {"frame_kind": frame_kind.value},
+                    )
+                )
+            except GeodesyError as error:
+                report.add(
+                    finding(
+                        "metadata.lunar_datum",
+                        dataset_id,
+                        "lunar_datum",
                         ValidationStatus.FAIL,
                         Severity.ERROR,
                         str(error),

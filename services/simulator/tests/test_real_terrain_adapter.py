@@ -391,3 +391,137 @@ def test_readonly_store_rejects_hardlink_and_spec_enforces_product_governance(
     ) as iso_session:
         assert iso_session.active_path != hardlink
         iso_session.verify_unchanged_before_commit()
+
+
+def test_store_catalog_normalization_manifest_errors_permissions_and_concurrent_admission(
+    tmp_path: Path,
+) -> None:
+    from simulator.data_validation.manifests import (
+        AccessControlTier,
+        AcquisitionStatus,
+        DatasetCategory,
+        FileInformation,
+        Governance,
+        Provenance,
+        RedistributionStatus,
+        ScientificMetadata,
+        SpatialMetadata,
+        TerrainDatasetManifest,
+        UsageStatus,
+        VerificationStatus,
+    )
+    from simulator.data_validation.models import PixelRegistration
+
+    src = _write_geo_dem(
+        tmp_path / "caller_writable.tif",
+        np.full((16, 16), -1200.0, dtype=np.float32),
+        origin_x=-400.0,
+        origin_y=400.0,
+        pixel_size_m=50.0,
+    )
+    digest = sha256_file(src)
+
+    # Finding #7: normalized separators/case match catalog rules.
+    with pytest.raises(RealTerrainIntegrityError, match="PUBLIC_ALLOWED"):
+        RealRasterSourceSpec(
+            "pgda-norm",
+            src,
+            digest,
+            product_identifier="pgda_78_5m",
+            redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+        )
+    lola_spec = RealRasterSourceSpec(
+        "lola-norm",
+        src,
+        digest,
+        product_identifier="lola_4_gdr_pure",
+        redistribution_tier=RedistributionTier.PUBLIC_ALLOWED,
+    )
+    assert lola_spec.product_identifier == "lola_4_gdr_pure"
+
+    # Finding #8: invalid manifest extracts findings cleanly rather than AttributeError.
+    blocked_manifest = TerrainDatasetManifest(
+        schema_version=2,
+        dataset_id="bad-manifest",
+        name="Blocked Manifest",
+        version="2026.1",
+        provider="NASA GSFC PGDA",
+        product_identifier="PGDA-78-5M",
+        description="Blocked test manifest.",
+        category=DatasetCategory.ELEVATION,
+        spatial=SpatialMetadata(
+            crs=canonical_south_pole_crs().to_wkt(),
+            coordinate_reference_frame="MOON_ME",
+            horizontal_datum="MOON_ME",
+            vertical_datum="MOON_ME_SPHERE_R1737400M_PROVISIONAL",
+            coordinate_units="m",
+            bounds=(-400.0, -400.0, 400.0, 400.0),
+            pixel_registration=PixelRegistration.AREA,
+            resolution=(50.0, 50.0),
+            width=16,
+            height=16,
+            provisional_flags=("CRS_PROVISIONAL",),
+        ),
+        file=FileInformation(
+            storage_reference=src.name,
+            file_format="GeoTIFF",
+            size_bytes=src.stat().st_size,
+            sha256=digest,
+            nodata="-9999.0",
+            data_type="float32",
+        ),
+        scientific=ScientificMetadata(
+            elevation_units="m",
+            effective_resolution_m=5.0,
+            effective_resolution_kind="NOMINAL_SYNTHETIC",
+        ),
+        provenance=Provenance(
+            source_url="https://pgda.gsfc.nasa.gov/products/78",
+            documentation_url="https://pgda.gsfc.nasa.gov/",
+            acquisition_date_utc="2026-11-11T00:00:00Z",
+            processing_history=("normalized",),
+            software_versions={"simulator": "0.1.0"},
+            attribution_requirements="NASA GSFC PGDA",
+            source_citation="Mazarico et al.",
+            source_archive="PGDA",
+            mission_instrument="LRO/LOLA",
+        ),
+        governance=Governance(
+            usage_status=UsageStatus.BLOCKED,
+            redistribution_status=RedistributionStatus.BLOCKED,
+            acquisition_status=AcquisitionStatus.BLOCKED,
+            verification_status=VerificationStatus.STRUCTURALLY_VALIDATED,
+            origin_class=OriginClass.NASA_SOLE,
+            redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+            access_control_tier=AccessControlTier.OPEN_ARCHIVE_PRIVATE_USE,
+            blocker_ref="G2-DEC-002",
+        ),
+        synthetic=False,
+    )
+    with pytest.raises(RealTerrainIntegrityError, match="failed governance validation"):
+        RealRasterSourceSpec("bad-manifest", src, digest, manifest=blocked_manifest)
+
+    # Finding #9: VERIFIED_READONLY_STORE does not chmod caller files outside store admission.
+    os.chmod(src, stat.S_IRUSR | stat.S_IWUSR)
+    caller_spec = RealRasterSourceSpec("caller-file", src, digest)
+    with VerifiedRealRasterSession(
+        caller_spec, mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE
+    ) as session:
+        assert (src.stat().st_mode & stat.S_IWUSR) != 0
+        assert session.identity.readonly_enforced is False
+
+    # Finding #10: concurrent store admissions never collide or fail on existing read-only targets.
+    store = VerifiedRealRasterStore(tmp_path / "store")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(store.admit_raster, src, "concurrent-src", expected_sha256=digest)
+        f2 = pool.submit(store.admit_raster, src, "concurrent-src", expected_sha256=digest)
+        s1 = f1.result()
+        s2 = f2.result()
+    assert s1.raster_path == s2.raster_path
+    assert not list(s1.raster_path.parent.glob("*.admit.tmp"))
+    with VerifiedRealRasterSession(
+        s1,
+        mode=RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
+        trusted_root=tmp_path / "store",
+    ) as admitted_sess:
+        assert admitted_sess.identity.readonly_enforced is True

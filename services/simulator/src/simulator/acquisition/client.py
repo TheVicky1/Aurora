@@ -56,6 +56,7 @@ class AcquisitionRequest:
     max_size_bytes: int | None = None
 
     def __post_init__(self) -> None:
+        """Validate owner approval, NASA-sole origin, pinned checksum, and source URL."""
         if not self.approved_for_private_acquisition:
             raise AcquisitionGovernanceError(
                 "Acquisition refused: explicit Project Owner gate approval is required."
@@ -125,14 +126,20 @@ class ControlledNasaDownloader:
             if response.redirect_chain
             else (response.final_url,)
         )
-        validate_redirect_chain(chain, allow_conditional_zenodo=request.allow_conditional_zenodo)
-        validate_http_response_preflight(
-            response.status_code,
-            response.content_type,
-            response.content_length,
-            expect_binary_raster=request.expect_binary_raster,
-            max_bytes=request.max_size_bytes,
-        )
+        try:
+            validate_redirect_chain(
+                chain, allow_conditional_zenodo=request.allow_conditional_zenodo
+            )
+            validate_http_response_preflight(
+                response.status_code,
+                response.content_type,
+                response.content_length,
+                expect_binary_raster=request.expect_binary_raster,
+                max_bytes=request.max_size_bytes,
+            )
+        except AcquisitionGovernanceError:
+            part_path.unlink(missing_ok=True)
+            raise
 
         # If server answered HTTP 200 instead of 206, restart cleanly from byte 0.
         effective_resume = resume_offset if response.status_code == 206 and resume_offset > 0 else 0

@@ -36,6 +36,7 @@ class TerrainStatisticsSerializationError(ValueError):
 
 
 def _nonblank(value: str, name: str) -> None:
+    """Validate that `value` is a non-empty string after trimming whitespace."""
     if not isinstance(value, str) or not value.strip():
         raise TerrainStatisticsContractError(f"{name} must be a non-empty string.")
 
@@ -44,6 +45,7 @@ _LUNAR_REFERENCE_RADIUS_M = 1_737_400.0
 
 
 def _finite_datum_elevation(value: float, name: str) -> None:
+    """Validate finite signed elevation keeping radial distance `R_ref + elevation > 0`."""
     try:
         valid = (
             not isinstance(value, bool)
@@ -59,6 +61,7 @@ def _finite_datum_elevation(value: float, name: str) -> None:
 
 
 def _finite_nonnegative(value: float, name: str) -> None:
+    """Validate that a numeric scalar is finite and non-negative."""
     try:
         valid = not isinstance(value, bool) and math.isfinite(value) and value >= 0.0
     except TypeError:
@@ -68,6 +71,7 @@ def _finite_nonnegative(value: float, name: str) -> None:
 
 
 def _finite_positive(value: float, name: str) -> None:
+    """Validate that a numeric scalar is finite and strictly positive."""
     try:
         valid = not isinstance(value, bool) and math.isfinite(value) and value > 0.0
     except TypeError:
@@ -96,6 +100,7 @@ class TerrainSourceProvenance:
     metadata: dict[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Validate synthetic provenance identifiers, resolution, and metadata keys."""
         _nonblank(self.source_id, "source_id")
         _nonblank(self.dataset_version, "dataset_version")
         _nonblank(self.validation_reference, "validation_reference")
@@ -127,6 +132,7 @@ class TerrainStatisticSample:
     reason: str | None = None
 
     def __post_init__(self) -> None:
+        """Validate sample identifier, datum elevation, reason mutual exclusion, and uncertainty."""
         _nonblank(self.sample_id, "sample_id")
         if not isinstance(self.valid, bool):
             raise TerrainStatisticsContractError("sample valid flag must be boolean.")
@@ -156,6 +162,7 @@ class TerrainStatisticsRequest:
     coverage: CoverageState
 
     def __post_init__(self) -> None:
+        """Validate scope, synthetic provenance type, coverage state, and unique sample ids."""
         if not isinstance(self.scope, TerrainScope):
             raise TerrainStatisticsContractError("scope must be a TerrainScope value.")
         if not isinstance(self.source, TerrainSourceProvenance):
@@ -184,6 +191,7 @@ class TerrainStatisticsAssessmentRequest:
     requests: tuple[TerrainStatisticsRequest, ...]
 
     def __post_init__(self) -> None:
+        """Require exactly one FOOTPRINT, LANDING_ELLIPSE, and CONTEXT scope request."""
         if not isinstance(self.requests, tuple) or any(
             not isinstance(request, TerrainStatisticsRequest) for request in self.requests
         ):

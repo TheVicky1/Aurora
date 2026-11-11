@@ -106,6 +106,7 @@ class RegisteredRasterTerrainProvider:
         lease: SyntheticRasterLease,
         snapshot: SyntheticRasterSnapshot,
     ) -> None:
+        """Bind a synthetic terrain provider to an active lease and snapshot."""
         if lease.binding != binding:
             raise SyntheticAdapterError("synthetic provider binding and lease do not match")
         self._binding = binding
@@ -121,6 +122,7 @@ class RegisteredRasterTerrainProvider:
         self._lease.invalidate()
 
     def _verified_path(self) -> Path:
+        """Re-verify lease activity and snapshot checksum integrity before raster reads."""
         self._lease.require_active()
         try:
             self._snapshot.verify()

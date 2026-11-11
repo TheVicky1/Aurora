@@ -118,6 +118,7 @@ class ValidationReport:
 
     @property
     def has_errors(self) -> bool:
+        """Return True if any finding failed with ERROR or CRITICAL severity."""
         return any(
             finding.status == ValidationStatus.FAIL
             and finding.severity in {Severity.ERROR, Severity.CRITICAL}

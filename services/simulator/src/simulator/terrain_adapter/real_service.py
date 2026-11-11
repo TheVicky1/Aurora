@@ -67,8 +67,15 @@ class OrderedSourceProvenance:
     elevation_uncertainty_m: float | None
     role: str = "primary"
     used_in_profile: bool = True
+    effective_max_distance_m: float | None = None
+    min_latitude_deg: float | None = None
+    max_latitude_deg: float | None = None
+    ldec_policy: str | None = None
+    ldec_checksum_sha256: str | None = None
+    effres_checksum_sha256: str | None = None
 
     def to_dict(self) -> dict[str, object]:
+        """Serialize source provenance metadata into a JSON-safe, path-free dictionary."""
         return {
             "source_id": self.source_id,
             "product_identifier": self.product_identifier,
@@ -79,6 +86,12 @@ class OrderedSourceProvenance:
             "elevation_uncertainty_m": self.elevation_uncertainty_m,
             "role": self.role,
             "used_in_profile": self.used_in_profile,
+            "effective_max_distance_m": self.effective_max_distance_m,
+            "min_latitude_deg": self.min_latitude_deg,
+            "max_latitude_deg": self.max_latitude_deg,
+            "ldec_policy": self.ldec_policy,
+            "ldec_checksum_sha256": self.ldec_checksum_sha256,
+            "effres_checksum_sha256": self.effres_checksum_sha256,
         }
 
 
@@ -88,12 +101,18 @@ def compute_bundle_digest_sha256(
     crs_status: str,
     sampling_mode: str,
     seam_blend_mode: str,
+    boundary_edge_policy: str | None = None,
+    blend_annulus_width_m: float | None = None,
+    max_blend_step_m: float | None = None,
 ) -> str:
     """Compute a deterministic, path-free SHA-256 identity over a real-terrain source bundle."""
     payload = {
         "crs_status": crs_status,
         "sampling_mode": sampling_mode,
         "seam_blend_mode": seam_blend_mode,
+        "boundary_edge_policy": boundary_edge_policy,
+        "blend_annulus_width_m": blend_annulus_width_m,
+        "max_blend_step_m": max_blend_step_m,
         "sources": [
             {
                 "source_id": item.source_id,
@@ -101,6 +120,12 @@ def compute_bundle_digest_sha256(
                 "checksum": item.dataset_checksum_sha256,
                 "role": item.role,
                 "native_resolution_m": item.native_resolution_m,
+                "effective_max_distance_m": item.effective_max_distance_m,
+                "min_latitude_deg": item.min_latitude_deg,
+                "max_latitude_deg": item.max_latitude_deg,
+                "ldec_policy": item.ldec_policy,
+                "ldec_checksum_sha256": item.ldec_checksum_sha256,
+                "effres_checksum_sha256": item.effres_checksum_sha256,
             }
             for item in ordered_sources
         ],
@@ -179,6 +204,7 @@ class RealTerrainProvenanceReceipt:
         return self.bundle_digest_sha256
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the path-free bundle receipt for downstream JSON/report emission."""
         return {
             "bundle_digest_sha256": self.bundle_digest_sha256,
             "ordered_sources": [item.to_dict() for item in self.ordered_sources],
@@ -288,6 +314,7 @@ class RealHorizonApplicationService:
                 crs_status=session.crs_params.status.value,
                 sampling_mode=self._sampling_mode.value,
                 seam_blend_mode="SINGLE_SOURCE",
+                boundary_edge_policy=self._boundary_edge_policy.value,
             )
             receipt = RealTerrainProvenanceReceipt(
                 bundle_digest_sha256=bundle_digest,
@@ -357,6 +384,7 @@ class RealBundleBatchServiceAdapter:
         temporary_parent: Path | None = None,
         verify_sha256_on_open: bool = True,
     ) -> None:
+        """Initialize the M2 batch service adapter from a trusted real/multi-scale registry."""
         self._registry = dict(manifest_registry)
         self._single_service = single_service or RealHorizonApplicationService(
             snapshot_mode=snapshot_mode,

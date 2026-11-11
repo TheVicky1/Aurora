@@ -26,7 +26,7 @@ from simulator.data_validation.manifests import (
     RedistributionTier,
     TerrainDatasetManifest,
 )
-from simulator.data_validation.models import PixelRegistration
+from simulator.data_validation.models import PixelRegistration, Severity, ValidationStatus
 from simulator.geodesy import (
     GeodesyError,
     PixelGridGeometry,
@@ -158,6 +158,10 @@ NASA_LUNAR_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
     ),
 }
 
+_NORMALIZED_PRODUCT_CATALOG: dict[str, ProductCatalogRule] = {
+    re.sub(r"[_\s/]+", "-", key): rule for key, rule in NASA_LUNAR_PRODUCT_CATALOG.items()
+}
+
 
 def validate_product_governance(
     product_identifier: str,
@@ -186,7 +190,7 @@ def validate_product_governance(
         raise RealTerrainIntegrityError(
             f"G2-DEC-002/003 rejection: '{product_identifier}' cannot claim PUBLIC_ALLOWED."
         )
-    rule = NASA_LUNAR_PRODUCT_CATALOG.get(upper)
+    rule = NASA_LUNAR_PRODUCT_CATALOG.get(upper) or _NORMALIZED_PRODUCT_CATALOG.get(normalized)
     if rule is not None:
         if (
             rule.redistribution_tier
@@ -254,6 +258,7 @@ class RealRasterSourceSpec:
     product_identifier: str = "UNSPECIFIED_NASA_PRODUCT"
 
     def __post_init__(self) -> None:
+        """Validate source id, checksum format, NASA-sole origin, product rules, and manifest."""
         if not self.source_id.strip():
             raise RealTerrainIntegrityError("source_id must be non-empty.")
         if self.expected_sha256 is not None and not _SHA256_RE.match(self.expected_sha256.lower()):
@@ -271,11 +276,15 @@ class RealRasterSourceSpec:
         if self.manifest is not None:
             report = validate_manifest(self.manifest)
             if report.has_errors:
+                error_messages = [
+                    item.message
+                    for item in report.findings
+                    if item.status is ValidationStatus.FAIL
+                    and item.severity in {Severity.ERROR, Severity.CRITICAL}
+                ]
                 raise RealTerrainIntegrityError(
                     f"Real terrain manifest '{self.source_id}' failed governance validation: "
-                    + "; ".join(
-                        issue.message for issue in report.issues if issue.severity.value == "error"
-                    )
+                    + ("; ".join(error_messages) if error_messages else "validation failed.")
                 )
             if (
                 self.expected_sha256 is not None
@@ -322,6 +331,7 @@ def _try_set_readonly(path: Path) -> bool:
 
 
 def _restore_user_writable(path: Path) -> None:
+    """Restore owner write permission before cleaning up a temporary or admitted file."""
     try:
         os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
     except OSError:
@@ -405,40 +415,47 @@ class VerifiedRealRasterSession:
 
     @property
     def dataset(self) -> rasterio.DatasetReader:
+        """Return the active rasterio dataset reader when the lease is open."""
         if not self._opened or self._closed or self._dataset is None:
             raise RealTerrainIntegrityError("VerifiedRealRasterSession is not open.")
         return self._dataset
 
     @property
     def metadata(self) -> RasterMetadata:
+        """Return inspected raster metadata for the active session."""
         if self._metadata is None:
             raise RealTerrainIntegrityError("VerifiedRealRasterSession is not open.")
         return self._metadata
 
     @property
     def crs_params(self) -> PolarStereographicParameters:
+        """Return validated polar stereographic CRS parameters for the active session."""
         if self._crs_params is None:
             raise RealTerrainIntegrityError("VerifiedRealRasterSession is not open.")
         return self._crs_params
 
     @property
     def grid(self) -> PixelGridGeometry:
+        """Return explicit affine pixel grid geometry for the active session."""
         if self._grid is None:
             raise RealTerrainIntegrityError("VerifiedRealRasterSession is not open.")
         return self._grid
 
     @property
     def identity(self) -> RasterFileIdentity:
+        """Return pre-compute file inode, stat, and SHA-256 identity snapshot."""
         if self._identity is None:
             raise RealTerrainIntegrityError("VerifiedRealRasterSession is not open.")
         return self._identity
 
     @property
     def dataset_checksum_sha256(self) -> str:
+        """Return verified lower-case SHA-256 hex digest for the session raster."""
         return self.identity.sha256_hex
 
     @property
     def active_path(self) -> Path:
+        """Return the opened raster path (store object or isolated temporary copy)."""
         if not self._opened or self._closed or self._active_path is None:
             raise RealTerrainIntegrityError("VerifiedRealRasterSession is not open.")
         return self._active_path
@@ -446,6 +463,7 @@ class VerifiedRealRasterSession:
     def _prepare_isolated_copy(
         self, source_path: Path, expected_sha: str | None
     ) -> tuple[Path, str]:
+        """Copy raster in 4 MiB chunks into a request-local read-only snapshot directory."""
         if self._temporary_parent is not None:
             self._temporary_parent.mkdir(parents=True, exist_ok=True)
         self._temp_dir = tempfile.TemporaryDirectory(
@@ -504,7 +522,6 @@ class VerifiedRealRasterSession:
                 self._guard_fd = os.open(active_path, open_flags)
             else:
                 active_path = src_path
-                _try_set_readonly(active_path)
                 self._guard_fd = os.open(active_path, open_flags)
                 fd_stat = os.fstat(self._guard_fd)
                 lstat_res = active_path.lstat()
@@ -711,11 +728,17 @@ class VerifiedRealRasterStore:
         target_dir.mkdir(parents=True, exist_ok=True)
         dest_path = target_dir / f"{digest[:16]}.tif"
 
+        needs_existing_verify = True
         if not dest_path.exists():
-            tmp_path = target_dir / f"{digest[:16]}.admit.tmp"
+            fd, raw_tmp = tempfile.mkstemp(
+                prefix=f"{digest[:16]}.",
+                suffix=".admit.tmp",
+                dir=str(target_dir),
+            )
+            tmp_path = Path(raw_tmp)
             hasher = hashlib.sha256()
             try:
-                with source_path.open("rb") as src, tmp_path.open("wb") as dst:
+                with os.fdopen(fd, "wb") as dst, source_path.open("rb") as src:
                     while True:
                         chunk = src.read(_CHUNK_BYTES)
                         if not chunk:
@@ -726,13 +749,22 @@ class VerifiedRealRasterStore:
                     raise RealTerrainIntegrityError(
                         "Concurrent modification during admission copy."
                     )
+                if sha256_file(tmp_path).lower() != digest:
+                    raise RealTerrainIntegrityError(
+                        "Admitted staging copy failed post-write SHA-256 verification."
+                    )
                 _try_set_readonly(tmp_path)
-                tmp_path.replace(dest_path)
+                try:
+                    tmp_path.replace(dest_path)
+                    needs_existing_verify = False
+                except (PermissionError, FileExistsError):
+                    if not dest_path.exists():
+                        raise
             finally:
                 if tmp_path.exists():
                     _restore_user_writable(tmp_path)
                     tmp_path.unlink(missing_ok=True)
-        else:
+        if needs_existing_verify:
             dest_lstat = dest_path.lstat()
             if (
                 stat.S_ISLNK(dest_lstat.st_mode)

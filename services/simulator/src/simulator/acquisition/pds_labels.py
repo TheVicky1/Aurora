@@ -42,6 +42,7 @@ class PdsPolarStereographicMetadata:
 
 
 def _strip_pds_comments_and_wrap(text: str) -> list[str]:
+    """Strip C-style PDS3 comments and return trimmed non-empty label lines."""
     cleaned = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
     lines: list[str] = []
     for raw in cleaned.splitlines():
@@ -52,6 +53,7 @@ def _strip_pds_comments_and_wrap(text: str) -> list[str]:
 
 
 def _parse_numeric_scalar(raw_val: str, key: str) -> float:
+    """Parse a PDS3 numeric scalar string, converting explicit `<km>` units to metres."""
     m = _NUM_UNIT_RE.match(raw_val.strip().strip('"').strip("'"))
     if not m:
         raise PdsLabelError(f"PDS3 key '{key}' has non-numeric value '{raw_val}'.")

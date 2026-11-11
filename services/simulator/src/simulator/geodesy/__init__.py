@@ -36,6 +36,7 @@ from simulator.geodesy.polar_stereographic import (
     forward_polar_stereographic,
     inverse_polar_stereographic,
     parse_lunar_polar_stereographic_crs,
+    validate_lunar_datum_crs,
     variant_b_standard_parallel_to_k0,
 )
 from simulator.geodesy.rays import (
@@ -76,6 +77,7 @@ __all__ = [
     "radial_zenith_unit_vector",
     "ray_point_on_sphere",
     "spherical_separation_rad",
+    "validate_lunar_datum_crs",
     "validate_observer_mast_height_m",
     "validate_signed_elevation_datum_m",
     "variant_b_standard_parallel_to_k0",

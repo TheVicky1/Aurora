@@ -19,6 +19,7 @@ class RasterInspectionError(RuntimeError):
 
 
 def _pixel_registration(tags: dict[str, str]) -> PixelRegistration:
+    """Resolve GDAL `AREA_OR_POINT` tag to an explicit pixel registration enum."""
     value = tags.get("AREA_OR_POINT", "").strip().lower()
     if value == "area":
         return PixelRegistration.AREA
