@@ -408,6 +408,8 @@ def _make_step7_decisions(
 def test_automated_staging_fails_closed_without_explicit_product_approval(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     transport = _MockUrlTransport({})
     service = AutomatedNasaStagingService(data_root=tmp_path, transport=transport)
 
@@ -866,8 +868,11 @@ def test_staging_validator_rejects_missing_corrupt_unaligned_and_invalid_physics
 
 
 def test_staging_cli_list_validate_and_fail_closed_acquire(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
     assert staging_cli_main(["list"]) == 0
     out_list = capsys.readouterr().out
     assert "stage1-site01" in out_list
@@ -883,6 +888,13 @@ def test_staging_cli_list_validate_and_fail_closed_acquire(
     )
     err_acq = capsys.readouterr().err
     assert "disabled by default" in err_acq
+
+    monkeypatch.setenv("CI", "true")
+    assert (
+        staging_cli_main(["--data-root", str(tmp_path), "acquire", "--groups", "baseline-control"])
+        == 2
+    )
+    assert "blocked in CI environments" in capsys.readouterr().err
 
 
 def test_validate_spice_kernel_group_format_and_bounds(tmp_path: Path) -> None:

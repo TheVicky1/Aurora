@@ -191,6 +191,9 @@ def test_cli_entrypoint_no_runtime_warning_and_urllib_wiring(
         assert proc.returncode == 0
         assert "RuntimeWarning" not in proc.stderr
 
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
     # Missing decision file fails closed via CLI acquire
     assert (
         staging_cli_main(
@@ -214,8 +217,6 @@ def test_cli_entrypoint_no_runtime_warning_and_urllib_wiring(
     assert "Step-7 decision_records" in capsys.readouterr().err
 
     # CLI acquire with decision-file + monkeypatched urlopen exercises UrllibHttpTransport wiring
-    monkeypatch.delenv("CI", raising=False)
-    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
 
     lbl = NASA_STAGING_GROUPS["baseline-control"].assets[0]
     tif = NASA_STAGING_GROUPS["baseline-control"].assets[1]
