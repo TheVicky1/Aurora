@@ -42,7 +42,7 @@ class TraversabilityEngine:
 
         # 2. Vectorized classification
         status_matrix = np.full((height, width), TraversabilityStatus.UNKNOWN, dtype=object)
-        cost_matrix = np.full((height, width), 1e6, dtype=np.float64)
+        cost_matrix = np.full((height, width), np.inf, dtype=np.float64)
 
         # Identify valid slope & roughness cells
         evaluable_mask = valid_mask & ~np.isnan(slope_grid) & ~np.isnan(roughness_grid)
@@ -69,6 +69,16 @@ class TraversabilityEngine:
         status_matrix[caution_mask] = TraversabilityStatus.CAUTION
         status_matrix[traversable_mask] = TraversabilityStatus.TRAVERSABLE
 
+        # Explicit handling of unknown / unmodeled terrain policy
+        unevaluable_mask = ~evaluable_mask
+        if unknown_policy == UnknownTerrainPolicy.FAIL_CLOSED:
+            status_matrix[unevaluable_mask] = TraversabilityStatus.UNKNOWN
+            cost_matrix[unevaluable_mask] = np.inf
+        else:
+            # FAIL_OPEN: permits traversal of unknown cells with high caution penalty
+            status_matrix[unevaluable_mask] = TraversabilityStatus.CAUTION
+            cost_matrix[unevaluable_mask] = 5.0
+
         # Compute cost multipliers for traversable and caution cells
         # Clear / nominal cells: base 1.0 + slight slope/roughness factor
         s_norm = slope_grid / max(rover.caution_incline_deg, 1.0)
@@ -84,11 +94,14 @@ class TraversabilityEngine:
         caution_cost = 2.5 + 4.0 * (s_excess**2) + 3.0 * (r_excess**2)
         cost_matrix[caution_mask] = caution_cost[caution_mask]
 
+        # Impassable cells carry infinite cost
+        cost_matrix[slope_impassable | rough_impassable] = np.inf
+
         # Summary statistics
-        traversable_count = int(np.sum(traversable_mask))
-        caution_count = int(np.sum(caution_mask))
+        traversable_count = int(np.sum(status_matrix == TraversabilityStatus.TRAVERSABLE))
+        caution_count = int(np.sum(status_matrix == TraversabilityStatus.CAUTION))
         impassable_count = int(np.sum(slope_impassable | rough_impassable))
-        unknown_count = int(np.sum(status_matrix == TraversabilityStatus.UNKNOWN))
+        unknown_count = int(np.sum(unevaluable_mask))
 
         valid_slopes = slope_grid[evaluable_mask]
         valid_rough = roughness_grid[evaluable_mask]

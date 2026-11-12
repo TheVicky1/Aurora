@@ -376,6 +376,14 @@ class MissionScheduleResult(StrictMobilityModel):
     final_soc: float = Field(description="Ending battery state-of-charge after all legs.")
     min_soc_encountered: float = Field(description="Lowest battery state-of-charge during mission.")
     schedule_feasible: bool = Field(description="True if all legs are feasible and energy viable.")
+    geometric_feasible: bool = Field(
+        default=True,
+        description="True if all planned legs have continuous collision-free routes.",
+    )
+    energy_feasible: bool = Field(
+        default=True,
+        description="True if battery state-of-charge remains above minimum safe reserve.",
+    )
     status: RouteFeasibilityStatus = Field(
         description="Overall mission feasibility classification."
     )
@@ -397,6 +405,16 @@ class MobilityProvenance(StrictMobilityModel):
     g6_handoff_fingerprint: str | None = Field(
         default=None, description="SHA-256 fingerprint of incoming G6 handoff bundle."
     )
+    candidate_fingerprint: str | None = Field(
+        default=None, description="SHA-256 fingerprint of selected candidate."
+    )
+    candidate_version_info: dict[str, int] | None = Field(
+        default=None, description="Version dictionary (scientific_version, record_version)."
+    )
+    unknown_policy: str = Field(
+        default="FAIL_CLOSED", description="Unknown terrain handling policy."
+    )
+    resolution_m: float = Field(default=20.0, description="Spatial resolution in meters.")
     algorithm_version: str = Field(
         default="1.0.0", description="Mobility engine algorithm version."
     )

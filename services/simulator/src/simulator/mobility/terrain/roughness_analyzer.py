@@ -39,13 +39,23 @@ def calculate_roughness_grid(
     padded = np.pad(clean, pad_width=pad_radius, mode="constant", constant_values=np.nan)
     windows = np.lib.stride_tricks.sliding_window_view(padded, (window_size, window_size))
 
-    # Identify valid cell counts per window
+    # Determine true number of physically available raster cells per window (excluding padding)
+    in_bounds = np.ones((height, width), dtype=bool)
+    in_bounds_padded = np.pad(
+        in_bounds, pad_width=pad_radius, mode="constant", constant_values=False
+    )
+    in_bounds_windows = np.lib.stride_tricks.sliding_window_view(
+        in_bounds_padded, (window_size, window_size)
+    )
+    available_counts = np.sum(in_bounds_windows, axis=(2, 3))
+
+    # Identify valid (non-NaN / non-sentinel) cell counts per window
     valid_mask = ~np.isnan(windows)
     valid_counts = np.sum(valid_mask, axis=(2, 3))
-    # At least 3 valid neighboring cells required for local median dispersion
-    min_required_cells = max(3, int(np.floor((window_size * window_size) * min_valid_fraction)))
-    # Ensure corners (4 cells in 3x3) and edges (6 cells in 3x3) can be evaluated
-    min_required_cells = min(min_required_cells, 3)
+
+    # Compute cell-specific minimum required valid samples based on true available cells
+    # At least 2 valid samples required to evaluate residual dispersion relative to median
+    min_required_cells = np.maximum(2, np.ceil(available_counts * min_valid_fraction)).astype(int)
 
     # Compute median across valid window cells
     with np.errstate(all="ignore"):
@@ -53,7 +63,7 @@ def calculate_roughness_grid(
         residuals = windows - local_medians
         rms_roughness = np.sqrt(np.nanmean(residuals**2, axis=(2, 3)))
 
-    # Mask out cells with insufficient valid neighbors or invalid center cell
+    # Fail closed: mask out cells with insufficient valid samples or invalid center cell
     insufficient_data = (valid_counts < min_required_cells) | np.isnan(clean)
     rms_roughness[insufficient_data] = np.nan
 

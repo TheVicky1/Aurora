@@ -48,12 +48,33 @@ class AStarPlanner:
         max_search_seconds: float = 5.0,
         route_id: str = "ROUTE_001",
         solar_flux_w_m2: float = 0.0,
+        roughness_grid: np.ndarray | None = None,
     ) -> TraverseRoute:
         """Find the optimal surface path between start and goal waypoints."""
         start_time = time.perf_counter()
         height = obstacle_mask.height
         width = obstacle_mask.width
         res = traversability.resolution_m
+
+        # Verify grid dimension consistency across evidence inputs
+        if (
+            obstacle_mask.width != traversability.width
+            or obstacle_mask.height != traversability.height
+        ):
+            raise ValueError(
+                f"Obstacle mask dimensions ({obstacle_mask.height}x{obstacle_mask.width}) "
+                f"do not match traversability grid ({traversability.height}x{traversability.width})"
+            )
+        if elevation_grid is not None and elevation_grid.shape != (height, width):
+            raise ValueError(
+                f"elevation_grid shape {elevation_grid.shape} "
+                f"does not match obstacle mask ({height}x{width})"
+            )
+        if roughness_grid is not None and roughness_grid.shape != (height, width):
+            raise ValueError(
+                f"roughness_grid shape {roughness_grid.shape} "
+                f"does not match obstacle mask ({height}x{width})"
+            )
 
         # Coordinate bounds check
         if (
@@ -77,8 +98,12 @@ class AStarPlanner:
                 elapsed=elapsed,
             )
 
-        # Start or goal in obstacle check
-        if obstacle_mask.mask[start_wp.row][start_wp.col]:
+        cost_grid = traversability.cost_grid
+
+        # Start or goal in obstacle or infinite-cost check
+        if obstacle_mask.mask[start_wp.row][start_wp.col] or math.isinf(
+            cost_grid[start_wp.row][start_wp.col]
+        ):
             elapsed = time.perf_counter() - start_time
             return self._build_empty_route(
                 route_id=route_id,
@@ -86,11 +111,16 @@ class AStarPlanner:
                 start_wp=start_wp,
                 goal_wp=goal_wp,
                 status=RouteFeasibilityStatus.INFEASIBLE_OBSTACLE,
-                reason=f"Start waypoint ({start_wp.row}, {start_wp.col}) is in an obstacle zone",
+                reason=(
+                    f"Start waypoint ({start_wp.row}, {start_wp.col}) is in an obstacle "
+                    "or untraversable zone"
+                ),
                 elapsed=elapsed,
             )
 
-        if obstacle_mask.mask[goal_wp.row][goal_wp.col]:
+        if obstacle_mask.mask[goal_wp.row][goal_wp.col] or math.isinf(
+            cost_grid[goal_wp.row][goal_wp.col]
+        ):
             elapsed = time.perf_counter() - start_time
             return self._build_empty_route(
                 route_id=route_id,
@@ -98,7 +128,10 @@ class AStarPlanner:
                 start_wp=start_wp,
                 goal_wp=goal_wp,
                 status=RouteFeasibilityStatus.INFEASIBLE_OBSTACLE,
-                reason=f"Goal waypoint ({goal_wp.row}, {goal_wp.col}) is in an obstacle zone",
+                reason=(
+                    f"Goal waypoint ({goal_wp.row}, {goal_wp.col}) is in an obstacle "
+                    "or untraversable zone"
+                ),
                 elapsed=elapsed,
             )
 
@@ -168,17 +201,17 @@ class AStarPlanner:
                 if nr < 0 or nr >= height or nc < 0 or nc >= width:
                     continue
 
-                # Target obstacle check
-                if mask[nr][nc]:
+                # Target obstacle check & infinite cost check (unknown terrain under FAIL_CLOSED)
+                if mask[nr][nc] or math.isinf(cost_grid[nr][nc]):
                     continue
 
                 # CRITICAL: Diagonal corner-cutting check
-                # If diagonal, verify both intermediate orthogonal cells are passable
+                # If diagonal, verify intermediate orthogonal cells are passable and finite-cost
                 if is_diagonal:
-                    ortho1_blocked = mask[cr + dr][cc]
-                    ortho2_blocked = mask[cr][cc + dc]
+                    ortho1_blocked = mask[cr + dr][cc] or math.isinf(cost_grid[cr + dr][cc])
+                    ortho2_blocked = mask[cr][cc + dc] or math.isinf(cost_grid[cr][cc + dc])
                     if ortho1_blocked or ortho2_blocked:
-                        # Forbid diagonal cutting around an obstacle corner
+                        # Forbid diagonal cutting around an obstacle or untraversable corner
                         continue
 
                 # Step metric ground distance
@@ -211,7 +244,10 @@ class AStarPlanner:
                 start_wp=start_wp,
                 goal_wp=goal_wp,
                 status=RouteFeasibilityStatus.INFEASIBLE_TIMEOUT,
-                reason=f"Pathfinding search exceeded watchdog budget ({max_search_seconds:.1f}s)",
+                reason=(
+                    f"Search incomplete: pathfinding search exceeded watchdog budget "
+                    f"({max_search_seconds:.1f}s), not proven route infeasibility"
+                ),
                 elapsed=elapsed,
             )
 
@@ -247,6 +283,7 @@ class AStarPlanner:
             elevation_grid=elevation_grid,
             elapsed_sec=elapsed,
             solar_flux_w_m2=solar_flux_w_m2,
+            roughness_grid=roughness_grid,
         )
 
     def _reconstruct_route(
@@ -261,6 +298,7 @@ class AStarPlanner:
         elevation_grid: np.ndarray | None,
         elapsed_sec: float,
         solar_flux_w_m2: float,
+        roughness_grid: np.ndarray | None = None,
     ) -> TraverseRoute:
         """Synthesize detailed RouteSegments with physics-based speed, slope, and power."""
         segments: list[RouteSegment] = []
@@ -284,27 +322,41 @@ class AStarPlanner:
             z2 = float(elevation_grid[r2, c2]) if elevation_grid is not None else 0.0
             delta_z = z2 - z1
 
-            # Directional slope
+            # Directional slope (signed for physics, absolute for display/speed modulation)
             slope_rad = math.atan(delta_z / seg_dist) if seg_dist > 0 else 0.0
-            slope_deg = abs(math.degrees(slope_rad))
-            slopes.append(slope_deg)
+            slope_deg = math.degrees(slope_rad)
+            abs_slope_deg = abs(slope_deg)
+            slopes.append(abs_slope_deg)
 
-            # Modulate speed: reduced on steep slope
-            slope_ratio = min(1.0, slope_deg / rover.max_incline_deg)
+            # Look up local micro-roughness from actual terrain data if provided
+            if roughness_grid is not None:
+                r1_rough = float(roughness_grid[r1, c1])
+                r2_rough = float(roughness_grid[r2, c2])
+                valid_r = [r for r in (r1_rough, r2_rough) if not np.isnan(r)]
+                seg_rough = (sum(valid_r) / len(valid_r)) if valid_r else 0.0
+            else:
+                seg_rough = 0.0
+
+            # Modulate speed: reduced on steep slope for both climb and descent stability
+            slope_ratio = min(1.0, abs_slope_deg / rover.max_incline_deg)
             speed = rover.nominal_speed_mps * max(0.2, 1.0 - 0.7 * slope_ratio)
             speed = max(rover.min_speed_mps, min(rover.nominal_speed_mps, speed))
 
             duration_sec = seg_dist / speed
             total_duration += duration_sec
 
-            # Power calculations
-            # F_drive = m * g * (mu * cos(theta) + sin(theta))
+            # Mechanistic power calculations:
+            # F_drive = m * g * (C_rr * cos(theta) + sin(theta))
+            # Uphill (+slope_rad): gravity opposes motion and increases required drive force.
+            # Downhill (-slope_rad): gravity assists motion. If gravitational assistance exceeds
+            # rolling resistance, mechanical drive force is zero; braking is assumed dissipative
+            # (friction / motor counter-torque) rather than regenerative, avoiding unphysical
+            # energy generation during descents without a dedicated kinetic energy recovery system.
             f_resistance = (
                 rover.mass_kg
                 * g_moon
                 * (rover.rolling_resistance_coeff * math.cos(slope_rad) + math.sin(slope_rad))
             )
-            # Motor drive mechanical power
             p_mech = max(0.0, f_resistance * speed)
             p_drive = p_mech / rover.drive_efficiency
             p_total = rover.base_power_w + p_drive
@@ -312,7 +364,7 @@ class AStarPlanner:
             energy_wh = p_total * (duration_sec / 3600.0)
             total_energy += energy_wh
 
-            # Solar generation
+            # Solar generation (assumes constant solar flux across current leg horizon)
             solar_power = solar_flux_w_m2 * rover.solar_panel_area_m2 * rover.solar_panel_efficiency
             solar_wh = solar_power * (duration_sec / 3600.0)
             total_solar += solar_wh
@@ -330,9 +382,9 @@ class AStarPlanner:
                     length_m=round(seg_dist, 3),
                     cumulative_distance_m=round(total_distance, 3),
                     elevation_change_m=round(delta_z, 3),
-                    avg_slope_deg=round(slope_deg, 2),
-                    max_slope_deg=round(slope_deg, 2),
-                    avg_roughness_m=0.0,
+                    avg_slope_deg=round(abs_slope_deg, 2),
+                    max_slope_deg=round(abs_slope_deg, 2),
+                    avg_roughness_m=round(seg_rough, 4),
                     estimated_duration_sec=round(duration_sec, 2),
                     estimated_energy_wh=round(energy_wh, 4),
                     solar_generation_wh=round(solar_wh, 4),

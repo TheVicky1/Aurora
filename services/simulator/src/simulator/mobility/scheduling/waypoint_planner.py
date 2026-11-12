@@ -11,27 +11,39 @@ from simulator.mobility.models.waypoint import distance_between_waypoints
 
 def validate_waypoints(
     waypoints: list[RouteWaypoint] | tuple[RouteWaypoint, ...],
-    obstacle_mask: ObstacleMaskResult,
+    obstacle_mask: ObstacleMaskResult | None = None,
 ) -> tuple[bool, list[str]]:
-    """Validate that waypoints are in-bounds and not placed on obstacles."""
+    """Validate that waypoints have unique IDs, valid parameters, and no obstacle collisions."""
     errors: list[str] = []
     if len(waypoints) < 2:
         errors.append(f"At least 2 waypoints are required, got {len(waypoints)}")
         return False, errors
 
-    height = obstacle_mask.height
-    width = obstacle_mask.width
-    mask = obstacle_mask.mask
-
+    seen_ids: set[str] = set()
     for idx, wp in enumerate(waypoints):
-        if wp.row < 0 or wp.row >= height or wp.col < 0 or wp.col >= width:
+        if wp.waypoint_id in seen_ids:
+            errors.append(f"Duplicate waypoint ID '{wp.waypoint_id}' detected at index {idx}")
+        seen_ids.add(wp.waypoint_id)
+
+        if wp.dwell_time_sec < 0.0:
             errors.append(
-                f"Waypoint {wp.waypoint_id} (index {idx}) out of bounds: ({wp.row}, {wp.col})"
+                f"Waypoint '{wp.waypoint_id}' has negative dwell time: {wp.dwell_time_sec}s"
             )
-        elif mask[wp.row][wp.col]:
-            errors.append(
-                f"Waypoint {wp.waypoint_id} (index {idx}) at ({wp.row}, {wp.col}) is on an obstacle"
-            )
+
+        if obstacle_mask is not None:
+            height = obstacle_mask.height
+            width = obstacle_mask.width
+            mask = obstacle_mask.mask
+
+            if wp.row < 0 or wp.row >= height or wp.col < 0 or wp.col >= width:
+                errors.append(
+                    f"Waypoint {wp.waypoint_id} (index {idx}) out of bounds: ({wp.row}, {wp.col})"
+                )
+            elif mask[wp.row][wp.col]:
+                errors.append(
+                    f"Waypoint {wp.waypoint_id} (index {idx}) at "
+                    f"({wp.row}, {wp.col}) is on an obstacle"
+                )
 
     return (len(errors) == 0), errors
 
@@ -61,3 +73,14 @@ def order_waypoints_nearest_neighbor(
         ordered.append(remaining.pop(best_idx))
 
     return ordered
+
+
+def sequence_waypoints(
+    waypoints: list[RouteWaypoint] | tuple[RouteWaypoint, ...],
+    reorder_nearest_neighbor: bool = False,
+    resolution_m: float = 1.0,
+) -> list[RouteWaypoint]:
+    """Sequence waypoints, preserving configured order by default or using nearest-neighbor."""
+    if not reorder_nearest_neighbor or len(waypoints) <= 2:
+        return list(waypoints)
+    return order_waypoints_nearest_neighbor(list(waypoints), resolution_m=resolution_m)

@@ -31,6 +31,22 @@ def create_obstacle_mask(
     5. Cell is within a restricted PSR region (PSR_RESTRICTED if psr_mask provided)
     6. Cell is within safety dilation radius of an obstacle (DILATION_MARGIN if apply_dilation)
     """
+    if elevation_grid.ndim != 2:
+        raise ValueError(f"elevation_grid must be a 2D array, got {elevation_grid.ndim}D")
+    if slope_grid.shape != elevation_grid.shape:
+        raise ValueError(
+            f"slope_grid shape {slope_grid.shape} != elevation_grid shape {elevation_grid.shape}"
+        )
+    if roughness_grid.shape != elevation_grid.shape:
+        raise ValueError(
+            f"roughness_grid shape {roughness_grid.shape} != "
+            f"elevation_grid shape {elevation_grid.shape}"
+        )
+    if psr_mask is not None and psr_mask.shape != elevation_grid.shape:
+        raise ValueError(
+            f"psr_mask shape {psr_mask.shape} != elevation_grid shape {elevation_grid.shape}"
+        )
+
     height, width = elevation_grid.shape
     obstacle_mask = np.zeros((height, width), dtype=bool)
     type_grid = np.full((height, width), None, dtype=object)
@@ -42,11 +58,14 @@ def create_obstacle_mask(
     )
     is_nodata = np.isnan(clean_elev)
 
-    # 1. NoData / Unknown terrain (Fail-Closed)
+    # 1. NoData / Unknown terrain (Fail-Closed vs Fail-Open)
+    unknown_cells = is_nodata | np.isnan(slope_grid) | np.isnan(roughness_grid)
     if unknown_policy == UnknownTerrainPolicy.FAIL_CLOSED:
-        unknown_cells = is_nodata | np.isnan(slope_grid) | np.isnan(roughness_grid)
         obstacle_mask[unknown_cells] = True
         type_grid[unknown_cells] = ObstacleType.NODATA_OR_UNKNOWN
+    else:
+        # FAIL_OPEN: unknown cells are permitted through the obstacle mask
+        obstacle_mask[unknown_cells] = False
 
     # 2. Step Discontinuities (cliff edges exceeding rover ground clearance)
     evaluable = ~obstacle_mask
