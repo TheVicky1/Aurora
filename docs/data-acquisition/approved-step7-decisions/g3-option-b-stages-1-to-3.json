@@ -1,0 +1,232 @@
+{
+  "schema": "aurora.step7_decision_bundle.v1",
+  "bundle_id": "AURORA-G3-OPTION-B-STAGES-1-TO-3",
+  "bundle_scope": "option-b-stages-1-to-3",
+  "owner_signoff_ref": "AURORA-G3-OWNER-APPROVAL-2026-11-12",
+  "approval_date_utc": "2026-11-12T09:33:20Z",
+  "approver_identity": "@TheVicky1",
+  "governance_qualification": "Private local research only under G2-DEC-002 Option A. Internal approval must not be represented as external GSFC permission. Public export forbidden; API routes remain 503.",
+  "decisions": [
+    {
+      "decision_id": "AURORA-G3-STEP7-04-STAGE3-PGDA90-240M-LDEM",
+      "product_identifier": "PGDA-90-240M",
+      "asset_ids": [
+        "stage3-pgda90-240m-ldem"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_240MPP_ADJ.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-05-STAGE3-PGDA90-240M-EFFRES",
+      "product_identifier": "PGDA-90-240M",
+      "asset_ids": [
+        "stage3-pgda90-240m-effres"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_240MPP_ADJ_EFFRES.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-06-STAGE3-PGDA90-240M-ERR",
+      "product_identifier": "PGDA-90-240M",
+      "asset_ids": [
+        "stage3-pgda90-240m-err"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_240MPP_ADJ_ERR.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-07-STAGE2-PGDA90-80M-LDEM",
+      "product_identifier": "PGDA-90-80M",
+      "asset_ids": [
+        "stage2-pgda90-80m-ldem"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-08-STAGE2-PGDA90-80M-LDEC",
+      "product_identifier": "PGDA-90-80M",
+      "asset_ids": [
+        "stage2-pgda90-80m-ldec"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEC_80S_80MPP_ADJ.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-09-STAGE2-PGDA90-80M-EFFRES",
+      "product_identifier": "PGDA-90-80M",
+      "asset_ids": [
+        "stage2-pgda90-80m-effres"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ_EFFRES.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-10-STAGE2-PGDA90-80M-ERR",
+      "product_identifier": "PGDA-90-80M",
+      "asset_ids": [
+        "stage2-pgda90-80m-err"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ_ERR.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-11-STAGE1-SITE01-SURF",
+      "product_identifier": "PGDA-78-5M",
+      "asset_ids": [
+        "stage1-site01-surf"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_surf.tif"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-12-STAGE1-SITE01-LDEC",
+      "product_identifier": "PGDA-78-5M",
+      "asset_ids": [
+        "stage1-site01-ldec"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_ldec.tif"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-13-STAGE1-SITE01-TOTERR",
+      "product_identifier": "PGDA-78-5M",
+      "asset_ids": [
+        "stage1-site01-toterr"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_toterr.tif"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-14-STAGE1-SITE01-SLP",
+      "product_identifier": "PGDA-78-5M",
+      "asset_ids": [
+        "stage1-site01-slp"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_slp.tif"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-15-STAGE1-SITE01-SLPERR",
+      "product_identifier": "PGDA-78-5M",
+      "asset_ids": [
+        "stage1-site01-slperr"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_final_adj_5mpp_slperr.tif"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-16-STAGE1-SITE01-ROIS",
+      "product_identifier": "PGDA-78-ROI-ANCILLARY",
+      "asset_ids": [
+        "stage1-site01-rois"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_ROIs.tgz"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private ancillary ROI boundary verification paired with PGDA-78-5M Site01_final_adj_5mpp_surf.tif; gzip/tar container inspection only; zero mirroring or public redistribution.",
+      "redistribution_restriction": "CONDITIONAL",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T09:33:20Z",
+      "expiry_or_review_condition": "CONDITIONAL_BLOCKED_PENDING_OWNER_REVIEW: requires explicit Project Owner conditional ROI review and CLI --allow-conditional-roi flag alongside signed Step-7 approval before Stage 1 automated staging/validation."
+    }
+  ]
+}

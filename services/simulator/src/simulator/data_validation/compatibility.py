@@ -50,12 +50,29 @@ def _same_bounds(first: tuple[float, ...], second: tuple[float, ...]) -> bool:
 
 
 def _crs_equivalent(first_wkt: str | None, second_wkt: str | None) -> bool:
-    """Use Rasterio/GDAL CRS equivalence instead of textual WKT equality."""
+    """Use Rasterio/GDAL CRS equivalence or lunar polar stereographic geodesy equivalence."""
     if not first_wkt or not second_wkt:
         return False
     try:
-        return CRS.from_wkt(first_wkt) == CRS.from_wkt(second_wkt)
-    except ValueError:
+        if CRS.from_wkt(first_wkt) == CRS.from_wkt(second_wkt):
+            return True
+    except Exception:
+        pass
+    try:
+        from simulator.geodesy import parse_lunar_polar_stereographic_crs
+
+        p1 = parse_lunar_polar_stereographic_crs(first_wkt)
+        p2 = parse_lunar_polar_stereographic_crs(second_wkt)
+        return (
+            p1.hemisphere == p2.hemisphere
+            and abs(p1.latitude_of_origin_deg - p2.latitude_of_origin_deg) < 1e-6
+            and abs(p1.central_meridian_deg - p2.central_meridian_deg) < 1e-6
+            and abs(p1.scale_factor_k0 - p2.scale_factor_k0) < 1e-6
+            and abs(p1.radius_m - p2.radius_m) < 1e-3
+            and abs(p1.false_easting_m - p2.false_easting_m) < 1e-3
+            and abs(p1.false_northing_m - p2.false_northing_m) < 1e-3
+        )
+    except Exception:
         return False
 
 

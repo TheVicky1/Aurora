@@ -20,8 +20,10 @@ from simulator.terrain_adapter import (
     MultiScaleSeamPolicy,
     MultiScaleTerrainRayProvider,
     RealRasterSourceSpec,
+    RealRasterTerrainProvider,
     RealTerrainIntegrityError,
     SeamBlendMode,
+    TerrainProvider,
     TerrainTier,
 )
 
@@ -830,3 +832,48 @@ def test_real_bundle_batch_adapter_calculate_many_single_open_lease(tmp_path: Pa
     assert ms_batch[0].profile.directions[0].horizon_angle_deg == pytest.approx(
         single_ms.profile.directions[0].horizon_angle_deg
     )
+
+
+def test_terrain_provider_protocol_conformance(tmp_path: Path) -> None:
+    """Verify RealRasterTerrainProvider and MultiScaleTerrainRayProvider satisfy TerrainProvider."""
+    arr = np.full((16, 16), -500.0, dtype=np.float32)
+    path = _write_polar_dem(tmp_path / "test_dem.tif", arr, origin_x=-400.0, origin_y=400.0)
+    spec = _make_spec(
+        "test-single",
+        path,
+        product_id="PGDA-90-240M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=240.0,
+    )
+
+    from simulator.terrain_adapter.real_store import VerifiedRealRasterSession
+
+    session = VerifiedRealRasterSession(spec)
+    session.open()
+    try:
+        single_provider = RealRasterTerrainProvider(session)
+        assert isinstance(single_provider, TerrainProvider)
+        assert single_provider.source_id == "test-single"
+        assert single_provider.native_resolution_m == 240.0
+        meta = single_provider.get_metadata()
+        assert meta["source_id"] == "test-single"
+        assert "crs_wkt" in meta
+        elev_arr = single_provider.get_elevation()
+        assert elev_arr.shape == (16, 16)
+    finally:
+        session.close()
+
+    cfg = MultiScaleLayerConfig(spec, tier=TerrainTier.TIER_3_FAR_FIELD)
+    ms_provider = MultiScaleTerrainRayProvider([cfg])
+    assert isinstance(ms_provider, TerrainProvider)
+    with ms_provider:
+        assert ms_provider.source_id == "test-single"
+        assert ms_provider.native_resolution_m == 240.0
+        meta = ms_provider.get_metadata()
+        assert meta["source_id"] == "test-single"
+        assert len(meta["tiers"]) == 1
+        pt = ms_provider.sample_lat_lon(-90.0, 0.0)
+        assert pt.in_bounds
+        elev_ms = ms_provider.get_elevation()
+        assert elev_ms.shape == (16, 16)
+

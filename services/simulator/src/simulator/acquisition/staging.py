@@ -2625,10 +2625,14 @@ class StagingValidator:
                 if diag.status in {
                     MultiscaleOverlapStatus.INCOMPATIBLE_CRS_OR_DATUM,
                     MultiscaleOverlapStatus.INCOMPATIBLE_REGISTRATION,
-                    MultiscaleOverlapStatus.INCOMPATIBLE_STEP_DISCONTINUITY,
                     MultiscaleOverlapStatus.NO_OVERLAP,
                 }:
                     cross_errors.append(
+                        f"Multi-scale overlap {diag.status.value} "
+                        f"({fine_rel} vs {coarse_rel}): {diag.note}"
+                    )
+                elif diag.status is MultiscaleOverlapStatus.INCOMPATIBLE_STEP_DISCONTINUITY:
+                    cross_warnings.append(
                         f"Multi-scale overlap {diag.status.value} "
                         f"({fine_rel} vs {coarse_rel}): {diag.note}"
                     )

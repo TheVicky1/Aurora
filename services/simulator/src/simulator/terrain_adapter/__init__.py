@@ -23,6 +23,7 @@ from simulator.terrain_adapter.provider import (
     RegisteredRasterTerrainProvider,
     SyntheticDatasetIntegrityError,
 )
+from simulator.terrain_adapter.provider_protocol import TerrainProvider
 from simulator.terrain_adapter.real_provider import (
     BoundaryEdgePolicy,
     PointSampleOutcome,
@@ -92,6 +93,7 @@ __all__ = [
     "SamplingMode",
     "SeamBlendMode",
     "SeamTransitionRecord",
+    "TerrainProvider",
     "TerrainTier",
     "VerifiedRealRasterSession",
     "VerifiedRealRasterStore",

@@ -16,6 +16,7 @@ from simulator.data_validation import (
 )
 from simulator.geodesy import (
     forward_polar_stereographic,
+    inverse_polar_stereographic,
     normalize_longitude_east_deg,
     ray_point_on_sphere,
 )
@@ -28,6 +29,7 @@ from simulator.horizon.models import (
 )
 from simulator.terrain_adapter.real_provider import (
     BoundaryEdgePolicy,
+    PointSampleOutcome,
     RealRasterTerrainProvider,
     SamplingMode,
     build_ray_support,
@@ -310,6 +312,96 @@ class MultiScaleTerrainRayProvider:
     def policy(self) -> MultiScaleSeamPolicy:
         """Return the configured multi-scale seam blending and cutoff policy."""
         return self._policy
+
+    @property
+    def source_id(self) -> str:
+        """Composite identifier representing configured multi-scale source layers."""
+        return "+".join(c.spec.source_id for c in self._configs)
+
+    @property
+    def native_resolution_m(self) -> float:
+        """Finest nominal horizontal resolution in metres among configured tiers."""
+        res_list = [
+            c.spec.native_resolution_m
+            for c in self._configs
+            if c.spec.native_resolution_m is not None and c.spec.native_resolution_m > 0
+        ]
+        return min(res_list) if res_list else 240.0
+
+    def sample_lat_lon(self, latitude_deg: float, longitude_deg: float) -> PointSampleOutcome:
+        """Sample composite elevation across tiers at spherical lunar coordinates."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        lat_norm = float(latitude_deg)
+        lon_norm = normalize_longitude_east_deg(float(longitude_deg))
+        for rt in self._runtimes:
+            x_m, y_m = forward_polar_stereographic(lat_norm, lon_norm, rt.session.crs_params)
+            elev, _, _, _ = self._sample_runtime(rt, x_m, y_m, lat_norm)
+            if elev is not None:
+                return PointSampleOutcome(elevation_m=elev, reason=None, in_bounds=True)
+        return PointSampleOutcome(
+            elevation_m=None, reason="all_tiers_nodata_or_out_of_bounds", in_bounds=False
+        )
+
+    def sample_projected(self, x_m: float, y_m: float) -> PointSampleOutcome:
+        """Sample composite elevation across tiers at projected polar stereographic coordinates."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        lat_deg, lon_deg = inverse_polar_stereographic(
+            x_m, y_m, self._runtimes[0].session.crs_params
+        )
+        return self.sample_lat_lon(lat_deg, lon_deg)
+
+    def get_elevation(
+        self,
+        bounds: tuple[float, float, float, float] | None = None,
+        resolution_m: float | None = None,
+    ) -> Any:
+        """Return elevation sample or array from the primary active tier."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        return self._runtimes[0].provider.get_elevation(bounds=bounds, resolution_m=resolution_m)
+
+    def get_uncertainty(
+        self,
+        bounds: tuple[float, float, float, float] | None = None,
+        resolution_m: float | None = None,
+    ) -> Any:
+        """Return companion uncertainty raster array or sample if available on the primary tier."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        if self._runtimes[0].uncertainty_provider is not None:
+            return self._runtimes[0].uncertainty_provider.get_elevation(
+                bounds=bounds, resolution_m=resolution_m
+            )
+        return None
+
+    def get_metadata(self) -> dict[str, Any]:
+        """Return standardized composite multi-scale metadata."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        return {
+            "source_id": self.source_id,
+            "native_resolution_m": self.native_resolution_m,
+            "policy": {
+                "seam_blend_mode": self._policy.seam_blend_mode.value,
+                "tier1_max_distance_m": self._policy.tier1_max_distance_m,
+                "tier2_max_distance_m": self._policy.tier2_max_distance_m,
+                "tier3_max_distance_m": self._policy.tier3_max_distance_m,
+                "blend_annulus_width_m": self._policy.blend_annulus_width_m,
+            },
+            "tiers": [
+                {
+                    "source_id": rt.config.spec.source_id,
+                    "tier": rt.config.tier.value,
+                    "resolution_m": rt.provider.native_resolution_m,
+                    "has_ldec": rt.ldec_provider is not None,
+                    "has_effres": rt.effres_provider is not None,
+                    "has_uncertainty": rt.uncertainty_provider is not None,
+                }
+                for rt in self._runtimes
+            ],
+        }
 
     def _verify_companion_geometry(
         self,

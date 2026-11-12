@@ -427,3 +427,54 @@ class RealRasterTerrainProvider:
             maximum_distance_m=maximum_distance_m,
             ordered_source_ids=used_sources,
         )
+
+    def get_elevation(
+        self,
+        bounds: tuple[float, float, float, float] | None = None,
+        resolution_m: float | None = None,
+    ) -> Any:
+        """Return elevation sample or 2D windowed array within bounding box `(min_x, min_y, max_x, max_y)`."""
+        self._require_active()
+        ds = self._session.dataset
+        if bounds is None:
+            return ds.read(1, masked=False)
+        min_x, min_y, max_x, max_y = bounds
+        transform = ds.transform
+        inv_transform = ~transform
+        c_min, r_max = inv_transform * (min_x, min_y)
+        c_max, r_min = inv_transform * (max_x, max_y)
+        col_start = max(0, min(ds.width - 1, int(math.floor(min(c_min, c_max)))))
+        col_end = max(1, min(ds.width, int(math.ceil(max(c_min, c_max)))))
+        row_start = max(0, min(ds.height - 1, int(math.floor(min(r_min, r_max)))))
+        row_end = max(1, min(ds.height, int(math.ceil(max(r_min, r_max)))))
+        window = Window(col_start, row_start, max(1, col_end - col_start), max(1, row_end - row_start))
+        return ds.read(1, window=window, masked=False)
+
+    def get_uncertainty(
+        self,
+        bounds: tuple[float, float, float, float] | None = None,
+        resolution_m: float | None = None,
+    ) -> Any:
+        """Return uncertainty/error estimates if companion uncertainty raster is available."""
+        self._require_active()
+        if self._band_role is BandRole.UNCERTAINTY:
+            return self.get_elevation(bounds=bounds, resolution_m=resolution_m)
+        return None
+
+    def get_metadata(self) -> dict[str, Any]:
+        """Return standardized provenance, CRS, resolution, bounds, NoData, and layout metadata."""
+        self._require_active()
+        ds = self._session.dataset
+        return {
+            "source_id": self.source_id,
+            "band_role": self._band_role.value,
+            "native_resolution_m": self.native_resolution_m,
+            "sampling_mode": self._sampling_mode.value,
+            "boundary_edge_policy": self._boundary_edge_policy.value,
+            "crs_wkt": ds.crs.to_wkt() if ds.crs else "",
+            "bounds": (ds.bounds.left, ds.bounds.bottom, ds.bounds.right, ds.bounds.top),
+            "dimensions": (ds.width, ds.height),
+            "nodata": ds.nodata,
+            "dtypes": tuple(ds.dtypes),
+            "transform": tuple(ds.transform[:6]),
+        }

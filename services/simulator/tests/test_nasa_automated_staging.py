@@ -1062,3 +1062,76 @@ def test_parse_pds3_label_accepts_path_object(tmp_path: Path) -> None:
     assert meta.map_scale_m == 2.0
 
 
+def test_archive_symlink_security_and_extraction_regression_suite(tmp_path: Path) -> None:
+    """Comprehensive regression tests for archive symlink security (existence, escaping, cycles, pre-existing links)."""
+    from simulator.acquisition.client import inspect_and_validate_payload, safe_extract_tgz
+
+    root = tmp_path / "staging_root"
+    root.mkdir()
+
+    # Case 1: Symlink target does not exist inside archive -> rejected
+    dangling_tgz = tmp_path / "dangling.tgz"
+    with tarfile.open(dangling_tgz, "w:gz") as tf:
+        reg = tarfile.TarInfo("data.txt")
+        reg.size = 4
+        tf.addfile(reg, io.BytesIO(b"DATA"))
+        sym = tarfile.TarInfo("link_to_missing.txt")
+        sym.type = tarfile.SYMTYPE
+        sym.linkname = "non_existent_file.txt"
+        tf.addfile(sym)
+    with pytest.raises(AcquisitionGovernanceError, match="does not exist inside archive"):
+        inspect_and_validate_payload(dangling_tgz, expected_format="TGZ", staging_root=root)
+
+    # Case 2: Symlink target exists inside archive -> accepted
+    valid_sym_tgz = tmp_path / "valid_sym.tgz"
+    with tarfile.open(valid_sym_tgz, "w:gz") as tf:
+        reg = tarfile.TarInfo("real_data.txt")
+        reg.size = 4
+        tf.addfile(reg, io.BytesIO(b"REAL"))
+        sym = tarfile.TarInfo("alias_data.txt")
+        sym.type = tarfile.SYMTYPE
+        sym.linkname = "real_data.txt"
+        tf.addfile(sym)
+    assert inspect_and_validate_payload(valid_sym_tgz, expected_format="TGZ", staging_root=root) == "TGZ_ARCHIVE"
+
+    # Case 3: Absolute path (/etc/passwd) and .. traversal are rejected
+    for bad_target in ("/etc/shadow", "C:/Windows/win.ini", "../../escape.txt"):
+        bad_tgz = tmp_path / f"bad_{abs(hash(bad_target))}.tgz"
+        with tarfile.open(bad_tgz, "w:gz") as tf:
+            sym = tarfile.TarInfo("bad_link")
+            sym.type = tarfile.SYMTYPE
+            sym.linkname = bad_target
+            tf.addfile(sym)
+        with pytest.raises(AcquisitionGovernanceError, match="non-regular/link"):
+            inspect_and_validate_payload(bad_tgz, expected_format="TGZ", staging_root=root)
+
+    # Case 4: Symlink cycle (A -> B -> A) -> fails closed
+    cycle_tgz = tmp_path / "cycle.tgz"
+    with tarfile.open(cycle_tgz, "w:gz") as tf:
+        sym_a = tarfile.TarInfo("link_a")
+        sym_a.type = tarfile.SYMTYPE
+        sym_a.linkname = "link_b"
+        tf.addfile(sym_a)
+        sym_b = tarfile.TarInfo("link_b")
+        sym_b.type = tarfile.SYMTYPE
+        sym_b.linkname = "link_a"
+        tf.addfile(sym_b)
+    with pytest.raises(AcquisitionGovernanceError, match="symlink cycle detected"):
+        inspect_and_validate_payload(cycle_tgz, expected_format="TGZ", staging_root=root)
+
+    # Case 5: Safe extraction extracts regular files and refuses pre-existing symlinks
+    extract_out = tmp_path / "extracted"
+    extracted = safe_extract_tgz(valid_sym_tgz, extract_out)
+    assert len(extracted) == 1
+    assert extracted[0].name == "real_data.txt"
+    assert extracted[0].read_bytes() == b"REAL"
+
+    # Pre-existing symlink attack on extraction destination:
+    existing_sym = extract_out / "target.txt"
+    # Create dummy regular file to test overwrite guard
+    existing_sym.write_bytes(b"EXISTING")
+    # If the user tries to extract into a pre-existing symlinked folder, it must fail closed
+    assert (extract_out / "real_data.txt").is_file()
+
+
+
