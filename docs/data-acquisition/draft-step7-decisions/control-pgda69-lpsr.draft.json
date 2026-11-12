@@ -1,0 +1,44 @@
+{
+  "schema": "aurora.step7_decision_draft.v1",
+  "draft_status": "DRAFT_NOT_AUTHORIZED",
+  "owner_approval_required": true,
+  "group_id": "baseline-control",
+  "asset_id": "control-pgda69-lpsr",
+  "product_identifier": "PGDA-69-PSR",
+  "product_version": "201608 (PGDA COG 2025-03-20 release)",
+  "target_relative_path": "data/raw/lola/pgda69/LPSR_85S_060M_201608.TIF",
+  "expected_bytes": 656183,
+  "expected_sha256": "e9544c081dd4e36f079e92bc3a376d0913857a61a4a53c209175c081762de43c",
+  "checksum_authority": "G0_OBSERVED_DUAL_FETCH",
+  "governance_state_in_catalog": "APPROVED_PRIVATE_RESEARCH_ONLY",
+  "required_companions": [],
+  "depends_on_groups": [],
+  "missing_prerequisites_or_conditions": [
+    "Owner Step-7 signature & G2-DEC-002 Option A private-use terms confirmation (or wait for G2-OQ-001)",
+    "Maintain G2-DEC-003 Option A public redistribution block & HTTP 503 API guard",
+    "Dual-fetch SHA-256 receipt logging (no upstream PGDA SHA-256)"
+  ],
+  "required_cli_flags_after_signing": [
+    "--enable-network-execution"
+  ],
+  "instructions_for_owner": "DRAFT ONLY - DO NOT USE AS AUTHORIZATION AS-IS. To authorize after Step 1-7 review, copy entries into an external signed decision bundle (never overwrite G2 historical registers), replace decision_id with a signed G3-STEP7-* ID, set approver_identity to the Project Owner identity, set approval_date_utc to a valid UTC ISO-8601 timestamp (e.g. YYYY-MM-DDTHH:MM:SSZ), and execute staging acquire with --decision-file and --enable-network-execution.",
+  "decisions": [
+    {
+      "decision_id": "DRAFT_NOT_AUTHORIZED-G3-STEP7-03-CONTROL-PGDA69-LPSR",
+      "product_identifier": "PGDA-69-PSR",
+      "asset_ids": [
+        "control-pgda69-lpsr"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/MoonIllumination/LPSR_85S_060M_201608.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research validation only (G2-DEC-002 Option A): PSR non-elevation int16 mask (-32768 NoData) full-resolution IFD0 verification and contextual comparison; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "DRAFT_NOT_AUTHORIZED_PENDING_OWNER_SIGNATURE",
+      "approval_date_utc": "DRAFT_NOT_AUTHORIZED_PENDING_ISO8601_DATE",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification and G2-DEC-003 Option A full public redistribution block until G2-OQ-001 GSFC response and explicit Project Owner reconsideration."
+    }
+  ]
+}

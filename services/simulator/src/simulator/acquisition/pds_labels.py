@@ -109,8 +109,10 @@ def _parse_numeric_tuple(raw_val: str, key: str) -> tuple[float, ...]:
     return tuple(_parse_numeric_scalar(part, key) for part in parts)
 
 
-def parse_pds3_label(text: str) -> PdsPolarStereographicMetadata:
+def parse_pds3_label(text: str | Path) -> PdsPolarStereographicMetadata:
     """Parse key PDS3 lunar polar stereographic label fields cleanly."""
+    if isinstance(text, Path):
+        text = text.read_text(encoding="utf-8", errors="replace")
     kv: dict[str, str] = {}
     image_kv: dict[str, str] = {}
     proj_kv: dict[str, str] = {}

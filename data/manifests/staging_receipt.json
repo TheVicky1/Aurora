@@ -1,0 +1,112 @@
+{
+  "assets": {
+    "control-nac-dtm-lbl": {
+      "acquired_at_utc": "2026-11-11T20:37:23.527234+00:00",
+      "approval_date_utc": "2026-11-12T01:54:07Z",
+      "approval_decision_ref": "AURORA-G3-STEP7-01-CONTROL-NAC-DTM-LBL",
+      "approver_identity": "@TheVicky1",
+      "asset_id": "control-nac-dtm-lbl",
+      "authenticity_disclaimer": "Verified against pinned expected SHA-256 digest.",
+      "checksum_authority": "UPSTREAM_PINNED",
+      "checksum_mode": "UPSTREAM_PINNED",
+      "dual_fetch_verified": false,
+      "etag": "\"ff4d5b49533b075f3ae55f3d25855f00\"",
+      "expiry_or_review_condition": "Valid for G3 empirical baseline verification; re-verify PDS archive checksum on any URL/version change; confirm Linux CI status under G2-DEC-012 prior to gate closure.",
+      "governance_state": "APPROVED_PUBLIC",
+      "last_modified": "Mon, 03 Aug 2026 16:49:15 GMT",
+      "product_identifier": "NAC_DTM",
+      "redirect_chain": [
+        "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.LBL",
+        "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.LBL"
+      ],
+      "redistribution_tier": "PUBLIC_ALLOWED",
+      "relative_path": "lroc/nac_dtm/NAC_DTM_SHACKRDGE02.LBL",
+      "resumed_from_bytes": 0,
+      "sha256_hex": "cd901f773d194e04bdeca2f9b3b33aaae7e5b88d05be16d32d2fd45a97546e72",
+      "signature": "PDS3_LBL",
+      "signature_validation_passed": true,
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.LBL",
+      "staging_bucket": "raw",
+      "status": "SKIPPED_ALREADY_VERIFIED",
+      "total_bytes": 3590,
+      "upstream_md5_hex": null,
+      "verification_method": "UPSTREAM_PINNED+signature"
+    },
+    "control-nac-dtm-tif": {
+      "acquired_at_utc": "2026-11-11T20:37:27.942236+00:00",
+      "approval_date_utc": "2026-11-12T01:54:07Z",
+      "approval_decision_ref": "AURORA-G3-STEP7-02-CONTROL-NAC-DTM-TIF",
+      "approver_identity": "@TheVicky1",
+      "asset_id": "control-nac-dtm-tif",
+      "authenticity_disclaimer": "Verified against pinned expected SHA-256 digest.",
+      "checksum_authority": "UPSTREAM_PINNED",
+      "checksum_mode": "UPSTREAM_PINNED",
+      "dual_fetch_verified": false,
+      "etag": "\"6d7c18c39debcb27f651b34f105b2cda\"",
+      "expiry_or_review_condition": "Valid for G3 empirical baseline verification; re-verify PDS archive checksum on any URL/version change; confirm Linux CI status under G2-DEC-012 prior to gate closure.",
+      "governance_state": "APPROVED_PUBLIC",
+      "last_modified": "Mon, 03 Aug 2026 16:49:17 GMT",
+      "product_identifier": "NAC_DTM",
+      "redirect_chain": [
+        "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.TIF",
+        "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.TIF"
+      ],
+      "redistribution_tier": "PUBLIC_ALLOWED",
+      "relative_path": "lroc/nac_dtm/NAC_DTM_SHACKRDGE02.TIF",
+      "resumed_from_bytes": 0,
+      "sha256_hex": "89d19c6ba6b0c987b503cedc3324606d9fd61d522f83db9788d3314c45f80c8a",
+      "signature": "TIFF",
+      "signature_validation_passed": true,
+      "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.TIF",
+      "staging_bucket": "raw",
+      "status": "SKIPPED_ALREADY_VERIFIED",
+      "total_bytes": 10073090,
+      "upstream_md5_hex": null,
+      "verification_method": "UPSTREAM_PINNED+signature"
+    },
+    "control-pgda69-lpsr": {
+      "acquired_at_utc": "2026-11-11T20:37:41.649429+00:00",
+      "approval_date_utc": "2026-11-12T01:54:07Z",
+      "approval_decision_ref": "AURORA-G3-STEP7-03-CONTROL-PGDA69-LPSR",
+      "approver_identity": "@TheVicky1",
+      "asset_id": "control-pgda69-lpsr",
+      "authenticity_disclaimer": "G0_OBSERVED_DUAL_FETCH: verified against G0 empirically observed SHA-256 baseline and dual-fetch agreement; GSFC PGDA does not publish an upstream SHA-256 manifest.",
+      "checksum_authority": "G0_OBSERVED_DUAL_FETCH",
+      "checksum_mode": "G0_OBSERVED_DUAL_FETCH",
+      "dual_fetch_verified": true,
+      "etag": "W/\"a0337-195b4138120\"",
+      "expiry_or_review_condition": "Valid for G3 empirical baseline verification; private local research under G2-DEC-002 Option A only; public_export_allowed=False; API remains HTTP 503.",
+      "governance_state": "APPROVED_PRIVATE_RESEARCH_ONLY",
+      "last_modified": "Thu, 20 Mar 2025 15:02:12 GMT",
+      "product_identifier": "PGDA-69-PSR",
+      "redirect_chain": [
+        "https://pgda.gsfc.nasa.gov/data/MoonIllumination/LPSR_85S_060M_201608.TIF"
+      ],
+      "redistribution_tier": "PRIVATE_RESEARCH_ONLY",
+      "relative_path": "lola/pgda69/LPSR_85S_060M_201608.TIF",
+      "resumed_from_bytes": 0,
+      "sha256_hex": "e9544c081dd4e36f079e92bc3a376d0913857a61a4a53c209175c081762de43c",
+      "signature": "BIGTIFF",
+      "signature_validation_passed": true,
+      "source_url": "https://pgda.gsfc.nasa.gov/data/MoonIllumination/LPSR_85S_060M_201608.TIF",
+      "staging_bucket": "raw",
+      "status": "SKIPPED_ALREADY_VERIFIED",
+      "total_bytes": 656183,
+      "upstream_md5_hex": null,
+      "verification_method": "G0_OBSERVED_DUAL_FETCH+signature"
+    }
+  },
+  "decision_ids": [
+    "AURORA-G3-STEP7-01-CONTROL-NAC-DTM-LBL",
+    "AURORA-G3-STEP7-02-CONTROL-NAC-DTM-TIF",
+    "AURORA-G3-STEP7-03-CONTROL-PGDA69-LPSR"
+  ],
+  "generated_at_utc": "2026-11-11T20:47:08.936662+00:00",
+  "groups": [
+    "baseline-control"
+  ],
+  "owner_signoff_ref": "AURORA-G3-OWNER-APPROVAL-2026-11-12",
+  "receipt_sha256": "dbf1ea45e79dfc2eccf4f0bb47cd96ee74888b5e0c87d06006917b5a00ddeea3",
+  "schema_version": "aurora.staging_receipt.v1",
+  "software_version": "aurora-simulator/0.3.0"
+}
