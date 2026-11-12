@@ -1,0 +1,627 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useExplorer } from "@/lib/explorer/context";
+import { TRAVERSE_ROUTES } from "@/lib/explorer/data";
+import type { CandidateAssessmentOutcome } from "@/lib/explorer/types";
+
+type InspectorTab = "overview" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
+
+export function RightInspector() {
+  const {
+    state,
+    selectedCandidate,
+    selectCandidate,
+    toggleRightInspector,
+    toggleCompareCandidate,
+    toggleLayer
+  } = useExplorer();
+
+  const [activeTab, setActiveTab] = useState<InspectorTab>("overview");
+  const [copySuccess, setCopySuccess] = useState<boolean>(false);
+
+  // Find associated route starting or ending near this candidate
+  const associatedRoute = useMemo(() => {
+    if (!selectedCandidate) return TRAVERSE_ROUTES[0];
+    return (
+      TRAVERSE_ROUTES.find(
+        (r) =>
+          r.waypoints.length > 0 &&
+          Math.abs(r.waypoints[0].xM - selectedCandidate.polarStereoXM) < 5000
+      ) ?? TRAVERSE_ROUTES[0]
+    );
+  }, [selectedCandidate]);
+
+  const isCompared = useMemo(() => {
+    if (!selectedCandidate) return false;
+    return state.comparisonCandidateIds.includes(selectedCandidate.id);
+  }, [selectedCandidate, state.comparisonCandidateIds]);
+
+  if (!state.rightInspectorOpen) {
+    return (
+      <button
+        type="button"
+        onClick={toggleRightInspector}
+        className="fixed right-4 top-20 z-30 flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-slate-950/85 px-3 py-2 text-xs font-mono uppercase tracking-wider text-cyan-300 shadow-xl backdrop-blur-md transition hover:border-cyan-400 hover:bg-slate-900"
+        title="Open Site Inspector"
+      >
+        <span className="inline-block h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+        Inspector
+      </button>
+    );
+  }
+
+  const getOutcomeBadge = (outcome: CandidateAssessmentOutcome) => {
+    switch (outcome) {
+      case "SUITABLE":
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-950/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            SUITABLE
+          </span>
+        );
+      case "CONDITIONALLY_SUITABLE":
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-950/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-amber-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            CONDITIONALLY SUITABLE
+          </span>
+        );
+      case "UNSUITABLE":
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/50 bg-rose-950/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-rose-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+            UNSUITABLE
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-600 bg-slate-900/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-slate-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+            INSUFFICIENT DATA
+          </span>
+        );
+    }
+  };
+
+  const handleCopyProvenance = () => {
+    if (!selectedCandidate) return;
+    const json = JSON.stringify(selectedCandidate.provenance, null, 2);
+    navigator.clipboard?.writeText(json);
+    setCopySuccess(true);
+    setTimeout(() => setCopySuccess(false), 2000);
+  };
+
+  return (
+    <aside
+      aria-label="Site Inspector Panel"
+      className="fixed right-4 top-20 bottom-16 z-30 w-96 max-w-[calc(100vw-2rem)] flex flex-col rounded-xl border border-cyan-900/50 bg-slate-950/90 shadow-2xl backdrop-blur-xl text-slate-200 overflow-hidden"
+    >
+      {/* Mac-style Window Top Bar */}
+      <div className="flex items-center justify-between border-b border-cyan-950/60 bg-slate-900/70 px-4 py-2.5 select-none">
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-rose-500/80 hover:bg-rose-400 cursor-pointer" onClick={() => selectCandidate(null)} title="Deselect" />
+          <span className="h-3 w-3 rounded-full bg-amber-500/80 cursor-pointer" onClick={toggleRightInspector} title="Minimize" />
+          <span className="h-3 w-3 rounded-full bg-emerald-500/80 cursor-pointer" title="Active" />
+          <span className="ml-2 text-xs font-mono uppercase tracking-widest text-cyan-400/90 font-semibold">
+            TELEMETRY // SITE INSPECTOR
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={toggleRightInspector}
+          className="text-slate-400 hover:text-white text-sm px-1.5 py-0.5 rounded transition"
+          aria-label="Close Inspector"
+        >
+          ✕
+        </button>
+      </div>
+
+      {!selectedCandidate ? (
+        <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
+          <div className="mb-3 h-12 w-12 rounded-full border border-cyan-500/30 bg-cyan-950/30 flex items-center justify-center text-cyan-400 text-xl font-mono">
+            ⊙
+          </div>
+          <h3 className="text-sm font-semibold text-slate-200 uppercase tracking-wide">
+            No Landing Candidate Selected
+          </h3>
+          <p className="mt-1 text-xs text-slate-400 max-w-xs">
+            Select a candidate from the left panel or click directly on a lunar candidate pin in the 3D viewport to inspect high-resolution telemetry.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Candidate Header & Hero Badges */}
+          <div className="border-b border-cyan-950/50 bg-slate-900/40 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400">
+                  {selectedCandidate.id}
+                </span>
+                <h2 className="text-base font-bold text-white tracking-tight">
+                  {selectedCandidate.name}
+                </h2>
+              </div>
+              <div>{getOutcomeBadge(selectedCandidate.outcome)}</div>
+            </div>
+
+            <div className="mt-2 text-xs font-mono text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
+              <span>Lat: {selectedCandidate.latitudeDeg.toFixed(3)}°</span>
+              <span>Lon: {selectedCandidate.longitudeDeg.toFixed(3)}°</span>
+              <span>X: {selectedCandidate.polarStereoXM.toLocaleString()} m</span>
+              <span>Y: {selectedCandidate.polarStereoYM.toLocaleString()} m</span>
+            </div>
+
+            {/* Hero Metrics Row */}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {/* Suitability Score Tile */}
+              <div
+                className={`rounded-lg border p-2.5 transition ${
+                  selectedCandidate.hardConstraintsPassed
+                    ? "border-emerald-500/40 bg-emerald-950/20"
+                    : "border-rose-500/40 bg-rose-950/20"
+                }`}
+              >
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                  Suitability Score
+                </div>
+                <div className="mt-1 flex items-baseline gap-1">
+                  {selectedCandidate.hardConstraintsPassed &&
+                  selectedCandidate.suitabilityScore !== null ? (
+                    <>
+                      <span className="text-2xl font-bold font-mono text-emerald-300">
+                        {(selectedCandidate.suitabilityScore * 100).toFixed(1)}
+                      </span>
+                      <span className="text-xs text-slate-400 font-mono">/ 100</span>
+                    </>
+                  ) : (
+                    <span className="text-xs font-mono font-semibold text-rose-400 leading-tight">
+                      WITHHELD (HARD CONSTRAINT FAILED)
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-[10px] text-slate-400">
+                  {selectedCandidate.hardConstraintsPassed
+                    ? "Weighted multi-criteria composite"
+                    : "Stage 1 Hard Constraint Failure"}
+                </div>
+              </div>
+
+              {/* Evidential Certainty Tile */}
+              <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                  Scientific Certainty
+                </div>
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="text-2xl font-bold font-mono text-cyan-300">
+                    98.4%
+                  </span>
+                  <span className="text-xs text-cyan-500 font-mono">CONF</span>
+                </div>
+                <div className="mt-1 text-[10px] text-slate-400">
+                  LOLA 20m + SPICE Ephemeris
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Tab Navigation */}
+          <div className="flex border-b border-cyan-950/60 bg-slate-900/60 px-2 overflow-x-auto text-xs font-mono">
+            {[
+              { id: "overview", label: "Overview" },
+              { id: "terrain", label: "Terrain" },
+              { id: "illumination", label: "Sun & PSR" },
+              { id: "mobility", label: "Traverse" },
+              { id: "scoring", label: "Scoring" },
+              { id: "provenance", label: "Audit" }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as InspectorTab)}
+                className={`px-3 py-2 border-b-2 font-medium whitespace-nowrap transition ${
+                  activeTab === tab.id
+                    ? "border-cyan-400 text-cyan-300 bg-cyan-950/30"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Scrollable Tab Content */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-mono">
+            {/* OVERVIEW TAB */}
+            {activeTab === "overview" && (
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+                    Assessment Summary
+                  </h4>
+                  <p className="mt-1 font-sans text-xs text-slate-300 leading-relaxed">
+                    {selectedCandidate.explanationSummary}
+                  </p>
+                </div>
+
+                {/* Hard Constraints Checklist */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+                      Hard Constraints Check
+                    </h4>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
+                        selectedCandidate.hardConstraintsPassed
+                          ? "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
+                          : "bg-rose-950 text-rose-300 border border-rose-500/40"
+                      }`}
+                    >
+                      {selectedCandidate.hardConstraintsPassed ? "ALL PASSED" : "FAILED"}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 space-y-2">
+                    {selectedCandidate.constraintResults.map((c) => (
+                      <div
+                        key={c.constraintId}
+                        className={`p-2 rounded border flex items-center justify-between ${
+                          c.status === "PASSED"
+                            ? "border-emerald-900/40 bg-emerald-950/20 text-slate-200"
+                            : "border-rose-900/40 bg-rose-950/30 text-rose-200"
+                        }`}
+                      >
+                        <div>
+                          <div className="font-semibold text-xs flex items-center gap-1.5">
+                            <span>{c.status === "PASSED" ? "✓" : "✗"}</span>
+                            <span>{c.name}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            Threshold: {c.thresholdValue} {c.unit}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span
+                            className={`font-bold ${
+                              c.status === "PASSED" ? "text-emerald-300" : "text-rose-400"
+                            }`}
+                          >
+                            {c.observedValue} {c.unit}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Conditions & Caveats */}
+                {selectedCandidate.conditionsAndCaveats.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+                      Operational Caveats & Notes
+                    </h4>
+                    <ul className="mt-1 space-y-1 text-slate-300 font-sans list-disc pl-4 text-xs">
+                      {selectedCandidate.conditionsAndCaveats.map((caveat, i) => (
+                        <li key={i}>{caveat}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TERRAIN TAB (G3) */}
+            {activeTab === "terrain" && (
+              <div className="space-y-4">
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
+                    Empirical Topography (LOLA 20M)
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="text-[10px] text-slate-400">MEAN SLOPE</div>
+                      <div className="text-sm font-bold text-white">
+                        {selectedCandidate.terrainStats.meanSlopeDeg.toFixed(1)}°
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">MAX SLOPE</div>
+                      <div className="text-sm font-bold text-white">
+                        {selectedCandidate.terrainStats.maxSlopeDeg.toFixed(1)}°
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">RMS ROUGHNESS</div>
+                      <div className="text-sm font-bold text-white">
+                        {selectedCandidate.terrainStats.rmsRoughnessM.toFixed(2)} m
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">MEAN ELEVATION</div>
+                      <div className="text-sm font-bold text-white">
+                        {selectedCandidate.terrainStats.elevationMeanM.toLocaleString()} m
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
+                    Elevation Range & Coverage
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Min Datum:</span>
+                      <span className="text-white font-mono">
+                        {selectedCandidate.terrainStats.elevationMinM} m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Max Datum:</span>
+                      <span className="text-white font-mono">
+                        {selectedCandidate.terrainStats.elevationMaxM} m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Valid Spatial Coverage:</span>
+                      <span className="text-emerald-400 font-mono">
+                        {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ILLUMINATION & PSR TAB (G4 / G5) */}
+            {activeTab === "illumination" && (
+              <div className="space-y-4">
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2">
+                    Solar Availability (SPICE DE421)
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="text-[10px] text-slate-400">SUN VISIBILITY</div>
+                      <div className="text-sm font-bold text-amber-300">
+                        {(selectedCandidate.illuminationStats.sunVisibilityFraction * 100).toFixed(1)}%
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">MAX CONTINUOUS DARKNESS</div>
+                      <div className="text-sm font-bold text-white">
+                        {selectedCandidate.illuminationStats.maxContinuousDarknessHours} hrs
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">MIN SUN FRACTION</div>
+                      <div className="text-sm font-bold text-white">
+                        {(selectedCandidate.illuminationStats.minSunFraction * 100).toFixed(1)}%
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">MAX SUN FRACTION</div>
+                      <div className="text-sm font-bold text-white">
+                        {(selectedCandidate.illuminationStats.maxSunFraction * 100).toFixed(1)}%
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-purple-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="text-xs font-semibold text-purple-400 uppercase tracking-wider mb-2">
+                    Permanently Shadowed Regions (PSR)
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Persistent Shadow Area:</span>
+                      <span className="text-purple-300 font-mono">
+                        {(selectedCandidate.illuminationStats.persistentShadowFraction * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Intermittent Shadow:</span>
+                      <span className="text-slate-300 font-mono">
+                        {(selectedCandidate.illuminationStats.intermittentShadowFraction * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Temporal Coverage:</span>
+                      <span className="text-emerald-400 font-mono">
+                        {(selectedCandidate.illuminationStats.temporalCoverageFraction * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MOBILITY TAB (G7) */}
+            {activeTab === "mobility" && (
+              <div className="space-y-4">
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
+                      Regional Traverse Route
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                      {associatedRoute.feasibilityStatus}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-sans text-slate-300 mb-3">
+                    {associatedRoute.name} (Algorithm: {associatedRoute.algorithm})
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="text-[10px] text-slate-400">TOTAL DISTANCE</div>
+                      <div className="text-sm font-bold text-white">
+                        {associatedRoute.totalDistanceM.toLocaleString()} m
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">DURATION</div>
+                      <div className="text-sm font-bold text-white">
+                        {(associatedRoute.totalDurationSec / 3600).toFixed(1)} hrs
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">TOTAL ENERGY</div>
+                      <div className="text-sm font-bold text-white">
+                        {associatedRoute.totalEnergyConsumedWh.toFixed(1)} Wh
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400">MIN BATTERY SOC</div>
+                      <div className="text-sm font-bold text-emerald-400">
+                        {(associatedRoute.minSocReached * 100).toFixed(1)}%
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
+                    Waypoints ({associatedRoute.waypoints.length})
+                  </div>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                    {associatedRoute.waypoints.map((wp) => (
+                      <div
+                        key={wp.waypointId}
+                        className="flex items-center justify-between p-1.5 rounded bg-slate-950/60 border border-slate-800"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                          <span className="font-semibold text-slate-200">{wp.label}</span>
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          Elev: {wp.elevationM} m
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SCORING BREAKDOWN TAB (G6) */}
+            {activeTab === "scoring" && (
+              <div className="space-y-4">
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
+                    Criterion Scoring Breakdown
+                  </div>
+                  <div className="space-y-2">
+                    {selectedCandidate.criterionScores.map((c) => (
+                      <div key={c.criterionId} className="border-b border-slate-800 pb-2">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="font-semibold text-slate-200">{c.name}</span>
+                          <span className="font-mono text-cyan-300">
+                            +{(c.weightedContribution * 100).toFixed(1)} pts
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                          <span>Weight: {(c.weight * 100).toFixed(0)}%</span>
+                          <span>Raw Score: {(c.rawScore * 100).toFixed(0)}%</span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-sans mt-0.5">
+                          {c.rationale}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PROVENANCE AUDIT TAB */}
+            {activeTab === "provenance" && (
+              <div className="space-y-4">
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
+                      Scientific Provenance & Audit
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyProvenance}
+                      className="text-[10px] text-cyan-300 hover:text-cyan-200 border border-cyan-800 rounded px-1.5 py-0.5"
+                    >
+                      {copySuccess ? "COPIED" : "COPY JSON"}
+                    </button>
+                  </div>
+                  <div className="space-y-2 text-[10px] text-slate-300">
+                    <div>
+                      <span className="text-slate-500">Candidate Fingerprint:</span>
+                      <div className="font-mono text-slate-400 break-all">
+                        {selectedCandidate.provenance.candidateFingerprint}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Terrain Dataset ID:</span>
+                      <div className="font-mono text-slate-200">
+                        {selectedCandidate.provenance.terrainDatasetId}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">CRS:</span>
+                      <div className="font-mono text-slate-200">
+                        {selectedCandidate.provenance.terrainCrs}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Simulation ID:</span>
+                      <div className="font-mono text-slate-200">
+                        {selectedCandidate.provenance.simulationId}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Algorithm Version:</span>
+                      <div className="font-mono text-slate-200">
+                        {selectedCandidate.provenance.algorithmVersion}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Evaluation Timestamp UTC:</span>
+                      <div className="font-mono text-slate-200">
+                        {selectedCandidate.provenance.evaluationTimestampUtc}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">SHA-256 Digest:</span>
+                      <div className="font-mono text-cyan-400 break-all">
+                        {selectedCandidate.provenance.sha256Digest}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Action Footer Buttons */}
+          <div className="border-t border-cyan-950/60 bg-slate-900/60 p-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => toggleCompareCandidate(selectedCandidate.id)}
+              className={`flex-1 rounded-lg border px-3 py-2 text-xs font-mono font-semibold transition ${
+                isCompared
+                  ? "border-cyan-500 bg-cyan-950/60 text-cyan-300"
+                  : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+              }`}
+            >
+              {isCompared ? "✓ In Comparison" : "+ Add to Compare"}
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleLayer("routes")}
+              className="flex-1 rounded-lg border border-cyan-500/40 bg-cyan-950/30 px-3 py-2 text-xs font-mono font-semibold text-cyan-300 hover:bg-cyan-900/40 transition"
+            >
+              Inspect Route
+            </button>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}

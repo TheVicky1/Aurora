@@ -151,6 +151,15 @@ export default function MissionConfigurationPage() {
         <p className="eyebrow">Aurora · Team Alice in Orbitland · D3-03</p>
         <h1>Mission configuration</h1>
         <p>Configure a reproducible request. This interface does not calculate terrain, SPICE, or mission results in the browser.</p>
+        <div style={{ marginTop: "1.25rem", padding: "1rem", borderRadius: "0.5rem", border: "1px solid rgba(6, 182, 212, 0.4)", background: "rgba(6, 182, 212, 0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+          <div>
+            <strong style={{ color: "#38bdf8", display: "block", fontSize: "0.95rem" }}>Aurora Explorer (Gate G8) Now Live</strong>
+            <span style={{ fontSize: "0.85rem", opacity: 0.85 }}>Interactive 3D Moon mission analysis, G6 landing-site assessment &amp; G7 rover traversability.</span>
+          </div>
+          <a href="/explorer" style={{ display: "inline-block", padding: "0.5rem 1rem", background: "#0284c7", color: "#ffffff", borderRadius: "0.375rem", fontWeight: 600, textDecoration: "none", fontSize: "0.85rem" }}>
+            Launch Aurora Explorer →
+          </a>
+        </div>
       </header>
 
       <section aria-labelledby="capabilities-heading" className="panel">
