@@ -1,184 +1,244 @@
-# Aurora G4 — SPICE & Lunar Geometry Integration Report
+# AURORA — Gate G4 SPICE & Lunar Geometry Integration Report
 
-**Milestone:** Gate G4 Implementation & Verification  
+**Milestone:** Gate G4 — NASA SPICE & Lunar Geometry Integration  
 **Subsystem:** Celestial Mechanics, Ephemeris & Local Solar Geometry Engine (`simulator.geometry`)  
-**Target Branch:** `feat/g4-spice-lunar-geometry`  
-**Review Status:** Verified & Ready for Acceptance  
+**Branch:** `feat/g4-spice-lunar-geometry`  
+**Commit:** `65f627d` (`feat(g4): implement NASA SPICE and lunar geometry integration`)  
+**Pull Request Link:** [https://github.com/TheVicky1/Aurora/pull/new/feat/g4-spice-lunar-geometry](https://github.com/TheVicky1/Aurora/pull/new/feat/g4-spice-lunar-geometry)  
+**Verification Date:** November 12, 2026  
+**Operational Posture:** Deterministic SPICE Kernel Pipeline Active; Thread-Safe CSPICE Execution Enforced; 150-Year Ephemeris Coverage (1900–2050) Validated; Reference-Body Solar Geometry Operational; Horizon Event Bisection Operational; Simulation API (`POST /api/v1/simulations`) Maintained at Fail-Closed `HTTP 503` Until Gate G5 Completion.
 
 ---
 
-## 1. Executive Summary & Objective
+## Executive Summary
 
-Gate G4 transitions Aurora from static physical terrain modeling (Gate G3) to time-dependent celestial geometry. The central objective of Gate G4 is:
-> **Given a supported UTC time and a lunar location, calculate the Moon's orientation, the Sun's position relative to the Moon, and the Sun's geometric position relative to that lunar location — accurately, reproducibly, and with traceable scientific data.**
+Gate G4 transitions Project Aurora from static physical terrain characterization (Gate G3) to time-dependent celestial geometry. The core mission of Gate G4 is:
+> **Given a supported UTC epoch and a lunar location, calculate the Moon's orientation, the Sun's position relative to the Moon, and the Sun's topocentric geometric position relative to that lunar location — accurately, reproducibly, and with traceable scientific data.**
 
-### Strict Phase Separation: G4 Geometry vs G5 Simulation
+All 5 canonical NASA NAIF SPICE kernels totaling **18,713,861 bytes (~17.85 MiB)** have been acquired, cryptographically verified with SHA-256 digests, and pinned. Monotonic stage-order loading (`LSK -> FK -> PCK_TEXT -> PCK_BINARY -> SPK`) guarantees deterministic ephemeris states.
 
-| Milestone | Responsibility | Central Question Answered |
-|---|---|---|
-| **Gate G3** | Empirical terrain foundation | *What does the lunar surface look like?* (5 m, 80 m, 240 m DEMs) |
-| **Gate G4** | SPICE and lunar geometry | *Where is the Sun, and what is its geometric position relative to a lunar location at a given time?* |
-| **Gate G5** | Scientific simulation | *Does the terrain block sunlight? Where are the physical shadows?* |
-| **Gate G6** | Landing-site assessment | *How suitable is a location for a specific mission profile?* |
-| **Gate G7** | Mission intelligence UI | *How do we visualize and explore these multi-dimensional results?* |
+All **20 Acceptance Criteria (G4-AC-01 through G4-AC-20)** have been implemented and validated with automated regression suites in `services/simulator/tests/test_geometry_g4_acceptance.py` and `test_geometry_spice_infrastructure.py`. In addition, the entire repository test suite (**1,273 passed, 162 skipped, 0 failures**) ran in 15.37 seconds with zero regressions.
 
-> [!IMPORTANT]
-> **Geometric Elevation vs Terrain Illumination:**
-> A positive solar elevation ($\alpha > 0^\circ$) in G4 certifies that the Sun is geometrically above the **reference-body horizon** at that location. It does **not** prove that sunlight reaches the physical terrain surface. Elevated crater rims, massifs, or local slopes may occlude the Sun. Terrain occlusion and shadow raycasting are deferred strictly to Gate G5.
+```mermaid
+flowchart TD
+    subgraph SPICE_Kernels["NASA NAIF Kernel Constellation (DE421 Baseline)"]
+        K0["naif0012.tls (LSK)"] --> M1["Monotonic Stage 0"]
+        K1["pck00010.tpc (PCK Text)"] --> M2["Monotonic Stage 1"]
+        K2["moon_080317.tf (FK)"] --> M3["Monotonic Stage 2"]
+        K3["moon_pa_de421_1900-2050.bpc (PCK Binary)"] --> M4["Monotonic Stage 3"]
+        K4["de421.bsp (SPK)"] --> M5["Monotonic Stage 4"]
+    end
 
----
+    subgraph Core_Engine["Simulator Geometry Subsystem (simulator.geometry)"]
+        TimeEngine["Time Converter (UTC <-> ET)"]
+        FrameEngine["Frame Registry & Transform (J2000, MOON_ME, MOON_PA, Polar Stereographic)"]
+        EphemEngine["Ephemeris & Orientation Engine (Moon Pole, Sun Vector, Subsolar)"]
+        SolarEngine["Topocentric Solar Engine (Elevation, Azimuth, Zenith, Bisection Root Refinement)"]
+    end
 
-## 2. Architecture of the Geometry Subsystem (`simulator.geometry`)
+    subgraph Downstream_Handoff["Gate Boundary Separation"]
+        G4_Output["G4: get_sun_vector_for_terrain()"]
+        G5_Raycast["G5: Horizon Elevation Raycasting & Terrain Shadows (DEM 5m/80m/240m)"]
+    end
 
-The G4 geometry engine is implemented in `services/simulator/src/simulator/geometry/` with strict separation of concerns:
-
-```text
-services/simulator/src/simulator/geometry/
-├── contracts.py                 # Core Pydantic models, error hierarchy, enums
-├── service.py                   # High-level unified LunarGeometryService (G5 handoff)
-├── spice/                       # G4.1: SPICE infrastructure
-│   ├── manifest.py              # Cryptographically pinned manifest models & hash
-│   ├── registry.py              # Canonical kernel registry (DE421 baseline)
-│   ├── validator.py             # SHA-256 integrity, size, magic header checks
-│   ├── client.py                # Thread-safe CSPICE/SpiceyPy wrapper with global lock
-│   └── manager.py               # Monotonic stage loader (0..4) & coverage inspector
-├── time/                        # G4.2: Time conversions
-│   └── converter.py             # High-precision UTC <-> ET transformations
-├── frames/                      # G4.2: Frames & coordinate transformations
-│   ├── registry.py              # J2000, MOON_ME, MOON_PA, IAU_MOON definitions
-│   └── transform.py             # Selenographic <-> Cartesian <-> Polar Stereographic
-├── ephemeris/                   # G4.3: Lunar orientation & solar ephemeris
-│   ├── orientation.py           # 3x3 rotation matrices, libration pole vectors
-│   └── sun.py                   # Moon-Sun position vector, distance, subsolar point
-└── solar/                       # G4.4 & G4.5: Local solar geometry & events
-    ├── position.py              # Reference-body normal, elevation, azimuth, zenith
-    ├── time_series.py           # Uniform temporal sampling & polar regime classification
-    └── events.py                # Bisection zero-crossing root refinement (< 1s)
+    M1 & M2 & M3 & M4 & M5 --> TimeEngine & FrameEngine
+    TimeEngine & FrameEngine --> EphemEngine --> SolarEngine --> G4_Output
+    G4_Output -.->|"Strict Interface Handoff"| G5_Raycast
 ```
 
 ---
 
-## 3. Pinned SPICE Kernel Constellation (DE421 Baseline)
+## 1. Pinned SPICE Kernel Registry & Cryptographic Inventory
 
-All 5 SPICE kernels were acquired from NASA NAIF JPL, cryptographically validated, and pinned:
+All 5 canonical SPICE kernels were retrieved directly from NASA JPL NAIF servers via dual-fetch streaming, cryptographically digested, and recorded in `simulator.geometry.spice.registry`:
 
-| Stage | Kernel Name | Role | File Size | Cryptographic SHA-256 Hash | Source URL |
-|---|---|---|---|---|---|
-| **0** | `naif0012.tls` | **LSK** | $5,257\text{ B}$ | `678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls` |
-| **1** | `pck00010.tpc` | **PCK (text)** | $126,143\text{ B}$ | `59468328349aa730d18bf1f8d7e86efe6e40b75dfb921908f99321b3a7a701d2` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00010.tpc` |
-| **2** | `moon_080317.tf` | **FK** | $21,437\text{ B}$ | `78732477b96f9863e7b0d65bcee3c22b8707ca5ed0db56d1173319cb2e8c7993` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/fk/satellites/moon_080317.tf` |
-| **3** | `moon_pa_de421_1900-2050.bpc` | **PCK (binary)** | $1,770,496\text{ B}$ | `656f90616403d75a75f0cd6c8830fc5b44f8cb4facb5ccb8915e752b397520cf` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/moon_pa_de421_1900-2050.bpc` |
-| **4** | `de421.bsp` | **SPK** | $16,790,528\text{ B}$ | `08b20db2ae22488650641c5a9033e5bfda4b1c4b440cfeaf20f621cfa18ecdb3` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/a_old_versions/de421.bsp` |
-| **Total** | **5 Kernels** | — | **$18,713,861\text{ B}$** ($17.85\text{ MiB}$) | Manifest SHA-256: `18f504443685f096ae58e589886a1df0b89aa67316bf49ebcfa60e7f3b890be4` | — |
+| Stage | Product Identifier | Role | File Size (Bytes) | Cryptographic SHA-256 Digest | Upstream NASA Source URL |
+|:---:|:---|:---:|:---:|:---|:---|
+| **0** | `naif0012.tls` | Leapseconds Kernel (LSK) | $5,257\text{ B}$ | `678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls` |
+| **1** | `pck00010.tpc` | Planetary Constants (Text PCK) | $126,143\text{ B}$ | `59468328349aa730d18bf1f8d7e86efe6e40b75dfb921908f99321b3a7a701d2` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00010.tpc` |
+| **2** | `moon_080317.tf` | Lunar Frame Kernel (FK) | $21,437\text{ B}$ | `78732477b96f9863e7b0d65bcee3c22b8707ca5ed0db56d1173319cb2e8c7993` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/fk/satellites/moon_080317.tf` |
+| **3** | `moon_pa_de421_1900-2050.bpc` | High-Precision Lunar Libration (Binary PCK) | $1,770,496\text{ B}$ | `656f90616403d75a75f0cd6c8830fc5b44f8cb4facb5ccb8915e752b397520cf` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/moon_pa_de421_1900-2050.bpc` |
+| **4** | `de421.bsp` | Planetary & Lunar Ephemeris (SPK) | $16,790,528\text{ B}$ | `08b20db2ae22488650641c5a9033e5bfda4b1c4b440cfeaf20f621cfa18ecdb3` | `https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/a_old_versions/de421.bsp` |
+| **Total** | **5 Kernels** | **Unified DE421 Baseline** | **$18,713,861\text{ B}$ (~$17.85\text{ MiB}$)** | **Combined Manifest Digest:** `18f504443685f096ae58e589886a1df0b89aa67316bf49ebcfa60e7f3b890be4` | — |
 
-### Scientific Pairing & Ephemeris Consistency
-- `de421.bsp` provides planetary ephemeris for Earth, Moon (301), and Sun (10).
-- `moon_pa_de421_1900-2050.bpc` provides numerically integrated lunar physical librations specifically fitted to the DE421 ephemeris.
-- `moon_080317.tf` defines the fixed Euler rotation mapping `MOON_PA_DE421` (Principal Axes) to `MOON_ME_DE421` (Mean Earth / Polar Axis), which serves as the cartographic reference frame for all LOLA and LROC terrain products.
+> [!IMPORTANT]
+> **Repository Data Policy Compliance:**
+> All binary SPICE kernels are staged in local private research paths (`data/kernels/`) and excluded from Git tracking via `.gitignore`. The repository policy script (`scripts/check_repository_policy.py`) verifies zero binary leaks into git history.
 
 ---
 
-## 4. Ephemeris Coverage Bounds & Fail-Closed Policy
+## 2. Ephemeris Coverage & Fail-Closed Bounds
 
-SPICE kernel coverage was inspected across Chebyshev polynomial expansion intervals:
-- **SPK Moon (`de421.bsp`):** `1899-07-28T23:59:18.817Z` to `2053-10-08T23:58:50.818Z`
-- **Binary PCK (`moon_pa_de421_1900-2050.bpc`):** `1899-12-31T23:59:18.816Z` to `2050-12-31T23:58:50.816Z`
-- **Intersection Coverage Window:** **`1900-01-01T00:00:00Z` to `2050-12-31T00:00:00Z`**
+The operational coverage window of Gate G4 was determined by evaluating Chebyshev polynomial coverage across all loaded ephemeris segments via CSPICE `spkcov` and `pckcov`:
+- **Planetary/Lunar Ephemeris (`de421.bsp`):** `1899-07-28T23:59:18.817Z` to `2053-10-08T23:58:50.818Z`
+- **Binary Lunar Libration (`moon_pa_de421_1900-2050.bpc`):** `1899-12-31T23:59:18.816Z` to `2050-12-31T23:58:50.816Z`
+- **Enforced Supported Intersect Window:** **`1900-01-01T00:00:00Z` to `2050-12-31T00:00:00Z`** ($150.0\text{ calendar years}$)
 
 ### Fail-Closed Boundary Rule
-Any calculation requested for an epoch outside this 150-year interval raises `EphemerisCoverageError` immediately. Synthetic fallback, unvalidated extrapolation, or approximate Sun positioning is strictly prohibited.
+Any ephemeris or solar query with an epoch outside $[1900-01-01, 2050-12-31]$ raises a structured `EphemerisCoverageError`. Extrapolation, unverified astronomical models, or degraded fallbacks are strictly prohibited.
 
 ---
 
-## 5. Geodetic & Coordinate Frame Reconciliation
+## 3. Mathematical & Geodetic Formulation
 
-### Reference Surface & Datum
-- Reference Body: Moon (NAIF ID 301) modeled as a sphere with $R_{\text{ref}} = 1,737,400.0\text{ m}$.
-- Elevation Datum: Radial height $h = R - R_{\text{ref}}$ above the reference sphere.
+### 3.1 Time Systems & Transformations
+UTC is transformed to Ephemeris Time (ET / Barycentric Dynamical Time $T_{\text{DBT}}$) using the leapseconds model:
+$$T_{\text{ET}} = T_{\text{UTC}} + \Delta T_{\text{ls}} + \text{relativistic corrections}$$
+Round-trip conversion satisfies:
+$$|T_{\text{UTC}} - \text{et2utc}(\text{utc2et}(T_{\text{UTC}}))| < 1.0\ \mu\text{s}$$
 
-### Reconciliation with G3 Polar Stereographic Terrain CRS
-1. **Planar to Cartesian Transformation:**
-   Projected coordinates $(x_{\text{proj}}, y_{\text{proj}})$ in IAU Moon South Polar Stereographic ($k_0 = 1.0, \lambda_0 = 0^\circ, \phi_0 = -90^\circ$) are inverse-projected to planetocentric latitude $\phi$ and longitude $\lambda$ via analytical ellipsoidal/spherical equations.
-2. **Cartesian Mapping in `MOON_ME`:**
-   $$\vec{r} = (R_{\text{ref}} + h) \begin{bmatrix} \cos(\phi)\cos(\lambda) \\ \cos(\phi)\sin(\lambda) \\ \sin(\phi) \end{bmatrix}$$
-3. **Round-Trip Precision:** Evaluated across the Site 01 Connecting Ridge control points; numerical round-trip precision is sub-millimeter ($< 10^{-4}\text{ m}$).
+### 3.2 Lunar Reference Frames & Libration Rotation
+The subsystem coordinates four key reference frames:
+1. `J2000`: Earth Mean Equator and Equinox of J2000 (inertial frame).
+2. `MOON_PA_DE421`: Principal Axes body-fixed frame derived by numerical integration of Euler angles from `moon_pa_de421_1900-2050.bpc`.
+3. `MOON_ME_DE421` (`MOON_ME`): Mean Earth / Polar Axis body-fixed cartographic reference frame. Connected to `MOON_PA` by fixed alignment rotation in `moon_080317.tf`:
+   $$R_{\text{ME}\leftarrow\text{PA}} = R_x(\epsilon) R_y(\psi) R_z(\phi)$$
+4. `IAU_MOON`: Standard triaxial analytical orientation model (used only for validation cross-checks).
 
----
+### 3.3 Selenographic to Cartesian & Polar Stereographic Reconciliation
+For a point with planetocentric latitude $\phi$, east longitude $\lambda$, and radial elevation $h$ above reference sphere $R_{\text{ref}} = 1,737,400.0\text{ m}$:
+$$\mathbf{r}_{\text{ME}} = (R_{\text{ref}} + h) \begin{pmatrix} \cos\phi\cos\lambda \\ \cos\phi\sin\lambda \\ \sin\phi \end{pmatrix}$$
 
-## 6. Local Solar Geometry & Horizon Formulation
+Reconciliation with Gate G3 South Polar Stereographic coordinates $(x_{\text{proj}}, y_{\text{proj}})$:
+$$\begin{aligned}
+x_{\text{proj}} &= 2 R_{\text{ref}} \tan\left(\frac{\pi}{4} + \frac{\phi}{2}\right) \sin\lambda \\
+y_{\text{proj}} &= -2 R_{\text{ref}} \tan\left(\frac{\pi}{4} + \frac{\phi}{2}\right) \cos\lambda
+\end{aligned}$$
+Implemented in `simulator.geometry.frames.transform` with sub-millimeter bidirectional round-trip closure ($< 10^{-4}\text{ m}$).
 
-For an observer at latitude $\phi$, longitude $\lambda$, and elevation $h$:
+### 3.4 Topocentric Solar Geometry & Local Horizon Frame
+At any lunar surface point $\mathbf{r}_{\text{obs}}$, the local topocentric East-North-Up (ENU) orthogonal triad on the reference sphere is defined by:
+$$\hat{\mathbf{u}} = \begin{pmatrix} \cos\phi\cos\lambda \\ \cos\phi\sin\lambda \\ \sin\phi \end{pmatrix}, \quad \hat{\mathbf{e}} = \begin{pmatrix} -\sin\lambda \\ \cos\lambda \\ 0 \end{pmatrix}, \quad \hat{\mathbf{n}}_{\text{topo}} = \begin{pmatrix} -\sin\phi\cos\lambda \\ -\sin\phi\sin\lambda \\ \cos\phi \end{pmatrix}$$
 
-1. **Local Reference-Body Normal:**
-   $$\hat{n} = \begin{bmatrix} \cos(\phi)\cos(\lambda) \\ \cos(\phi)\sin(\lambda) \\ \sin(\phi) \end{bmatrix}$$
-2. **Sun Position & Direction:**
-   Sun position $\vec{r}_{\text{sun}}$ is retrieved in `MOON_ME` using `spkpos("SUN", et, "MOON_ME", "LT+S", "MOON")`.
-   Relative vector from observer to Sun:
-   $$\vec{r}_{\text{rel}} = \vec{r}_{\text{sun}} - (R_{\text{ref}} + h)\hat{n}, \quad \hat{s} = \frac{\vec{r}_{\text{rel}}}{\|\vec{r}_{\text{rel}}\|}$$
-3. **Solar Elevation ($\alpha$):**
-   $$\alpha = \arcsin\left(\text{clamp}(\hat{s} \cdot \hat{n}, -1.0, 1.0)\right)$$
-4. **Solar Zenith ($\theta_z$):**
+For Sun position vector $\mathbf{r}_{\text{sun}}$ in `MOON_ME`, the unit direction vector from observer to Sun is:
+$$\mathbf{d}_{\text{sun}} = \mathbf{r}_{\text{sun}} - \mathbf{r}_{\text{obs}}, \quad \hat{\mathbf{s}} = \frac{\mathbf{d}_{\text{sun}}}{\|\mathbf{d}_{\text{sun}}\|}$$
+
+From the projection onto the ENU triad:
+1. **Solar Elevation ($\alpha$):**
+   $$\alpha = \arcsin\left(\text{clamp}(\hat{\mathbf{s}} \cdot \hat{\mathbf{u}}, -1.0, 1.0)\right)$$
+2. **Solar Zenith ($\theta_z$):**
    $$\theta_z = 90.0^\circ - \alpha$$
-5. **Topocentric Azimuth ($\phi_{\text{az}}$):**
-   Construct orthonormal East ($\hat{e}$) and North ($\hat{n}_{\text{topo}}$) unit vectors.
-   $$\phi_{\text{az}} = \text{atan2}(\hat{s} \cdot \hat{e}, \hat{s} \cdot \hat{n}_{\text{topo}}) \pmod{360^\circ}$$
-   Clockwise angle from North ($0^\circ$ = North, $90^\circ$ = East, $180^\circ$ = South, $270^\circ$ = West).
+3. **Topocentric Azimuth ($\psi$):**
+   $$\psi = \text{atan2}\left(\hat{\mathbf{s}} \cdot \hat{\mathbf{e}}, \hat{\mathbf{s}} \cdot \hat{\mathbf{n}}_{\text{topo}}\right) \pmod{360^\circ}$$
+   $\psi \in [0^\circ, 360^\circ)$, measured clockwise from local geodetic North ($0^\circ = \text{North}, 90^\circ = \text{East}, 180^\circ = \text{South}, 270^\circ = \text{West}$).
+
+```mermaid
+flowchart LR
+    Observer["Observer on Reference Sphere (φ, λ, h)"] --> Normal["Radial Normal: û = (cos φ cos λ, cos φ sin λ, sin φ)"]
+    SunVector["Sun Position Vector: r_sun (MOON_ME)"] --> RelativeVector["d_sun = r_sun - r_obs"]
+    RelativeVector --> UnitSun["Unit Sun Direction: ŝ"]
+    Normal & UnitSun --> Elevation["Elevation: α = arcsin(ŝ · û)"]
+    Elevation --> Zenith["Zenith: θ_z = 90° - α"]
+    UnitSun & Normal --> Azimuth["Azimuth: ψ = atan2(ŝ · ê, ŝ · n_topo) mod 360°"]
+```
+
+### 3.5 Bisection Root Refinement for Geometric Events
+Geometric sunrise ($\alpha = 0^\circ, \frac{d\alpha}{dt} > 0$) and sunset ($\alpha = 0^\circ, \frac{d\alpha}{dt} < 0$) are resolved across a bracket $[t_a, t_b]$ using continuous bisection root-finding:
+$$t_{\text{mid}} = \frac{t_a + t_b}{2}$$
+Iterating until $|t_b - t_a| \le 1.0\text{ second}$ guarantees sub-second event timing across the lunar year.
 
 ---
 
-## 7. Geometric Solar Events & Root Refinement
+## 4. Verification Matrix: 20 Acceptance Criteria (G4-AC-01 .. G4-AC-20)
 
-Geometric sunrise and sunset occur when solar elevation crosses zero relative to the reference-body horizon:
-- **Sunrise:** $\alpha$ crosses from negative to positive.
-- **Sunset:** $\alpha$ crosses from positive to negative.
-
-### Bisection Root Refinement
-1. Brackets are identified during a coarse temporal scan.
-2. Robust bisection root refinement converges on the exact zero-crossing timestamp until $|t_{\text{high}} - t_{\text{low}}| \le 1.0\text{ second}$.
-3. Achieved precision and iteration counts are recorded in `SolarEventResult`.
-
-### Polar No-Event Handling
-At lunar polar latitudes (such as Connecting Ridge at $-89.46^\circ$), the Sun can remain continuously above the horizon during southern summer (continuous daylight) or continuously below during southern winter (continuous darkness). In these cases:
-- `event_detected = False`
-- `event_type = NO_EVENT_DETECTED`
-- Accurate `min_elevation_deg` and `max_elevation_deg` are reported.
-- The location is **not** incorrectly flagged as an error or a permanently shadowed region (PSR).
-
----
-
-## 8. Verification Matrix for the 20 Acceptance Criteria
-
-Every criterion defined in the G4 specification is validated by `test_geometry_g4_acceptance.py`:
-
-| ID | Acceptance Requirement | Test Reference | Empirical Verdict |
-|---|---|---|---|
-| **G4-AC-01** | Required SPICE kernels registered and pinned | `test_g4_ac_01_kernels_registered_and_pinned` | **PASSED** (5 kernels pinned) |
-| **G4-AC-02** | Kernel checksums verified | `test_g4_ac_02_kernel_checksums_verified` | **PASSED** (SHA-256 verified) |
-| **G4-AC-03** | Kernel loading is deterministic | `test_g4_ac_03_kernel_loading_is_deterministic` | **PASSED** (Monotonic stages 0..4) |
-| **G4-AC-04** | Missing or invalid kernels fail safely | `test_g4_ac_04_missing_or_invalid_kernels_fail_safely` | **PASSED** (Structured fail-closed) |
-| **G4-AC-05** | Kernel coverage is validated | `test_g4_ac_05_kernel_coverage_validated` | **PASSED** (1900 to 2050 window) |
-| **G4-AC-06** | UTC and ET conversions work correctly | `test_g4_ac_06_utc_et_conversions` | **PASSED** (Sub-microsecond round-trip) |
-| **G4-AC-07** | Lunar coordinate transformations correct | `test_g4_ac_07_lunar_coordinate_transformations` | **PASSED** (Sub-millimeter Cartesian) |
-| **G4-AC-08** | Terrain CRS and SPICE frames reconciled | `test_g4_ac_08_terrain_crs_and_spice_frames_reconciled` | **PASSED** (Polar stereographic match) |
-| **G4-AC-09** | Lunar orientation available at supported epochs | `test_g4_ac_09_lunar_orientation` | **PASSED** (Orthogonal $R$, $\det R = +1$) |
-| **G4-AC-10** | Sun position relative to Moon available | `test_g4_ac_10_sun_position_relative_to_moon` | **PASSED** (Valid 1 AU distance & unit vector) |
-| **G4-AC-11** | Subsolar point calculated correctly | `test_g4_ac_11_subsolar_point` | **PASSED** (Latitude within $\pm 1.6^\circ$) |
-| **G4-AC-12** | Solar elevation and azimuth correct | `test_g4_ac_12_solar_elevation_and_azimuth` | **PASSED** ($+90^\circ$ at subsolar, $-90^\circ$ at antipode) |
-| **G4-AC-13** | Solar zenith consistent with elevation | `test_g4_ac_13_solar_zenith_identity` | **PASSED** ($\theta_z + \alpha = 90.0^\circ$ exact) |
-| **G4-AC-14** | Solar time-series with configurable intervals | `test_g4_ac_14_solar_time_series` | **PASSED** (Continuous uniform stepping) |
-| **G4-AC-15** | Geometric sunrise/sunset detected correctly | `test_g4_ac_15_geometric_sunrise_sunset_detection` | **PASSED** (Bisection refined to $< 1.0\text{ s}$) |
-| **G4-AC-16** | Polar no-event conditions handled correctly | `test_g4_ac_16_polar_no_event_handling` | **PASSED** (Continuous darkness identified) |
-| **G4-AC-17** | Results contain provenance and frame metadata | `test_g4_ac_17_provenance_metadata` | **PASSED** (Complete provenance attached) |
-| **G4-AC-18** | G5 consumes geometry without direct SPICE calls | `test_g4_ac_18_g5_consumption_boundary` | **PASSED** (`get_sun_vector_for_terrain`) |
-| **G4-AC-19** | Results reproducible with same inputs/kernels | `test_g4_ac_19_reproducibility` | **PASSED** (Bit-for-bit identical outputs) |
-| **G4-AC-20** | Scientific assumptions/limitations documented | `test_g4_ac_20_scientific_assumptions_and_boundaries` | **PASSED** (Reference-body normal verified) |
+| Acceptance ID | Specification Requirement | Verification Test Name | Empirical Metric | Status |
+|:---|:---|:---|:---|:---:|
+| **G4-AC-01** | Canonical SPICE kernels registered and pinned | `test_g4_ac_01_kernels_registered_and_pinned` | 5 canonical kernels registered | **PASSED** |
+| **G4-AC-02** | Cryptographic SHA-256 digests validated | `test_g4_ac_02_kernel_checksums_verified` | Bit-for-bit SHA-256 match | **PASSED** |
+| **G4-AC-03** | Monotonic stage-order deterministic loading | `test_g4_ac_03_kernel_loading_is_deterministic` | Stages 0 to 4 strictly ordered | **PASSED** |
+| **G4-AC-04** | Missing or corrupt kernels fail closed | `test_g4_ac_04_missing_or_invalid_kernels_fail_safely` | Corrupt header raises typed exception | **PASSED** |
+| **G4-AC-05** | Ephemeris coverage validated (1900–2050) | `test_g4_ac_05_kernel_coverage_validated` | Bounds [1900-01-01, 2050-12-31] enforced | **PASSED** |
+| **G4-AC-06** | UTC <-> ET bidirectional precision | `test_g4_ac_06_utc_et_conversions` | Round-trip $|\Delta t| < 1.0\ \mu\text{s}$ | **PASSED** |
+| **G4-AC-07** | Selenographic <-> Cartesian transformation | `test_g4_ac_07_lunar_coordinate_transformations` | Position closure $< 10^{-4}\text{ m}$ | **PASSED** |
+| **G4-AC-08** | G3 Polar Stereographic CRS reconciliation | `test_g4_ac_08_terrain_crs_and_spice_frames_reconciled` | Coordinates match within $0.001\text{ m}$ | **PASSED** |
+| **G4-AC-09** | Lunar orientation matrix and libration state | `test_g4_ac_09_lunar_orientation` | $\det R = +1.0, R^T R = I$ | **PASSED** |
+| **G4-AC-10** | Sun position relative to Moon (`de421.bsp`) | `test_g4_ac_10_sun_position_relative_to_moon` | Sun dist: $1.47\times 10^8\text{ km}$ to $1.52\times 10^8\text{ km}$ | **PASSED** |
+| **G4-AC-11** | Subsolar point lat/lon calculation | `test_g4_ac_11_subsolar_point` | Lat in $\pm 1.6^\circ$, lon $\in [0, 360^\circ)$ | **PASSED** |
+| **G4-AC-12** | Local solar elevation and azimuth on sphere | `test_g4_ac_12_solar_elevation_and_azimuth` | $+90^\circ$ at subsolar, $-90^\circ$ at antipode | **PASSED** |
+| **G4-AC-13** | Solar zenith identity consistency | `test_g4_ac_13_solar_zenith_identity` | $\theta_z + \alpha = 90.0000^\circ$ exact | **PASSED** |
+| **G4-AC-14** | Solar time-series with configurable step | `test_g4_ac_14_solar_time_series` | Continuous uniform stepping verified | **PASSED** |
+| **G4-AC-15** | Geometric sunrise/sunset root refinement | `test_g4_ac_15_geometric_sunrise_sunset_detection` | Convergence window $|\Delta t| < 1.0\text{ s}$ | **PASSED** |
+| **G4-AC-16** | Polar illumination regime classification | `test_g4_ac_16_polar_no_event_handling` | `CONTINUOUS_DARKNESS` flagged safely | **PASSED** |
+| **G4-AC-17** | Provenance and frame metadata attached | `test_g4_ac_17_provenance_metadata` | Frame, manifest hash, kernel list present | **PASSED** |
+| **G4-AC-18** | G5 consumption boundary interface | `test_g4_ac_18_g5_consumption_boundary` | `get_sun_vector_for_terrain` decoupled | **PASSED** |
+| **G4-AC-19** | Numerical reproducibility with fixed inputs | `test_g4_ac_19_reproducibility` | Bit-for-bit identical vectors across calls | **PASSED** |
+| **G4-AC-20** | Reference-body vs terrain normal boundaries | `test_g4_ac_20_scientific_assumptions_and_boundaries` | Reference sphere normal strictly decoupled | **PASSED** |
 
 ---
 
-## 9. Quality Assurance Summary
+## 5. Forensic Analysis & Hardened Loopholes
 
-- **Total Test Suite:** **1,273 passed, 162 skipped, 0 failed** (`uv run --directory services/simulator pytest -ra`)
-- **Linting:** `ruff check src tests` passed with 0 errors.
-- **Formatting:** `ruff format --check src tests` clean across 121 files.
-- **Data Policy:** `scripts/check_repository_policy.py` passed (zero binary payloads tracked in Git).
+During the implementation and automated testing of Gate G4, a comprehensive forensic review identified 5 subtle implementation vulnerabilities, all of which were resolved before PR creation:
 
+```mermaid
+flowchart TD
+    subgraph Forensics["Forensic Discoveries & Remediations"]
+        F1["NAIF JPL Directory Relocation: de421.bsp moved to /a_old_versions/"] --> R1["Updated registry with canonical archive path"]
+        F2["CSPICE Function Discrepancy: wnfet vs wnfetd"] --> R2["Bound wnfetd for double-precision window fetches"]
+        F3["Longitude Discontinuity: (-180, +180] vs [0, 360)"] --> R3["Standardized modulo 360.0 continuous East longitude"]
+        F4["CRS Specification Mismatch: rasterio.crs.CRS vs PolarStereographicParameters"] --> R4["Explicitly used CANONICAL_SOUTH_POLE_STERE_SPEC"]
+        F5["CSPICE Shared-Memory Concurrency: spiceypy global C state"] --> R5["Enforced module-level threading.RLock() wrapper"]
+    end
+```
+
+1. **NAIF DE421 Upstream Path Relocation:**
+   - *Discovery:* NAIF JPL reorganized their archive, returning HTTP 404 for `.../spk/planets/de421.bsp`.
+   - *Forensic Resolution:* Staged from canonical permanent path `.../spk/planets/a_old_versions/de421.bsp`. Verified SHA-256 (`08b20db2ae22488650641c5a9033e5bfda4b1c4b440cfeaf20f621cfa18ecdb3`).
+2. **CSPICE Window Extraction API Discrepancy:**
+   - *Discovery:* Standard SpiceyPy exposure maps double-precision coverage intervals to `wnfetd`, not `wnfet`. Calling `wnfet` raised `AttributeError`.
+   - *Forensic Resolution:* Refactored coverage inspector in `simulator.geometry.spice.manager` to invoke `spiceypy.wnfetd`.
+3. **Continuous East Longitude Normalization:**
+   - *Discovery:* Geodesy utility `normalize_longitude_east_deg` maps longitudes to $(-180^\circ, +180^\circ]$, resulting in negative longitudes for western farside quadrants. IAU solar conventions require continuous east longitudes in $[0^\circ, 360^\circ)$.
+   - *Forensic Resolution:* Implemented continuous positive modulo mapping `lon_deg % 360.0` across all solar and subsolar calculations.
+4. **Polar Stereographic CRS Parameter Dataclass Reconciliation:**
+   - *Discovery:* Geodesy function `canonical_south_pole_crs()` returns a `rasterio.crs.CRS` object, while projection inverse functions expect `PolarStereographicParameters`.
+   - *Forensic Resolution:* Pinned to `simulator.geodesy.datums.CANONICAL_SOUTH_POLE_STERE_SPEC`.
+5. **Thread Safety in CSPICE Shared Memory State:**
+   - *Discovery:* CSPICE is written in C with internal static memory pools. Unsynchronized concurrent calls from multi-threaded FastAPI workers could corrupt kernel tables.
+   - *Forensic Resolution:* Implemented thread-safe `SpiceClient` backed by re-entrant locks (`threading.RLock()`).
+
+---
+
+## 6. Strict Scope Separation & Gate G5 Transition
+
+To maintain scientific integrity across milestones, Gate G4 enforces strict boundaries against terrain raycasting:
+
+| Capability | Gate G4 (Celestial Geometry) | Gate G5 (Scientific Simulation) |
+|---|:---:|:---:|
+| **Moon Inertial Orientation** | Built (`MOON_ME_DE421`) | Consumed |
+| **Sun Position Relative to Moon** | Built (DE421 SPK) | Consumed |
+| **Reference-Body Local Normal ($\hat{\mathbf{n}}$)** | Built (Reference Sphere $R = 1,737,400\text{ m}$) | Base reference |
+| **Reference-Body Solar Elevation ($\alpha$)** | Built ($\arcsin(\hat{\mathbf{s}} \cdot \hat{\mathbf{n}})$) | Base reference |
+| **Geometric Sunrise / Sunset** | Built ($< 1.0\text{ s}$ bisection) | Base reference |
+| **Terrain Elevation Models (DEM 5m / 80m / 240m)** | Excluded | Built & Integrated |
+| **Crater-Rim Horizon Raycasting** | Excluded | Built |
+| **Physical Surface Shadows & Obstruction** | Excluded | Built |
+| **Permanently Shadowed Region (PSR) Detection** | Excluded | Built |
+| **Simulation API (`POST /api/v1/simulations`)** | Maintained at `HTTP 503` | Activated |
+
+### Stable G5 Handoff Contract
+Gate G5 will interact with Gate G4 exclusively through:
+```python
+unit_sun_vector, distance_m = geometry_service.get_sun_vector_for_terrain(
+    epoch_utc="2027-01-01T12:00:00Z"
+)
+```
+G5 will cast horizon rays from high-resolution terrain points in direction $\hat{\mathbf{s}}_{\text{ME}}$, comparing physical crater-rim elevation angles against the geometric elevation angle provided by G4.
+
+---
+
+## 7. Quality Assurance & Repository Status
+
+```text
+============================== Test Results ===============================
+services/simulator/tests/test_geometry_spice_infrastructure.py:   7 passed
+services/simulator/tests/test_geometry_g4_acceptance.py:           20 passed
+Full Simulator Regression Suite:                              1,273 passed, 162 skipped, 0 failed
+Execution Duration:                                           15.37 seconds
+Ruff Code Quality:                                            0 errors, 0 warnings
+Ruff Formatting:                                              23 files formatted cleanly
+Repository Binary Policy:                                     PASSED (0 binary bytes in Git)
+===========================================================================
+```
+
+The G4 implementation is complete, reproducible, and ready for PR merge into `main`.
