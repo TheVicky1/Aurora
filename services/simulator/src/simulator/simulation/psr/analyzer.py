@@ -12,6 +12,8 @@ from simulator.simulation.contracts import (
 # Minimum requirements for evidence-based scientific PSR classification
 _DEFAULT_MIN_COVERAGE_FRACTION = 0.85
 _DEFAULT_MIN_OBSERVATION_SECONDS = 86_400.0  # 24 hours minimum observation
+_SYNODIC_MONTH_SECONDS = 29.530589 * 86_400.0  # ~29.53 days
+_ANNUAL_CYCLE_SECONDS = 365.25 * 86_400.0  # ~365.25 days
 
 
 class PsrCandidateAnalyzer:
@@ -21,9 +23,13 @@ class PsrCandidateAnalyzer:
         self,
         min_coverage_fraction: float = _DEFAULT_MIN_COVERAGE_FRACTION,
         min_observation_seconds: float = _DEFAULT_MIN_OBSERVATION_SECONDS,
+        synodic_month_seconds: float = _SYNODIC_MONTH_SECONDS,
+        annual_cycle_seconds: float = _ANNUAL_CYCLE_SECONDS,
     ) -> None:
         self._min_coverage = min_coverage_fraction
         self._min_duration = min_observation_seconds
+        self._synodic_month_s = synodic_month_seconds
+        self._annual_cycle_s = annual_cycle_seconds
 
     def analyze(self, temporal_result: TemporalIlluminationResult) -> PsrAnalysisResult:
         """Classify PSR candidacy based on temporal persistence, coverage, and interval duration."""
@@ -101,18 +107,39 @@ class PsrCandidateAnalyzer:
         shadow_pct = temporal_result.shadow_percentage
 
         # 2. Strict evidence-based persistence classifications
-        # Canonical synodic lunar month ~29.53 days = 2,551,443 seconds
-        synodic_month_s = 29.530589 * 86_400.0
-        confidence = min(1.0, cov_fraction * min(1.0, tot_duration / synodic_month_s))
-
         if shadow_pct >= 99.9 and illum_count == 0:
-            classification = PsrClassification.OBSERVED_PERSISTENT_SHADOW
-            is_cand = True
-            rationale = (
-                f"Observed 100% terrain darkness ({shadow_count}/{valid_count} valid samples) "
-                f"over {tot_duration / 86400.0:.2f} days."
-            )
+            if tot_duration >= self._annual_cycle_s:
+                classification = PsrClassification.CANDIDATE_PSR_ANNUAL_CYCLE
+                is_cand = True
+                confidence = min(1.0, cov_fraction)
+                rationale = (
+                    f"Observed 100% terrain darkness ({shadow_count}/{valid_count} valid samples) "
+                    f"over full seasonal cycle ({tot_duration / 86400.0:.1f} days >= 365.25d). "
+                    "Meets criteria for Candidate PSR under annual solar elevation cycle."
+                )
+            elif tot_duration >= self._synodic_month_s:
+                classification = PsrClassification.OBSERVED_PERSISTENT_SHADOW_IN_WINDOW
+                is_cand = True
+                confidence = min(1.0, cov_fraction * (tot_duration / self._annual_cycle_s))
+                rationale = (
+                    f"Observed 100% terrain darkness ({shadow_count}/{valid_count} valid samples) "
+                    f"over full lunar synodic month ({tot_duration / 86400.0:.2f} days >= 29.53d). "
+                    "Persistent shadow confirmed across full diurnal solar azimuth rotation, but "
+                    "requires annual cycle analysis to rule out seasonal polar illumination."
+                )
+            else:
+                classification = PsrClassification.SHORT_WINDOW_PERSISTENT_DARKNESS
+                is_cand = False
+                confidence = min(0.5, cov_fraction * (tot_duration / self._synodic_month_s))
+                rationale = (
+                    f"Observed 100% darkness ({shadow_count}/{valid_count} samples) over "
+                    f"short window ({tot_duration / 86400.0:.2f} days < 29.53d synodic month). "
+                    "Cannot establish true permanent shadow (PSR) over intervals shorter "
+                    "than a lunar synodic cycle, as darkness may reflect normal diurnal lunar "
+                    "night or polar winter darkness."
+                )
         elif shadow_pct >= 90.0:
+            confidence = min(1.0, cov_fraction * min(1.0, tot_duration / self._synodic_month_s))
             classification = PsrClassification.HIGH_SHADOW_PERSISTENCE
             is_cand = False
             rationale = (
@@ -120,6 +147,7 @@ class PsrCandidateAnalyzer:
                 f"detected ({illum_count} samples)."
             )
         elif shadow_pct >= 10.0:
+            confidence = min(1.0, cov_fraction * min(1.0, tot_duration / self._synodic_month_s))
             classification = PsrClassification.INTERMITTENT_ILLUMINATION
             is_cand = False
             rationale = (
@@ -127,6 +155,7 @@ class PsrCandidateAnalyzer:
                 f"daylight: {temporal_result.illumination_percentage:.1f}%)."
             )
         else:
+            confidence = min(1.0, cov_fraction * min(1.0, tot_duration / self._synodic_month_s))
             classification = PsrClassification.REGULAR_ILLUMINATION
             is_cand = False
             rationale = (

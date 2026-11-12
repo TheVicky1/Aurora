@@ -44,10 +44,33 @@ class ShadowComputationMethod(StrEnum):
     HYBRID_CROSS_CHECK = "HYBRID_CROSS_CHECK"
 
 
+class RaycastBoundaryPolicy(StrEnum):
+    """Policy for rays that exit the DEM boundary before reaching required search distance."""
+
+    FAIL_CLOSED_UNKNOWN = "FAIL_CLOSED_UNKNOWN"  # Boundary exit before required domain -> unknown
+    UNOBSTRUCTED_AT_BOUNDARY = "UNOBSTRUCTED_AT_BOUNDARY"  # Assume unobstructed at raster edge
+    PERMIT_TRUNCATED_ILLUMINATION = (
+        "UNOBSTRUCTED_AT_BOUNDARY"  # Alias for permissive boundary policy
+    )
+
+
+class RaycastNoDataPolicy(StrEnum):
+    """Policy for rays encountering missing or NoData elevation values."""
+
+    FAIL_CLOSED_ON_UNKNOWN_TERRAIN = "FAIL_CLOSED_ON_UNKNOWN_TERRAIN"
+    IGNORE_NODATA = "IGNORE_NODATA"
+    SKIP_NODATA_SPECULATIVE = "IGNORE_NODATA"  # Alias for permissive speculative traversal
+
+
 class PsrClassification(StrEnum):
     """Evidence-based candidate classification for Permanently Shadowed Regions."""
 
-    OBSERVED_PERSISTENT_SHADOW = "OBSERVED_PERSISTENT_SHADOW"
+    OBSERVED_PERSISTENT_SHADOW_IN_WINDOW = "OBSERVED_PERSISTENT_SHADOW_IN_WINDOW"
+    OBSERVED_PERSISTENT_SHADOW = (
+        "OBSERVED_PERSISTENT_SHADOW_IN_WINDOW"  # Backwards compatibility alias
+    )
+    CANDIDATE_PSR_ANNUAL_CYCLE = "CANDIDATE_PSR_ANNUAL_CYCLE"
+    SHORT_WINDOW_PERSISTENT_DARKNESS = "SHORT_WINDOW_PERSISTENT_DARKNESS"
     HIGH_SHADOW_PERSISTENCE = "HIGH_SHADOW_PERSISTENCE"
     INTERMITTENT_ILLUMINATION = "INTERMITTENT_ILLUMINATION"
     REGULAR_ILLUMINATION = "REGULAR_ILLUMINATION"
@@ -60,6 +83,22 @@ class ContinuousIntervalType(StrEnum):
 
     DAYLIGHT = "DAYLIGHT"
     DARKNESS = "DARKNESS"
+
+
+class IntervalDurationType(StrEnum):
+    """Evaluation confidence type for illumination interval durations."""
+
+    SAMPLED_ESTIMATE = "SAMPLED_ESTIMATE"
+    EVENT_REFINED = "EVENT_REFINED"
+
+
+class UncertaintyEvaluationState(StrEnum):
+    """Evaluation state of uncertainty propagation in scientific calculations."""
+
+    UNMODELLED = "UNMODELLED"
+    PARAMETRIC_TOLERANCE = "PARAMETRIC_TOLERANCE"
+    MEASURED_PROPAGATION = "MEASURED_PROPAGATION"
+    EMPIRICAL_PROPAGATED = "MEASURED_PROPAGATION"  # Alias for measured propagation
 
 
 # ---------------------------------------------------------------------------
@@ -75,7 +114,9 @@ class SimulationProvenance(StrictSimulationModel):
     calculation_epoch_utc: str | None = None
     calculation_method: str
     horizontal_resolution_m: float | None = None
-    uncertainty_model: str = "GAUSSIAN_PROPAGATION"
+    uncertainty_model: str = "UNMODELLED"
+    uncertainty_state: UncertaintyEvaluationState = UncertaintyEvaluationState.UNMODELLED
+    dataset_fingerprint: str | None = None
     created_at_utc: str = Field(
         default_factory=lambda: datetime.now(UTC).isoformat().replace("+00:00", "Z")
     )
@@ -91,6 +132,8 @@ class HorizonSample(StrictSimulationModel):
     horizon_elevation_deg: float = Field(ge=-90.0, le=90.0)
     distance_m: float = Field(ge=0.0)
     elevation_m: float
+    elevation_uncertainty_m: float | None = None
+    angle_uncertainty_deg: float | None = None
     is_valid: bool = True
 
 
@@ -110,22 +153,27 @@ class TerrainHorizonProfile(StrictSimulationModel):
     @field_validator("samples")
     @classmethod
     def validate_samples_count(cls, v: tuple[HorizonSample, ...]) -> tuple[HorizonSample, ...]:
-        if not v:
-            raise ValueError("Horizon profile must contain at least one directional sample.")
+        if len(v) < 3:
+            raise ValueError(
+                "Horizon profile must contain at least 3 directional samples "
+                "to evaluate circular horizon."
+            )
+        azimuths = [s.azimuth_deg for s in v]
+        for i in range(len(azimuths) - 1):
+            if azimuths[i] >= azimuths[i + 1]:
+                raise ValueError(
+                    f"Horizon samples must be strictly sorted by azimuth in ascending order. "
+                    f"Found {azimuths[i]} >= {azimuths[i + 1]} at index {i}."
+                )
         return v
 
     def get_horizon_elevation(self, azimuth_deg: float) -> float:
         """Evaluate terrain horizon elevation at an azimuth using circular interpolation."""
         az = azimuth_deg % 360.0
         n = len(self.samples)
-        if n == 1:
-            return self.samples[0].horizon_elevation_deg
 
-        # Azimuths are stored strictly sorted ascending [0, 360)
-        # Find adjacent sample brackets
         az_list = [s.azimuth_deg for s in self.samples]
         if az <= az_list[0] or az >= az_list[-1]:
-            # Circular wraparound bracket between last and first
             s_prev = self.samples[-1]
             s_next = self.samples[0]
             az_prev = s_prev.azimuth_deg - 360.0 if az <= az_list[0] else s_prev.azimuth_deg
@@ -135,7 +183,6 @@ class TerrainHorizonProfile(StrictSimulationModel):
                 s_next.horizon_elevation_deg - s_prev.horizon_elevation_deg
             )
 
-        # Standard linear interpolation bracket
         for i in range(n - 1):
             if az_list[i] <= az <= az_list[i + 1]:
                 s0 = self.samples[i]
@@ -162,6 +209,8 @@ class TerrainVisibilityResult(StrictSimulationModel):
     azimuth_defined: bool = True
     horizon_elevation_deg: float | None
     elevation_margin_deg: float | None
+    elevation_margin_uncertainty_deg: float | None = None
+    uncertainty_state: UncertaintyEvaluationState = UncertaintyEvaluationState.UNMODELLED
     status: SunVisibilityStatus
     is_visible: bool
     sun_direction_moon_me: tuple[float, float, float]
@@ -189,6 +238,9 @@ class SpatialShadowMapResult(StrictSimulationModel):
     illuminated_cell_count: int = Field(ge=0)
     shadowed_cell_count: int = Field(ge=0)
     unknown_cell_count: int = Field(ge=0)
+    partial_coverage_cell_count: int = Field(default=0, ge=0)
+    boundary_policy: RaycastBoundaryPolicy = RaycastBoundaryPolicy.FAIL_CLOSED_UNKNOWN
+    nodata_policy: RaycastNoDataPolicy = RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN
     method: ShadowComputationMethod
     provenance: SimulationProvenance
 
@@ -204,6 +256,8 @@ class ContinuousInterval(StrictSimulationModel):
     end_utc: str
     duration_seconds: float = Field(ge=0.0)
     sample_count: int = Field(ge=1)
+    duration_type: IntervalDurationType = IntervalDurationType.SAMPLED_ESTIMATE
+    transition_precision_seconds: float | None = None
 
 
 class TemporalIlluminationSample(StrictSimulationModel):
@@ -238,6 +292,8 @@ class TemporalIlluminationResult(StrictSimulationModel):
     longest_continuous_darkness: ContinuousInterval | None = None
     transitions_count: int = Field(ge=0)
     coverage_fraction: float = Field(ge=0.0, le=1.0)
+    duration_type: IntervalDurationType = IntervalDurationType.SAMPLED_ESTIMATE
+    transition_refinement_applied: bool = False
     samples: tuple[TemporalIlluminationSample, ...]
     provenance: SimulationProvenance
 
@@ -263,6 +319,7 @@ class PsrAnalysisResult(StrictSimulationModel):
     classification_rationale: str
     confidence_score: float = Field(ge=0.0, le=1.0)
     is_psr_candidate: bool
+    analysis_baseline_days: float = Field(default=29.530589, gt=0.0)
     provenance: SimulationProvenance
 
 

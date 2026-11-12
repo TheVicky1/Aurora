@@ -9,6 +9,8 @@ from simulator.geometry.service import LunarGeometryService
 from simulator.simulation.contracts import (
     G6HandoffBundle,
     PsrAnalysisResult,
+    RaycastBoundaryPolicy,
+    RaycastNoDataPolicy,
     ShadowComputationMethod,
     SimulationConfigurationError,
     SimulationProvenance,
@@ -68,12 +70,24 @@ class ScientificSimulationService:
     ) -> TerrainHorizonProfile:
         """Retrieve or compute a 360-degree terrain horizon profile for an observer."""
         if use_cache:
+            dataset_id = (
+                getattr(self._provider, "source_id", "DEFAULT")
+                if self._provider is not None
+                else "DEFAULT"
+            )
+            crs = (
+                getattr(self._provider, "native_crs", "IAU_2015:30100")
+                if self._provider is not None
+                else "IAU_2015:30100"
+            )
             cached = self._cache.get(
-                latitude_deg,
-                longitude_deg,
-                observer_height_m,
-                maximum_distance_m,
-                azimuth_step_deg,
+                lat_deg=latitude_deg,
+                lon_deg=longitude_deg,
+                height_m=observer_height_m,
+                max_dist_m=maximum_distance_m,
+                az_step_deg=azimuth_step_deg,
+                dataset_id=dataset_id,
+                crs=crs,
             )
             if cached is not None:
                 return cached
@@ -133,6 +147,9 @@ class ScientificSimulationService:
         center_lon_deg: float,
         epoch_utc: str,
         method: ShadowComputationMethod = ShadowComputationMethod.TERRAIN_RAYCAST,
+        required_eval_distance_m: float | None = None,
+        boundary_policy: RaycastBoundaryPolicy = RaycastBoundaryPolicy.FAIL_CLOSED_UNKNOWN,
+        nodata_policy: RaycastNoDataPolicy = RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN,
     ) -> SpatialShadowMapResult:
         """Compute spatial shadow/illumination mask for a regional DEM grid."""
         center_elev = float(np.nanmedian(elevation_grid)) if elevation_grid.size > 0 else 0.0
@@ -146,6 +163,11 @@ class ScientificSimulationService:
         dataset_id = (
             getattr(self._provider, "source_id", "G3_DEM") if self._provider is not None else "DEM"
         )
+        crs = (
+            getattr(self._provider, "native_crs", "IAU_2015:30100")
+            if self._provider is not None
+            else "IAU_2015:30100"
+        )
         return self._shadow_engine.compute_shadow_map(
             elevation_grid=elevation_grid,
             bounds_m=bounds_m,
@@ -153,6 +175,10 @@ class ScientificSimulationService:
             sun_vector=sun_vec,
             method=method,
             dataset_id=dataset_id,
+            crs=crs,
+            required_eval_distance_m=required_eval_distance_m,
+            boundary_policy=boundary_policy,
+            nodata_policy=nodata_policy,
         )
 
     def simulate_temporal_illumination(

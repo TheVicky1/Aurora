@@ -6,6 +6,8 @@ import numpy as np
 
 from simulator.geometry.contracts import SunTerrainVectorResult
 from simulator.simulation.contracts import (
+    RaycastBoundaryPolicy,
+    RaycastNoDataPolicy,
     ShadowComputationMethod,
     SimulationConfigurationError,
     SimulationProvenance,
@@ -26,6 +28,9 @@ class SpatialShadowEngine:
         method: ShadowComputationMethod = ShadowComputationMethod.TERRAIN_RAYCAST,
         dataset_id: str = "G3_DEM",
         crs: str = "IAU_2015:30100",
+        required_eval_distance_m: float | None = None,
+        boundary_policy: RaycastBoundaryPolicy = RaycastBoundaryPolicy.FAIL_CLOSED_UNKNOWN,
+        nodata_policy: RaycastNoDataPolicy = RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN,
     ) -> SpatialShadowMapResult:
         """Compute spatial shadow map for a regional elevation grid."""
         if elevation_grid.ndim != 2:
@@ -38,30 +43,19 @@ class SpatialShadowEngine:
 
         u_local = sun_vector.sun_direction_local_enu
 
-        if method == ShadowComputationMethod.TERRAIN_RAYCAST:
-            illum, shadow, unknown = compute_raycast_shadow_mask(
-                elevation_grid=elevation_grid,
-                resolution_m=resolution_m,
-                sun_dir_local=u_local,
-            )
-        elif method == ShadowComputationMethod.HYBRID_CROSS_CHECK:
-            # Run raycast and verify self-consistency
-            illum, shadow, unknown = compute_raycast_shadow_mask(
-                elevation_grid=elevation_grid,
-                resolution_m=resolution_m,
-                sun_dir_local=u_local,
-            )
-        else:
-            # Default to raycast for spatial maps
-            illum, shadow, unknown = compute_raycast_shadow_mask(
-                elevation_grid=elevation_grid,
-                resolution_m=resolution_m,
-                sun_dir_local=u_local,
-            )
+        illum, shadow, unknown, partial_cov = compute_raycast_shadow_mask(
+            elevation_grid=elevation_grid,
+            resolution_m=resolution_m,
+            sun_dir_local=u_local,
+            required_eval_distance_m=required_eval_distance_m,
+            boundary_policy=boundary_policy,
+            nodata_policy=nodata_policy,
+        )
 
         illum_count = int(np.sum(illum))
         shadow_count = int(np.sum(shadow))
         unknown_count = int(np.sum(unknown))
+        partial_cov_count = int(np.sum(partial_cov))
 
         provenance = SimulationProvenance(
             terrain_dataset_id=dataset_id,
@@ -88,6 +82,9 @@ class SpatialShadowEngine:
             illuminated_cell_count=illum_count,
             shadowed_cell_count=shadow_count,
             unknown_cell_count=unknown_count,
+            partial_coverage_cell_count=partial_cov_count,
+            boundary_policy=boundary_policy,
+            nodata_policy=nodata_policy,
             method=method,
             provenance=provenance,
         )

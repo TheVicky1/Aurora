@@ -140,6 +140,7 @@ class HorizonProfileCalculator:
             # Extract distances and elevations
             dists: list[float] = []
             elevs: list[float] = []
+            uncs: list[float | None] = []
             for s in ray_samples:
                 if s.valid and s.coordinate is not None:
                     dists.append(s.distance_m)
@@ -149,6 +150,7 @@ class HorizonProfileCalculator:
                         getattr(s.coordinate, "elevation_m", 0.0),
                     )
                     elevs.append(0.0 if coord_elev is None else float(coord_elev))
+                    uncs.append(getattr(s, "elevation_uncertainty_m", None))
                 else:
                     is_complete = False
 
@@ -199,12 +201,20 @@ class HorizonProfileCalculator:
             ctrl_dist = float(arr_dists[max_idx])
             ctrl_elev = float(arr_elevs[max_idx])
 
+            # Propagate vertical uncertainty to angular uncertainty if available
+            ctrl_unc_m = uncs[max_idx] if max_idx < len(uncs) else None
+            ctrl_angle_unc_deg = None
+            if ctrl_unc_m is not None and ctrl_dist > 1.0:
+                ctrl_angle_unc_deg = float(np.degrees(np.arctan2(ctrl_unc_m, ctrl_dist)))
+
             samples.append(
                 HorizonSample(
                     azimuth_deg=az,
                     horizon_elevation_deg=max_angle,
                     distance_m=ctrl_dist,
                     elevation_m=ctrl_elev,
+                    elevation_uncertainty_m=ctrl_unc_m,
+                    angle_uncertainty_deg=ctrl_angle_unc_deg,
                     is_valid=True,
                 )
             )
@@ -215,11 +225,20 @@ class HorizonProfileCalculator:
         source_id = str(metadata.get("source_id", getattr(self._provider, "source_id", "G3_DEM")))
         crs_name = str(metadata.get("crs", "IAU_2015:30100"))
 
+        has_any_unc = any(s.angle_uncertainty_deg is not None for s in samples)
+        from simulator.simulation.contracts import UncertaintyEvaluationState
+
         provenance = SimulationProvenance(
             terrain_dataset_id=source_id,
             terrain_crs=crs_name,
             calculation_method="SPHERICAL_GREAT_CIRCLE_HORIZON",
             horizontal_resolution_m=native_res,
+            uncertainty_model="VERTICAL_QUADRATURE" if has_any_unc else "UNAVAILABLE",
+            uncertainty_state=(
+                UncertaintyEvaluationState.MEASURED_PROPAGATION
+                if has_any_unc
+                else UncertaintyEvaluationState.UNMODELLED
+            ),
         )
 
         return TerrainHorizonProfile(

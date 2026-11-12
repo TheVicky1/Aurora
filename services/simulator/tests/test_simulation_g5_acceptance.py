@@ -32,8 +32,11 @@ from simulator.simulation import (
     HorizonProfileCache,
     HorizonProfileCalculator,
     HorizonSample,
+    IntervalDurationType,
     PsrCandidateAnalyzer,
     PsrClassification,
+    RaycastBoundaryPolicy,
+    RaycastNoDataPolicy,
     ScientificSimulationService,
     ShadowComputationMethod,
     SimulationConfigurationError,
@@ -45,6 +48,7 @@ from simulator.simulation import (
     TemporalIlluminationResult,
     TemporalIlluminationSample,
     TerrainHorizonProfile,
+    UncertaintyEvaluationState,
     compute_raycast_shadow_mask,
 )
 
@@ -306,12 +310,35 @@ def test_crater_floor_behind_rim() -> None:
 # ---------------------------------------------------------------------------
 def test_missing_dem_samples_fail_closed() -> None:
     """Missing or invalid horizon data must return INVALID_OR_UNKNOWN, never false shadow."""
-    sample = HorizonSample(
-        azimuth_deg=90.0,
-        horizon_elevation_deg=-90.0,
-        distance_m=0.0,
-        elevation_m=0.0,
-        is_valid=False,
+    samples = (
+        HorizonSample(
+            azimuth_deg=0.0,
+            horizon_elevation_deg=0.0,
+            distance_m=1000.0,
+            elevation_m=0.0,
+            is_valid=True,
+        ),
+        HorizonSample(
+            azimuth_deg=90.0,
+            horizon_elevation_deg=-90.0,
+            distance_m=0.0,
+            elevation_m=0.0,
+            is_valid=False,
+        ),
+        HorizonSample(
+            azimuth_deg=180.0,
+            horizon_elevation_deg=0.0,
+            distance_m=1000.0,
+            elevation_m=0.0,
+            is_valid=True,
+        ),
+        HorizonSample(
+            azimuth_deg=270.0,
+            horizon_elevation_deg=0.0,
+            distance_m=1000.0,
+            elevation_m=0.0,
+            is_valid=True,
+        ),
     )
     profile = TerrainHorizonProfile(
         observer_lat_deg=-89.0,
@@ -319,7 +346,7 @@ def test_missing_dem_samples_fail_closed() -> None:
         observer_elevation_m=0.0,
         maximum_distance_m=10_000.0,
         azimuth_step_deg=90.0,
-        samples=(sample,),
+        samples=samples,
         is_complete=False,
         provenance=make_dummy_provenance(),
     )
@@ -337,12 +364,35 @@ def test_missing_dem_samples_fail_closed() -> None:
 # ---------------------------------------------------------------------------
 def test_numerical_stability_near_horizon() -> None:
     """Sun extremely close to the horizon angle evaluates stably within tolerance."""
-    sample = HorizonSample(
-        azimuth_deg=90.0,
-        horizon_elevation_deg=8.0,
-        distance_m=1000.0,
-        elevation_m=140.0,
-        is_valid=True,
+    samples = (
+        HorizonSample(
+            azimuth_deg=0.0,
+            horizon_elevation_deg=5.0,
+            distance_m=1000.0,
+            elevation_m=100.0,
+            is_valid=True,
+        ),
+        HorizonSample(
+            azimuth_deg=90.0,
+            horizon_elevation_deg=8.0,
+            distance_m=1000.0,
+            elevation_m=140.0,
+            is_valid=True,
+        ),
+        HorizonSample(
+            azimuth_deg=180.0,
+            horizon_elevation_deg=5.0,
+            distance_m=1000.0,
+            elevation_m=100.0,
+            is_valid=True,
+        ),
+        HorizonSample(
+            azimuth_deg=270.0,
+            horizon_elevation_deg=5.0,
+            distance_m=1000.0,
+            elevation_m=100.0,
+            is_valid=True,
+        ),
     )
     profile = TerrainHorizonProfile(
         observer_lat_deg=-89.0,
@@ -350,7 +400,7 @@ def test_numerical_stability_near_horizon() -> None:
         observer_elevation_m=0.0,
         maximum_distance_m=10_000.0,
         azimuth_step_deg=90.0,
-        samples=(sample,),
+        samples=samples,
         is_complete=True,
         provenance=make_dummy_provenance(),
     )
@@ -390,7 +440,7 @@ def test_directional_sign_test_east_west_ridge() -> None:
     el_rad = np.radians(15.0)
     u_east_sun = (float(np.cos(el_rad)), 0.0, float(np.sin(el_rad)))
 
-    illum, shadow, _ = compute_raycast_shadow_mask(
+    illum, shadow, _, _ = compute_raycast_shadow_mask(
         elevation_grid=grid,
         resolution_m=resolution_m,
         sun_dir_local=u_east_sun,
@@ -406,7 +456,7 @@ def test_directional_sign_test_east_west_ridge() -> None:
     # Case B: Sun shines from the West (azimuth = 270 deg, elevation = +15 deg)
     u_west_sun = (-float(np.cos(el_rad)), 0.0, float(np.sin(el_rad)))
 
-    illum_w, shadow_w, _ = compute_raycast_shadow_mask(
+    illum_w, shadow_w, _, _ = compute_raycast_shadow_mask(
         elevation_grid=grid,
         resolution_m=resolution_m,
         sun_dir_local=u_west_sun,
@@ -462,11 +512,19 @@ def test_cross_validation_horizon_vs_raycast() -> None:
 # ---------------------------------------------------------------------------
 def test_zenith_solar_singularity() -> None:
     """Zenith Sun (azimuth undefined, elevation +90) is directly illuminated."""
-    sample = HorizonSample(
-        azimuth_deg=0.0,
-        horizon_elevation_deg=10.0,
-        distance_m=1000.0,
-        elevation_m=100.0,
+    samples = (
+        HorizonSample(
+            azimuth_deg=0.0, horizon_elevation_deg=10.0, distance_m=1000.0, elevation_m=100.0
+        ),
+        HorizonSample(
+            azimuth_deg=90.0, horizon_elevation_deg=10.0, distance_m=1000.0, elevation_m=100.0
+        ),
+        HorizonSample(
+            azimuth_deg=180.0, horizon_elevation_deg=10.0, distance_m=1000.0, elevation_m=100.0
+        ),
+        HorizonSample(
+            azimuth_deg=270.0, horizon_elevation_deg=10.0, distance_m=1000.0, elevation_m=100.0
+        ),
     )
     profile = TerrainHorizonProfile(
         observer_lat_deg=0.0,
@@ -474,7 +532,7 @@ def test_zenith_solar_singularity() -> None:
         observer_elevation_m=0.0,
         maximum_distance_m=10_000.0,
         azimuth_step_deg=90.0,
-        samples=(sample,),
+        samples=samples,
         provenance=make_dummy_provenance(),
     )
 
@@ -611,11 +669,11 @@ def test_insufficient_temporal_coverage_rejects_psr() -> None:
 # Test 13: Evidence-based Candidate PSR Classification
 # ---------------------------------------------------------------------------
 def test_evidence_based_psr_classifications() -> None:
-    """Verify evidence-based persistence classifications: candidate, high, intermittent, regular."""
+    """Verify evidence-based persistence classifications: short window, synodic, annual, etc."""
     analyzer = PsrCandidateAnalyzer()
 
-    # Case A: 100% darkness over multi-day baseline -> OBSERVED_PERSISTENT_SHADOW
-    temp_psr = TemporalIlluminationResult(
+    # Case A: Short window (4 days) 100% darkness -> SHORT_WINDOW_PERSISTENT_DARKNESS
+    temp_short = TemporalIlluminationResult(
         observer_lat_deg=-89.9,
         observer_lon_deg=0.0,
         start_utc="2027-01-01T00:00:00Z",
@@ -634,12 +692,62 @@ def test_evidence_based_psr_classifications() -> None:
         samples=(),
         provenance=make_dummy_provenance(),
     )
-    res_psr = analyzer.analyze(temp_psr)
-    assert res_psr.classification == PsrClassification.OBSERVED_PERSISTENT_SHADOW
-    assert res_psr.is_psr_candidate is True
-    assert res_psr.confidence_score > 0.0
+    res_short = analyzer.analyze(temp_short)
+    assert res_short.classification == PsrClassification.SHORT_WINDOW_PERSISTENT_DARKNESS
+    assert res_short.is_psr_candidate is False
+    assert "shorter than a lunar synodic cycle" in res_short.classification_rationale
 
-    # Case B: 92% shadow -> HIGH_SHADOW_PERSISTENCE
+    # Case B: Full synodic month (30 days) 100% darkness -> OBSERVED_PERSISTENT_SHADOW_IN_WINDOW
+    temp_synodic = TemporalIlluminationResult(
+        observer_lat_deg=-89.9,
+        observer_lon_deg=0.0,
+        start_utc="2027-01-01T00:00:00Z",
+        end_utc="2027-01-31T00:00:00Z",  # 30 days
+        step_seconds=3600.0,
+        total_duration_seconds=2_592_000.0,
+        sample_count=721,
+        valid_sample_count=721,
+        illuminated_sample_count=0,
+        shadowed_sample_count=721,
+        unknown_sample_count=0,
+        illumination_percentage=0.0,
+        shadow_percentage=100.0,
+        transitions_count=0,
+        coverage_fraction=1.0,
+        samples=(),
+        provenance=make_dummy_provenance(),
+    )
+    res_synodic = analyzer.analyze(temp_synodic)
+    assert res_synodic.classification == PsrClassification.OBSERVED_PERSISTENT_SHADOW_IN_WINDOW
+    assert res_synodic.is_psr_candidate is True
+    assert res_synodic.confidence_score > 0.0
+
+    # Case C: Full annual cycle (366 days) 100% darkness -> CANDIDATE_PSR_ANNUAL_CYCLE
+    temp_annual = TemporalIlluminationResult(
+        observer_lat_deg=-89.9,
+        observer_lon_deg=0.0,
+        start_utc="2027-01-01T00:00:00Z",
+        end_utc="2028-01-02T00:00:00Z",  # 366 days
+        step_seconds=3600.0,
+        total_duration_seconds=31_622_400.0,
+        sample_count=8785,
+        valid_sample_count=8785,
+        illuminated_sample_count=0,
+        shadowed_sample_count=8785,
+        unknown_sample_count=0,
+        illumination_percentage=0.0,
+        shadow_percentage=100.0,
+        transitions_count=0,
+        coverage_fraction=1.0,
+        samples=(),
+        provenance=make_dummy_provenance(),
+    )
+    res_annual = analyzer.analyze(temp_annual)
+    assert res_annual.classification == PsrClassification.CANDIDATE_PSR_ANNUAL_CYCLE
+    assert res_annual.is_psr_candidate is True
+    assert res_annual.confidence_score == 1.0
+
+    # Case D: 92% shadow -> HIGH_SHADOW_PERSISTENCE
     temp_high = TemporalIlluminationResult(
         observer_lat_deg=-89.0,
         observer_lon_deg=0.0,
@@ -663,7 +771,7 @@ def test_evidence_based_psr_classifications() -> None:
     assert res_high.classification == PsrClassification.HIGH_SHADOW_PERSISTENCE
     assert res_high.is_psr_candidate is False
 
-    # Case C: 50% shadow -> INTERMITTENT_ILLUMINATION
+    # Case E: 50% shadow -> INTERMITTENT_ILLUMINATION
     temp_inter = TemporalIlluminationResult(
         observer_lat_deg=-85.0,
         observer_lon_deg=0.0,
@@ -687,7 +795,7 @@ def test_evidence_based_psr_classifications() -> None:
     assert res_inter.classification == PsrClassification.INTERMITTENT_ILLUMINATION
     assert res_inter.is_psr_candidate is False
 
-    # Case D: 95% daylight -> REGULAR_ILLUMINATION
+    # Case F: 95% daylight -> REGULAR_ILLUMINATION
     temp_reg = TemporalIlluminationResult(
         observer_lat_deg=-80.0,
         observer_lon_deg=0.0,
@@ -718,8 +826,19 @@ def test_evidence_based_psr_classifications() -> None:
 def test_horizon_profile_cache() -> None:
     """Verify LRU cache functionality and hit performance."""
     cache = HorizonProfileCache(maxsize=3)
-    sample = HorizonSample(
-        azimuth_deg=0.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+    samples = (
+        HorizonSample(
+            azimuth_deg=0.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+        ),
+        HorizonSample(
+            azimuth_deg=90.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+        ),
+        HorizonSample(
+            azimuth_deg=180.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+        ),
+        HorizonSample(
+            azimuth_deg=270.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+        ),
     )
 
     def make_prof(lat: float) -> TerrainHorizonProfile:
@@ -728,8 +847,8 @@ def test_horizon_profile_cache() -> None:
             observer_lon_deg=0.0,
             observer_elevation_m=0.0,
             maximum_distance_m=10_000.0,
-            azimuth_step_deg=10.0,
-            samples=(sample,),
+            azimuth_step_deg=90.0,
+            samples=samples,
             provenance=make_dummy_provenance(),
         )
 
@@ -742,13 +861,13 @@ def test_horizon_profile_cache() -> None:
     cache.put(p2)
     cache.put(p3)
 
-    assert cache.get(-89.1, 0.0, 0.0, 10_000.0, 10.0) is not None
-    assert cache.get(-89.2, 0.0, 0.0, 10_000.0, 10.0) is not None
+    assert cache.get(-89.1, 0.0, 0.0, 10_000.0, 90.0) is not None
+    assert cache.get(-89.2, 0.0, 0.0, 10_000.0, 90.0) is not None
 
     # Adding p4 evicts p3 (since p1 and p2 were accessed more recently)
     cache.put(p4)
-    assert cache.get(-89.4, 0.0, 0.0, 10_000.0, 10.0) is not None
-    assert cache.get(-89.3, 0.0, 0.0, 10_000.0, 10.0) is None
+    assert cache.get(-89.4, 0.0, 0.0, 10_000.0, 90.0) is not None
+    assert cache.get(-89.3, 0.0, 0.0, 10_000.0, 90.0) is None
 
 
 # ---------------------------------------------------------------------------
@@ -808,7 +927,7 @@ def test_performance_benchmark_and_timer_guard() -> None:
     sun_vec = make_dummy_sun_vector(elevation_deg=10.0, azimuth_deg=45.0)
 
     t0 = time.perf_counter()
-    illum, shadow, _ = compute_raycast_shadow_mask(
+    illum, shadow, unknown, partial_cov = compute_raycast_shadow_mask(
         elevation_grid=grid,
         resolution_m=resolution_m,
         sun_dir_local=sun_vec.sun_direction_local_enu,
@@ -820,6 +939,22 @@ def test_performance_benchmark_and_timer_guard() -> None:
     assert t_elapsed < 2.0, f"Raycast took too long: {t_elapsed:.3f}s"
     assert illum.shape == (51, 51)
     assert shadow.shape == (51, 51)
+    assert unknown.shape == (51, 51)
+    assert partial_cov.shape == (51, 51)
+
+    # Large resolution benchmark: 101x101 grid = 10,201 cells
+    grid_large = np.random.uniform(0.0, 100.0, size=(101, 101))
+    t1 = time.perf_counter()
+    illum_l, shadow_l, unknown_l, partial_l = compute_raycast_shadow_mask(
+        elevation_grid=grid_large,
+        resolution_m=resolution_m,
+        sun_dir_local=sun_vec.sun_direction_local_enu,
+        max_steps=100,
+    )
+    t1_elapsed = time.perf_counter() - t1
+    assert t1_elapsed < 5.0, f"Large raycast took too long: {t1_elapsed:.3f}s"
+    assert illum_l.shape == (101, 101)
+    assert shadow_l.shape == (101, 101)
 
 
 # ---------------------------------------------------------------------------
@@ -861,3 +996,279 @@ def test_live_spice_solar_integration() -> None:
     )
 
     geom_service.unload_kernels()
+
+
+# ---------------------------------------------------------------------------
+# Test 19: DEM Boundary Fail-Closed Policy (Critical 1 Verification)
+# ---------------------------------------------------------------------------
+def test_dem_boundary_fail_closed_unknown() -> None:
+    """Rays exiting the DEM before required distance fail-closed to unknown."""
+    # Flat 11x11 grid with 20m resolution (total width = 220m)
+    grid = np.zeros((11, 11), dtype=np.float64)
+    resolution_m = 20.0
+
+    el_rad = np.radians(10.0)
+    u_east_sun = (float(np.cos(el_rad)), 0.0, float(np.sin(el_rad)))
+
+    # Case A: Default FAIL_CLOSED_UNKNOWN with required evaluation distance of 5,000m
+    illum_fc, shadow_fc, unknown_fc, partial_fc = compute_raycast_shadow_mask(
+        elevation_grid=grid,
+        resolution_m=resolution_m,
+        sun_dir_local=u_east_sun,
+        required_eval_distance_m=5_000.0,
+        boundary_policy=RaycastBoundaryPolicy.FAIL_CLOSED_UNKNOWN,
+    )
+
+    # Because grid is only 220m wide, all rays exit before reaching 5,000m
+    # Under fail-closed policy, NO cells should be falsely reported as illuminated
+    assert np.all(unknown_fc), "Premature boundary exit must fail-closed to unknown!"
+    assert not np.any(illum_fc), "Unverified rays must never report direct sunlight!"
+
+    # Case B: PERMIT_TRUNCATED_ILLUMINATION policy permits unblocked cells
+    illum_perm, shadow_perm, unknown_perm, partial_perm = compute_raycast_shadow_mask(
+        elevation_grid=grid,
+        resolution_m=resolution_m,
+        sun_dir_local=u_east_sun,
+        required_eval_distance_m=5_000.0,
+        boundary_policy=RaycastBoundaryPolicy.PERMIT_TRUNCATED_ILLUMINATION,
+    )
+    assert np.all(illum_perm), "Permissive policy reports illuminated when unblocked before exit."
+
+
+# ---------------------------------------------------------------------------
+# Test 20: NoData Terrain Along Ray Fails Closed (Critical 2 Verification)
+# ---------------------------------------------------------------------------
+def test_nodata_fail_closed_on_unknown_terrain() -> None:
+    """Rays traversing NoData/missing samples without prior obstruction fail-closed to unknown."""
+    # 21x21 grid, baseline 0m
+    grid = np.zeros((21, 21), dtype=np.float64)
+    # Strip of missing data at column 15 (NaN and -9999.0)
+    grid[:, 15] = np.nan
+
+    resolution_m = 20.0
+    el_rad = np.radians(10.0)
+    u_east_sun = (float(np.cos(el_rad)), 0.0, float(np.sin(el_rad)))
+
+    # Case A: FAIL_CLOSED_ON_UNKNOWN_TERRAIN
+    illum_fc, shadow_fc, unknown_fc, partial_fc = compute_raycast_shadow_mask(
+        elevation_grid=grid,
+        resolution_m=resolution_m,
+        sun_dir_local=u_east_sun,
+        nodata_policy=RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN,
+    )
+
+    # Observers west of the missing strip (cols 0..14) have rays traversing col 15
+    # Since we do not know what was at col 15, we cannot establish direct sunlight -> unknown!
+    assert np.all(unknown_fc[:, :15]), "Cells whose rays cross NoData must fail-closed to unknown!"
+
+    # Observers east of col 15 (cols 16..20) do not cross col 15 when looking east
+    assert np.all(illum_fc[:, 16:]), "Cells east of NoData have clear path to east Sun."
+
+    # Case B: If an obstruction is CONFIRMED BEFORE reaching NoData, it remains shadowed
+    grid[:, 12] = 200.0  # Ridge at col 12
+    _, shadow_obs, unknown_obs, _ = compute_raycast_shadow_mask(
+        elevation_grid=grid,
+        resolution_m=resolution_m,
+        sun_dir_local=u_east_sun,
+        nodata_policy=RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN,
+    )
+    # Cells at col 10 are blocked by ridge at col 12 BEFORE reaching NoData at col 15
+    assert np.all(shadow_obs[:, 10]), "Earlier confirmed obstruction must remain shadowed."
+
+
+# ---------------------------------------------------------------------------
+# Test 21: Temporal Transition Bisection Refinement (Critical 3 Verification)
+# ---------------------------------------------------------------------------
+def test_transition_bisection_precision() -> None:
+    """Bisection converges on exact horizon crossing down to <= 1.0 second precision."""
+    from datetime import UTC
+
+    from simulator.simulation.temporal.engine import TemporalIlluminationEngine
+
+    # Mock geometry service providing known elevation gradient crossing zero at 2027-01-01T12:00:00Z
+    class MockTransitionGeometryService:
+        def get_ephemeris_coverage(self) -> Any:
+            @dataclass
+            class Cov:
+                covered: bool = True
+                active_kernel_count: int = 5
+
+            return Cov()
+
+        def get_sun_vector_for_terrain(
+            self,
+            latitude_deg: float,
+            longitude_deg: float,
+            utc_time: str,
+            elevation_datum_m: float = 0.0,
+        ) -> SunTerrainVectorResult:
+            from datetime import datetime
+
+            dt = datetime.fromisoformat(utc_time.replace("Z", "+00:00"))
+            ref = datetime(2027, 1, 1, 12, 0, 0, tzinfo=UTC)
+            delta_s = (dt - ref).total_seconds()
+            # Elevation changes at 0.001 deg/second
+            solar_el = delta_s * 0.001
+            return make_dummy_sun_vector(
+                elevation_deg=solar_el, azimuth_deg=90.0, epoch_utc=utc_time
+            )
+
+    geom = MockTransitionGeometryService()
+    engine = TemporalIlluminationEngine(geometry_service=geom, enable_transition_bisection=True)  # type: ignore[arg-type]
+
+    # Horizon profile flat at 0 deg elevation
+    samples = (
+        HorizonSample(
+            azimuth_deg=0.0, horizon_elevation_deg=0.0, distance_m=1000.0, elevation_m=0.0
+        ),
+        HorizonSample(
+            azimuth_deg=90.0, horizon_elevation_deg=0.0, distance_m=1000.0, elevation_m=0.0
+        ),
+        HorizonSample(
+            azimuth_deg=180.0, horizon_elevation_deg=0.0, distance_m=1000.0, elevation_m=0.0
+        ),
+        HorizonSample(
+            azimuth_deg=270.0, horizon_elevation_deg=0.0, distance_m=1000.0, elevation_m=0.0
+        ),
+    )
+    profile = TerrainHorizonProfile(
+        observer_lat_deg=-89.0,
+        observer_lon_deg=0.0,
+        observer_elevation_m=0.0,
+        maximum_distance_m=10_000.0,
+        azimuth_step_deg=90.0,
+        samples=samples,
+        provenance=make_dummy_provenance(),
+    )
+
+    result = engine.simulate(
+        horizon_profile=profile,
+        start_utc="2027-01-01T11:00:00Z",
+        end_utc="2027-01-01T13:00:00Z",
+        step_seconds=3600.0,
+    )
+
+    assert result.transitions_count == 1
+    assert result.longest_continuous_daylight is not None
+    assert result.longest_continuous_daylight.duration_type == IntervalDurationType.EVENT_REFINED
+    assert result.longest_continuous_daylight.transition_precision_seconds <= 1.0
+
+
+# ---------------------------------------------------------------------------
+# Test 22: Terrain Horizon Profile Invariant Validation (Important 6)
+# ---------------------------------------------------------------------------
+def test_horizon_profile_invariants_validation() -> None:
+    """Profile validation strictly enforces >= 3 samples, ascending azimuths, and no duplicates."""
+    from pydantic import ValidationError
+
+    s1 = HorizonSample(
+        azimuth_deg=0.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+    )
+    s2 = HorizonSample(
+        azimuth_deg=90.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+    )
+    s3 = HorizonSample(
+        azimuth_deg=180.0, horizon_elevation_deg=5.0, distance_m=1000.0, elevation_m=100.0
+    )
+
+    # 1. Valid profile (3 sorted samples in [0, 360))
+    prof = TerrainHorizonProfile(
+        observer_lat_deg=0.0,
+        observer_lon_deg=0.0,
+        observer_elevation_m=0.0,
+        maximum_distance_m=10_000.0,
+        azimuth_step_deg=90.0,
+        samples=(s1, s2, s3),
+        provenance=make_dummy_provenance(),
+    )
+    assert len(prof.samples) == 3
+
+    # 2. Reject < 3 samples
+    with pytest.raises(ValidationError, match="at least 3 directional samples"):
+        TerrainHorizonProfile(
+            observer_lat_deg=0.0,
+            observer_lon_deg=0.0,
+            observer_elevation_m=0.0,
+            maximum_distance_m=10_000.0,
+            azimuth_step_deg=90.0,
+            samples=(s1, s2),
+            provenance=make_dummy_provenance(),
+        )
+
+    # 3. Reject unsorted azimuths
+    with pytest.raises(ValidationError, match="strictly sorted by azimuth in ascending order"):
+        TerrainHorizonProfile(
+            observer_lat_deg=0.0,
+            observer_lon_deg=0.0,
+            observer_elevation_m=0.0,
+            maximum_distance_m=10_000.0,
+            azimuth_step_deg=90.0,
+            samples=(s2, s1, s3),
+            provenance=make_dummy_provenance(),
+        )
+
+    # 4. Reject duplicate azimuths
+    with pytest.raises(ValidationError, match="strictly sorted by azimuth in ascending order"):
+        TerrainHorizonProfile(
+            observer_lat_deg=0.0,
+            observer_lon_deg=0.0,
+            observer_elevation_m=0.0,
+            maximum_distance_m=10_000.0,
+            azimuth_step_deg=90.0,
+            samples=(s1, s1, s2),
+            provenance=make_dummy_provenance(),
+        )
+
+
+# ---------------------------------------------------------------------------
+# Test 23: Angular Uncertainty Propagation (Important 7)
+# ---------------------------------------------------------------------------
+def test_uncertainty_propagation_in_elevation_margin() -> None:
+    """Elevation margin propagates measured terrain vertical uncertainty into angular sigma."""
+    # Horizon obstacle at 1,000m with 0.1 deg angular uncertainty
+    samples = (
+        HorizonSample(
+            azimuth_deg=0.0,
+            horizon_elevation_deg=5.0,
+            distance_m=1000.0,
+            elevation_m=100.0,
+            angle_uncertainty_deg=0.1,
+        ),
+        HorizonSample(
+            azimuth_deg=90.0,
+            horizon_elevation_deg=5.0,
+            distance_m=1000.0,
+            elevation_m=100.0,
+            angle_uncertainty_deg=0.1,
+        ),
+        HorizonSample(
+            azimuth_deg=180.0,
+            horizon_elevation_deg=5.0,
+            distance_m=1000.0,
+            elevation_m=100.0,
+            angle_uncertainty_deg=0.1,
+        ),
+        HorizonSample(
+            azimuth_deg=270.0,
+            horizon_elevation_deg=5.0,
+            distance_m=1000.0,
+            elevation_m=100.0,
+            angle_uncertainty_deg=0.1,
+        ),
+    )
+    profile = TerrainHorizonProfile(
+        observer_lat_deg=-89.0,
+        observer_lon_deg=0.0,
+        observer_elevation_m=0.0,
+        maximum_distance_m=10_000.0,
+        azimuth_step_deg=90.0,
+        samples=samples,
+        provenance=make_dummy_provenance(),
+    )
+
+    evaluator = SunVisibilityEvaluator()
+    sun_vec = make_dummy_sun_vector(elevation_deg=10.0, azimuth_deg=90.0)
+
+    res = evaluator.evaluate_visibility(profile, sun_vec)
+    assert res.elevation_margin_uncertainty_deg == 0.1
+    assert res.uncertainty_state == UncertaintyEvaluationState.EMPIRICAL_PROPAGATED
