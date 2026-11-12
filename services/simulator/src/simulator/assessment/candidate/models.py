@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from datetime import UTC, datetime
 from typing import Any
@@ -58,8 +60,53 @@ class CandidateSite(StrictAssessmentModel):
     footprint: LandingFootprint
     terrain_dataset_id: str
     simulation_reference: str | None = None
-    version: int = Field(default=1, ge=1)
+    scientific_version: int = Field(
+        default=1,
+        ge=1,
+        description="Version incremented only when assessment-relevant inputs change.",
+    )
+    record_version: int = Field(
+        default=1,
+        ge=1,
+        description="Record revision incremented on every metadata or scientific update.",
+    )
+    version: int = Field(
+        default=1,
+        ge=1,
+        description="Alias for scientific_version for backward compatibility.",
+    )
+    scientific_fingerprint: str = Field(
+        default="",
+        description="Deterministic hash of physical coordinates, footprint, and datasets.",
+    )
     is_archived: bool = False
     created_at_utc: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
     updated_at_utc: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def sync_version_and_fingerprint(self) -> CandidateSite:
+        """Ensure version and deterministic scientific fingerprint are synchronized."""
+        if self.version != 1 and self.scientific_version == 1:
+            object.__setattr__(self, "scientific_version", self.version)
+        elif self.version != self.scientific_version:
+            object.__setattr__(self, "version", self.scientific_version)
+        if not self.scientific_fingerprint:
+            fp_payload = {
+                "lat": round(self.latitude_deg, 8),
+                "lon": round(self.longitude_deg, 8),
+                "frame": self.coordinate_frame,
+                "shape": self.footprint.shape.value,
+                "radius": self.footprint.radius_m,
+                "width": self.footprint.width_m,
+                "length": self.footprint.length_m,
+                "orientation": self.footprint.orientation_azimuth_deg,
+                "crs": self.footprint.crs,
+                "terrain_id": self.terrain_dataset_id,
+                "sim_ref": self.simulation_reference,
+            }
+            digest = hashlib.sha256(
+                json.dumps(fp_payload, sort_keys=True).encode("utf-8")
+            ).hexdigest()[:16]
+            object.__setattr__(self, "scientific_fingerprint", f"SCI-{digest}")
+        return self

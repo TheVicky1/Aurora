@@ -7,10 +7,11 @@ from threading import Lock
 from typing import Any
 
 from simulator.assessment.candidate.models import CandidateSite, LandingFootprint
+from simulator.assessment.candidate.repository import CandidateRepository
 
 
-class CandidateSiteManager:
-    """Thread-safe in-memory repository and lifecycle manager for candidate sites."""
+class CandidateSiteManager(CandidateRepository):
+    """Thread-safe in-memory candidate repository implementing CandidateRepository."""
 
     def __init__(self) -> None:
         self._candidates: dict[str, CandidateSite] = {}
@@ -58,6 +59,8 @@ class CandidateSiteManager:
             footprint=footprint,
             terrain_dataset_id=terrain_dataset_id,
             simulation_reference=simulation_reference,
+            scientific_version=1,
+            record_version=1,
             version=1,
             is_archived=False,
             created_at_utc=now,
@@ -107,8 +110,14 @@ class CandidateSiteManager:
                 and simulation_reference != existing.simulation_reference
             )
 
-            if coords_changed or footprint_changed or data_changed:
+            scientific_inputs_changed = coords_changed or footprint_changed or data_changed
+            if scientific_inputs_changed:
                 self._invalidated_assessment_ids.add(candidate_id)
+                new_scientific_version = existing.scientific_version + 1
+            else:
+                new_scientific_version = existing.scientific_version
+
+            new_record_version = existing.record_version + 1
 
             now = datetime.now(UTC).isoformat()
             updated = CandidateSite(
@@ -131,7 +140,9 @@ class CandidateSiteManager:
                     if simulation_reference is not None
                     else existing.simulation_reference
                 ),
-                version=existing.version + 1,
+                scientific_version=new_scientific_version,
+                record_version=new_record_version,
+                version=new_scientific_version,
                 is_archived=existing.is_archived,
                 created_at_utc=existing.created_at_utc,
                 updated_at_utc=now,
@@ -156,12 +167,16 @@ class CandidateSiteManager:
                 footprint=existing.footprint,
                 terrain_dataset_id=existing.terrain_dataset_id,
                 simulation_reference=existing.simulation_reference,
-                version=existing.version,
+                scientific_version=existing.scientific_version,
+                record_version=existing.record_version + 1,
+                version=existing.scientific_version,
                 is_archived=True,
                 created_at_utc=existing.created_at_utc,
                 updated_at_utc=datetime.now(UTC).isoformat(),
                 metadata=existing.metadata,
             )
+            self._candidates[candidate_id] = archived
+            return archived
             self._candidates[candidate_id] = archived
             return archived
 

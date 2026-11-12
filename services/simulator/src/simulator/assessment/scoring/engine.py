@@ -250,19 +250,26 @@ class SuitabilityScoringEngine:
                 terrain_coverage_fraction=spatial_cov,
                 illumination_coverage_fraction=temporal_cov,
                 has_measured_uncertainty=has_uncert,
+                vertical_uncertainty_m=terrain_stats.vertical_uncertainty_m,
+                max_vertical_uncertainty_m=mission_profile.max_vertical_uncertainty_m,
             )
             w_conf = weights.data_confidence_weight
+            uncert_str = (
+                f"±{terrain_stats.vertical_uncertainty_m:.2f}m"
+                if terrain_stats.vertical_uncertainty_m is not None
+                else "Unmodelled"
+            )
             criterion_scores.append(
                 CriterionScore(
                     criterion_id=ScoringCriterionId.DATA_CONFIDENCE,
-                    name="Scientific Data Confidence",
+                    name="Evidence Completeness & Uncertainty",
                     raw_value=min(spatial_cov, temporal_cov),
                     normalized_score=round(s_conf, 4),
                     weight=w_conf,
                     weighted_contribution=round(s_conf * w_conf * 100.0, 2),
                     rationale=(
                         f"Spatial {spatial_cov * 100:.1f}%, temporal {temporal_cov * 100:.1f}%, "
-                        f"measured uncertainty: {has_uncert}."
+                        f"vertical uncertainty: {uncert_str}."
                     ),
                 )
             )

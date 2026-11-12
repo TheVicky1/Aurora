@@ -44,9 +44,25 @@ def normalize_data_confidence_score(
     terrain_coverage_fraction: float,
     illumination_coverage_fraction: float,
     has_measured_uncertainty: bool = True,
+    vertical_uncertainty_m: float | None = None,
+    max_vertical_uncertainty_m: float | None = None,
 ) -> float:
-    """Normalize data confidence into [0.0, 1.0], penalizing missing coverage."""
+    """Normalize evidence completeness and uncertainty into [0.0, 1.0].
+
+    Penalizes incomplete terrain/illumination coverage and scales penalty continuously
+    based on the magnitude of vertical measurement uncertainty relative to mission tolerance:
+    - If unmeasured: 25% penalty (0.25) reflecting lack of empirical error bounds.
+    - If measured: continuous penalty in [0.0, 0.20] proportional to
+      (vertical_uncertainty_m / max_vertical_uncertainty_m).
+    """
     min_cov = min(terrain_coverage_fraction, illumination_coverage_fraction)
-    penalty = 0.0 if has_measured_uncertainty else 0.10
+    if not has_measured_uncertainty or vertical_uncertainty_m is None:
+        penalty = 0.25
+    else:
+        if max_vertical_uncertainty_m is not None and max_vertical_uncertainty_m > 0.0:
+            ratio = min(1.0, max(0.0, vertical_uncertainty_m / max_vertical_uncertainty_m))
+            penalty = 0.20 * ratio
+        else:
+            penalty = 0.05
     score = min_cov * (1.0 - penalty)
     return float(max(0.0, min(1.0, score)))

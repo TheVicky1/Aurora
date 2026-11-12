@@ -104,8 +104,15 @@ class SensitivityAnalysisResult(StrictAssessmentModel):
 class MultiCandidateComparisonResult(StrictAssessmentModel):
     """Complete multi-candidate comparison output for Gate G6."""
 
+    mission_profile_id: str = Field(
+        description="Unique identifier of common mission profile applied."
+    )
     mission_profile_name: str = Field(description="Common mission profile applied.")
     profile_version: str | int = Field(description="Version of mission profile.")
+    scoring_model_version: str = Field(
+        default="AURORA-G6-SCORING-V1.0.0",
+        description="Scoring model version applied across all assessments.",
+    )
     total_candidates: int = Field(ge=0, description="Total candidates evaluated.")
     evaluable_candidates: int = Field(ge=0, description="Candidates with numeric scores.")
     ineligible_candidates: int = Field(
@@ -113,6 +120,18 @@ class MultiCandidateComparisonResult(StrictAssessmentModel):
     )
     rankings: list[CandidateRankingEntry] = Field(
         description="Complete ordered rankings (evaluable first, then ineligible)."
+    )
+    evaluable_rankings: list[CandidateRankingEntry] = Field(
+        default_factory=list,
+        description="Segregated rankings of candidates satisfying hard constraints and data.",
+    )
+    insufficient_data_candidates: list[CandidateRankingEntry] = Field(
+        default_factory=list,
+        description="Segregated candidates excluded due to incomplete coverage or evidence.",
+    )
+    unsuitable_candidates: list[CandidateRankingEntry] = Field(
+        default_factory=list,
+        description="Segregated candidates rejected due to physical hard constraint violations.",
     )
     pairwise_comparisons: list[PairwiseComparison] = Field(
         default_factory=list,

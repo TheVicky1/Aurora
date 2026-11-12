@@ -750,3 +750,273 @@ def test_evaluation_timer_performance(
 
     assert elapsed < 1.0, f"Evaluation took {elapsed:.3f}s (budget: 1.0s benchmark limit)"
     assert assessment.outcome == AssessmentOutcome.SUITABLE
+
+
+# ---------------------------------------------------------------------------
+# 9. Review Findings Verification & Mathematical Precision Tests
+# ---------------------------------------------------------------------------
+def test_candidate_repository_protocol_and_version_separation(circular_footprint: LandingFootprint):
+    """Verify CandidateRepository protocol conformance, versioning, and fingerprinting."""
+    from simulator.assessment.candidate.repository import CandidateRepository
+
+    manager = CandidateSiteManager()
+    assert isinstance(manager, CandidateRepository), (
+        "CandidateSiteManager must conform to CandidateRepository"
+    )
+
+    site = manager.create(
+        candidate_id="SITE-SEPARATION-01",
+        name="Original Name",
+        description="Original Description",
+        latitude_deg=-89.8,
+        longitude_deg=100.0,
+        footprint=circular_footprint,
+        terrain_dataset_id="LOLA-DEM-20M",
+    )
+    assert site.record_version == 1
+    assert site.scientific_version == 1
+    orig_fingerprint = site.scientific_fingerprint
+    assert orig_fingerprint.startswith("SCI-")
+
+    # 1. Non-scientific update: only name/description changes
+    updated_cosmetic = manager.update(
+        candidate_id="SITE-SEPARATION-01",
+        name="Updated Name",
+        description="Updated Description",
+    )
+    assert updated_cosmetic.record_version == 2
+    assert updated_cosmetic.scientific_version == 1
+    assert updated_cosmetic.version == 1
+    assert updated_cosmetic.scientific_fingerprint == orig_fingerprint
+    assert not manager.is_assessment_invalidated("SITE-SEPARATION-01")
+
+    # 2. Scientific update: coordinates change
+    updated_sci = manager.update(
+        candidate_id="SITE-SEPARATION-01",
+        latitude_deg=-89.85,
+    )
+    assert updated_sci.record_version == 3
+    assert updated_sci.scientific_version == 2
+    assert updated_sci.version == 2
+    assert updated_sci.scientific_fingerprint != orig_fingerprint
+    assert manager.is_assessment_invalidated("SITE-SEPARATION-01")
+
+
+def test_terrain_evaluator_rms_and_mad_roughness(circular_footprint: LandingFootprint):
+    """Verify mathematically accurate Residual RMS Roughness and MAD Roughness calculations."""
+    from simulator.assessment.terrain.evaluator import FootprintTerrainEvaluator
+
+    evaluator = FootprintTerrainEvaluator()
+    # Create 50x50 elevation raster with known residual variation
+    grid = np.zeros((50, 50), dtype=np.float64)
+    # Add step pattern: center is +2m, outer is -2m
+    grid[20:30, 20:30] = 4.0
+
+    stats = evaluator.evaluate(
+        elevation_raster=grid,
+        pixel_size_m=5.0,
+        footprint=circular_footprint,
+    )
+    assert stats.mean_roughness_m >= stats.mad_roughness_m, (
+        "RMS roughness must be >= MAD roughness (Cauchy-Schwarz inequality)"
+    )
+    assert stats.mean_roughness_m > 0.0
+    assert stats.mad_roughness_m > 0.0
+
+
+def test_spatial_illumination_footprint_correspondence_and_fail_closed(
+    circular_footprint: LandingFootprint,
+    mock_temporal_illumination: TemporalIlluminationResult,
+):
+    """Verify spatial correspondence, footprint masking, and fail-closed unknown handling."""
+    from simulator.simulation.contracts import (
+        RaycastBoundaryPolicy,
+        RaycastNoDataPolicy,
+        ShadowComputationMethod,
+        SimulationProvenance,
+        SpatialShadowMapResult,
+    )
+
+    evaluator = FootprintIlluminationEvaluator()
+
+    # 1. Temporal point result without spatial map -> is_spatial_footprint_resolved is False
+    stats_point = evaluator.evaluate(
+        illumination_data=mock_temporal_illumination,
+        footprint=circular_footprint,
+    )
+    assert not stats_point.is_spatial_footprint_resolved
+    assert any("unresolved" in n.lower() for n in stats_point.spatial_correspondence_notes)
+
+    # 2. Spatial shadow map provided -> resolved is True and fail-closed on unknown cells
+    height, width = 20, 20
+    illum_mask = [[True if r < 10 else False for c in range(width)] for r in range(height)]
+    shadow_mask = [
+        [True if (r >= 10 and c < 15) else False for c in range(width)] for r in range(height)
+    ]
+    unknown_mask = [
+        [True if (r >= 10 and c >= 15) else False for c in range(width)] for r in range(height)
+    ]
+
+    spatial_map = SpatialShadowMapResult(
+        epoch_utc="2026-07-01T12:00:00Z",
+        bounds_m=(-100.0, -100.0, 100.0, 100.0),
+        width=width,
+        height=height,
+        resolution_m=10.0,
+        solar_elevation_deg=2.5,
+        solar_azimuth_deg=45.0,
+        azimuth_defined=True,
+        illumination_mask=tuple(tuple(r) for r in illum_mask),
+        shadow_mask=tuple(tuple(r) for r in shadow_mask),
+        unknown_mask=tuple(tuple(r) for r in unknown_mask),
+        illuminated_cell_count=200,
+        shadowed_cell_count=150,
+        unknown_cell_count=50,
+        partial_coverage_cell_count=0,
+        boundary_policy=RaycastBoundaryPolicy.FAIL_CLOSED_UNKNOWN,
+        nodata_policy=RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN,
+        method=ShadowComputationMethod.HORIZON_PROFILE,
+        provenance=SimulationProvenance(
+            terrain_dataset_id="LOLA-DEM-20M",
+            terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+            calculation_method="RAYCAST",
+        ),
+    )
+
+    stats_spatial = evaluator.evaluate_temporal(
+        temporal_result=mock_temporal_illumination,
+        footprint=circular_footprint,
+        spatial_shadow_map=spatial_map,
+    )
+    assert stats_spatial.is_spatial_footprint_resolved
+    assert stats_spatial.persistent_shadow_cell_fraction > 0.0
+    assert any("fail-closed" in n.lower() for n in stats_spatial.spatial_correspondence_notes)
+
+
+def test_continuous_uncertainty_penalty_scaling():
+    """Verify continuous scaling of vertical uncertainty penalty in data confidence scoring."""
+    from simulator.assessment.scoring.normalizers import normalize_data_confidence_score
+
+    # Low uncertainty (0.05m vs max allowable 3.0m)
+    score_low_err = normalize_data_confidence_score(
+        terrain_coverage_fraction=1.0,
+        illumination_coverage_fraction=1.0,
+        has_measured_uncertainty=True,
+        vertical_uncertainty_m=0.05,
+        max_vertical_uncertainty_m=3.0,
+    )
+
+    # High uncertainty (2.8m vs max allowable 3.0m)
+    score_high_err = normalize_data_confidence_score(
+        terrain_coverage_fraction=1.0,
+        illumination_coverage_fraction=1.0,
+        has_measured_uncertainty=True,
+        vertical_uncertainty_m=2.8,
+        max_vertical_uncertainty_m=3.0,
+    )
+
+    # Unmeasured uncertainty
+    score_unmeasured = normalize_data_confidence_score(
+        terrain_coverage_fraction=1.0,
+        illumination_coverage_fraction=1.0,
+        has_measured_uncertainty=False,
+    )
+
+    assert score_low_err > score_high_err > score_unmeasured, (
+        f"Expected {score_low_err} > {score_high_err} > {score_unmeasured}"
+    )
+
+
+def test_comparison_profile_compatibility_and_segregated_groups(
+    standard_profile: MissionProfile,
+):
+    """Verify strict profile compatibility checking and segregated candidate output groupings."""
+    engine = MultiCandidateComparisonEngine()
+
+    prov = AssessmentProvenance(
+        candidate_id="SITE-01",
+        candidate_version=1,
+        mission_profile_id=standard_profile.profile_id,
+        mission_profile_version=standard_profile.version,
+        terrain_dataset_id="LOLA-DEM",
+        terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+        evaluation_timestamp_utc="2026-07-01T12:00:00Z",
+    )
+
+    res_suitable = CandidateAssessmentResult(
+        candidate_id="SITE-01",
+        candidate_name="Site 1",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.SUITABLE,
+        suitability_score=85.0,
+        is_evaluable=True,
+        hard_constraints_passed=True,
+        conditions_and_caveats=(),
+        failed_constraints=(),
+        constraint_evaluations=(),
+        criterion_scores=(),
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Suitable site.",
+        provenance=prov,
+    )
+
+    res_insufficient = CandidateAssessmentResult(
+        candidate_id="SITE-02",
+        candidate_name="Site 2",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.INSUFFICIENT_DATA,
+        suitability_score=None,
+        is_evaluable=False,
+        hard_constraints_passed=False,
+        conditions_and_caveats=("Missing terrain coverage",),
+        failed_constraints=(),
+        constraint_evaluations=(),
+        criterion_scores=(),
+        spatial_coverage_fraction=0.6,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Insufficient data.",
+        provenance=prov.model_copy(update={"candidate_id": "SITE-02"}),
+    )
+
+    res_unsuitable = CandidateAssessmentResult(
+        candidate_id="SITE-03",
+        candidate_name="Site 3",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.UNSUITABLE,
+        suitability_score=None,
+        is_evaluable=False,
+        hard_constraints_passed=False,
+        conditions_and_caveats=(),
+        failed_constraints=("MAX_SLOPE",),
+        constraint_evaluations=(),
+        criterion_scores=(),
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Slope exceeded limit.",
+        provenance=prov.model_copy(update={"candidate_id": "SITE-03"}),
+    )
+
+    comparison = engine.compare(
+        assessments=[res_suitable, res_insufficient, res_unsuitable],
+        mission_profile=standard_profile,
+    )
+
+    assert len(comparison.evaluable_rankings) == 1
+    assert comparison.evaluable_rankings[0].candidate_id == "SITE-01"
+    assert len(comparison.insufficient_data_candidates) == 1
+    assert comparison.insufficient_data_candidates[0].candidate_id == "SITE-02"
+    assert len(comparison.unsuitable_candidates) == 1
+    assert comparison.unsuitable_candidates[0].candidate_id == "SITE-03"
+
+    # Profile mismatch must raise ValueError
+    with pytest.raises(ValueError, match="mismatch"):
+        mismatched_prov = prov.model_copy(update={"mission_profile_id": "DIFFERENT-PROFILE"})
+        bad_assessment = res_suitable.model_copy(update={"provenance": mismatched_prov})
+        engine.compare(
+            assessments=[bad_assessment],
+            mission_profile=standard_profile,
+        )

@@ -94,15 +94,21 @@ class FootprintTerrainEvaluator:
             )
 
         # 3. Compute central-difference slope field across entire grid
-        # dz/dx and dz/dy
-        gy, gx = np.gradient(elevation_grid, resolution_m, resolution_m)
+        # Note: elevation_grid must be in a metric planar projection (e.g. IAU Lunar South Pole
+        # Stereographic) with coordinates dx, dy in meters to ensure geometrically accurate slopes.
+        clean_grid = np.where(
+            (~np.isnan(elevation_grid)) & (elevation_grid > -9999.0),
+            elevation_grid,
+            np.nan,
+        )
+        gy, gx = np.gradient(clean_grid, resolution_m, resolution_m)
         slope_rad = np.arctan(np.sqrt(gx**2 + gy**2))
         slope_deg_grid = np.degrees(slope_rad)
 
         # Extract slopes within footprint for valid elevation cells
         slope_fp = slope_deg_grid[footprint_mask]
         valid_slopes = slope_fp[valid_mask]
-        # Remove any NaN gradient artifacts
+        # Remove any NaN gradient artifacts caused by boundary or missing cells
         clean_slopes = valid_slopes[~np.isnan(valid_slopes)]
 
         if len(clean_slopes) == 0:
@@ -114,11 +120,14 @@ class FootprintTerrainEvaluator:
         p50_slope = float(np.median(clean_slopes))
         fraction_below = float(np.mean(clean_slopes <= slope_threshold_deg))
 
-        # 4. Compute terrain roughness (residual root-mean-square variation from local median plane)
+        # 4. Compute terrain roughness:
+        # - True Residual RMS Roughness: sqrt(mean((Z - Z_median)^2))
+        # - Mean Absolute Deviation (MAD) Roughness: mean(|Z - Z_median|)
         valid_elev = elev_fp[valid_mask]
-        roughness_residuals = np.abs(valid_elev - np.median(valid_elev))
-        mean_roughness = float(np.mean(roughness_residuals))
-        max_roughness = float(np.max(roughness_residuals))
+        elev_residuals = valid_elev - np.median(valid_elev)
+        rms_roughness = float(np.sqrt(np.mean(elev_residuals**2)))
+        mad_roughness = float(np.mean(np.abs(elev_residuals)))
+        max_roughness = float(np.max(np.abs(elev_residuals)))
 
         return FootprintTerrainStatistics(
             mean_slope_deg=round(mean_slope, 3),
@@ -126,7 +135,8 @@ class FootprintTerrainEvaluator:
             p95_slope_deg=round(p95_slope, 3),
             p50_slope_deg=round(p50_slope, 3),
             fraction_below_slope_threshold=round(fraction_below, 4),
-            mean_roughness_m=round(mean_roughness, 3),
+            mean_roughness_m=round(rms_roughness, 3),
+            mad_roughness_m=round(mad_roughness, 3),
             max_roughness_m=round(max_roughness, 3),
             total_footprint_cells=total_cells,
             valid_terrain_cells=valid_cells,

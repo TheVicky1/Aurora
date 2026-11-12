@@ -38,23 +38,52 @@ class MultiCandidateComparisonEngine:
 
         if not assessments:
             return MultiCandidateComparisonResult(
+                mission_profile_id=mission_profile.profile_id,
                 mission_profile_name=mission_profile.name,
                 profile_version=mission_profile.version,
+                scoring_model_version="AURORA-G6-SCORING-V1.0.0",
                 total_candidates=0,
                 evaluable_candidates=0,
                 ineligible_candidates=0,
                 rankings=[],
+                evaluable_rankings=[],
+                insufficient_data_candidates=[],
+                unsuitable_candidates=[],
                 pairwise_comparisons=[],
                 sensitivity_analysis=None,
                 comparison_notes=["No candidate assessments provided for comparison."],
             )
 
-        # Precondition check: verify identical mission profile
+        # Precondition checks: verify profile ID, name, version, and scoring model consistency
+        first_prov = assessments[0].provenance
+        notes: list[str] = []
         for a in assessments:
             if a.profile_name != mission_profile.name:
                 raise ValueError(
-                    f"Assessment profile mismatch: candidate '{a.candidate_id}' evaluated against "
+                    f"Profile name mismatch: '{a.candidate_id}' evaluated against "
                     f"'{a.profile_name}', expected '{mission_profile.name}'."
+                )
+            if a.provenance.mission_profile_id != mission_profile.profile_id:
+                raise ValueError(
+                    f"Profile ID mismatch: '{a.candidate_id}' evaluated against "
+                    f"'{a.provenance.mission_profile_id}', expected '{mission_profile.profile_id}'."
+                )
+            if a.provenance.mission_profile_version != mission_profile.version:
+                raise ValueError(
+                    f"Profile version mismatch: '{a.candidate_id}' evaluated against "
+                    f"v{a.provenance.mission_profile_version}, expected v{mission_profile.version}."
+                )
+            if a.provenance.scoring_model_version != first_prov.scoring_model_version:
+                raise ValueError(
+                    f"Scoring model version mismatch: '{a.candidate_id}' has "
+                    f"'{a.provenance.scoring_model_version}' vs "
+                    f"'{first_prov.scoring_model_version}'."
+                )
+            if a.provenance.terrain_crs != first_prov.terrain_crs:
+                notes.append(
+                    f"Caution: Candidate '{a.candidate_id}' uses terrain CRS "
+                    f"'{a.provenance.terrain_crs}' differing from baseline "
+                    f"'{first_prov.terrain_crs}'."
                 )
 
         # Segment candidates into evaluable vs ineligible
@@ -247,6 +276,13 @@ class MultiCandidateComparisonEngine:
                     )
                 )
 
+        # Segregate rankings into evaluable, insufficient_data, and unsuitable groups
+        evaluable_rankings = [r for r in rankings if r.is_evaluable]
+        insufficient_data = [
+            r for r in rankings if r.outcome == AssessmentOutcome.INSUFFICIENT_DATA
+        ]
+        unsuitable = [r for r in rankings if r.outcome == AssessmentOutcome.UNSUITABLE]
+
         # Run sensitivity analysis if enabled
         sensitivity_result = None
         if enable_sensitivity and len(sorted_evaluable) >= 2:
@@ -256,23 +292,30 @@ class MultiCandidateComparisonEngine:
             )
 
         elapsed = time.perf_counter() - start_time
-        notes = [
-            f"Compared {len(assessments)} candidate sites under profile '{mission_profile.name}'.",
+        summary_notes = [
+            f"Compared {len(assessments)} candidate sites under profile '{mission_profile.name}' "
+            f"(id: {mission_profile.profile_id}, v{mission_profile.version}).",
             f"Evaluation completed in {elapsed:.3f}s (budget limit: {max_duration_seconds:.1f}s).",
         ]
         if elapsed > max_duration_seconds:
-            notes.append(
+            summary_notes.append(
                 f"WARNING: Elapsed {elapsed:.3f}s exceeded {max_duration_seconds:.1f}s budget."
             )
+        summary_notes.extend(notes)
 
         return MultiCandidateComparisonResult(
+            mission_profile_id=mission_profile.profile_id,
             mission_profile_name=mission_profile.name,
             profile_version=mission_profile.version,
+            scoring_model_version=first_prov.scoring_model_version,
             total_candidates=len(assessments),
             evaluable_candidates=len(evaluable),
             ineligible_candidates=len(ineligible),
             rankings=rankings,
+            evaluable_rankings=evaluable_rankings,
+            insufficient_data_candidates=insufficient_data,
+            unsuitable_candidates=unsuitable,
             pairwise_comparisons=pairwise,
             sensitivity_analysis=sensitivity_result,
-            comparison_notes=notes,
+            comparison_notes=summary_notes,
         )

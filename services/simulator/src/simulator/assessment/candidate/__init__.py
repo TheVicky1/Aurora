@@ -6,8 +6,10 @@ from simulator.assessment.candidate.models import (
     FootprintShape,
     LandingFootprint,
 )
+from simulator.assessment.candidate.repository import CandidateRepository
 
 __all__ = [
+    "CandidateRepository",
     "CandidateSite",
     "CandidateSiteManager",
     "FootprintShape",

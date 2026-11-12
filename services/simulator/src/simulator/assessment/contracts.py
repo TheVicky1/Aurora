@@ -106,7 +106,10 @@ class FootprintTerrainStatistics(StrictAssessmentModel):
     p95_slope_deg: float = Field(ge=0.0, le=90.0)
     p50_slope_deg: float = Field(ge=0.0, le=90.0)
     fraction_below_slope_threshold: float = Field(ge=0.0, le=1.0)
-    mean_roughness_m: float = Field(ge=0.0)
+    mean_roughness_m: float = Field(ge=0.0, description="Residual RMS roughness in meters")
+    mad_roughness_m: float = Field(
+        default=0.0, ge=0.0, description="Mean absolute deviation roughness in meters"
+    )
     max_roughness_m: float = Field(ge=0.0)
     total_footprint_cells: int = Field(gt=0)
     valid_terrain_cells: int = Field(ge=0)
@@ -129,6 +132,9 @@ class FootprintIlluminationStatistics(StrictAssessmentModel):
     temporal_coverage_fraction: float = Field(ge=0.0, le=1.0)
     psr_candidate_present: bool = False
     psr_classification: str = "NOT_EVALUATED"
+    is_spatial_footprint_resolved: bool = True
+    spatial_footprint_coverage_fraction: float = Field(default=1.0, ge=0.0, le=1.0)
+    spatial_correspondence_notes: tuple[str, ...] = Field(default_factory=tuple)
 
 
 # ---------------------------------------------------------------------------
