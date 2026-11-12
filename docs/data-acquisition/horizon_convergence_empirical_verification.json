@@ -1,0 +1,449 @@
+{
+  "reference_step_convergence_validation": {
+    "tested_steps": [
+      "2.5m",
+      "1.25m"
+    ],
+    "max_reference_angular_difference_deg": 0.0009394302485059569,
+    "mean_reference_angular_difference_deg": 0.000365336568260273,
+    "is_reference_converged": true,
+    "azimuth_results": [
+      {
+        "azimuth_deg": 0.0,
+        "ref_2_5m_angle_deg": 1.2700105464597224,
+        "ref_1_25m_angle_deg": 1.2703426325533658,
+        "angular_diff_deg": 0.00033208609364332453
+      },
+      {
+        "azimuth_deg": 90.0,
+        "ref_2_5m_angle_deg": 1.8601412080800368,
+        "ref_1_25m_angle_deg": 1.8601412080800368,
+        "angular_diff_deg": 0.0
+      },
+      {
+        "azimuth_deg": 180.0,
+        "ref_2_5m_angle_deg": 0.21700825768183268,
+        "ref_1_25m_angle_deg": 0.2171980876127245,
+        "angular_diff_deg": 0.00018982993089181055
+      },
+      {
+        "azimuth_deg": 270.0,
+        "ref_2_5m_angle_deg": -4.418925276674552,
+        "ref_1_25m_angle_deg": -4.417985846426046,
+        "angular_diff_deg": 0.0009394302485059569
+      }
+    ]
+  },
+  "multi_observer_benchmark": {
+    "total_evaluations": 36,
+    "evaluated_heights": [
+      "rover_mast_2m",
+      "lander_sensor_10m",
+      "approach_vehicle_50m"
+    ],
+    "azimuth_count_per_height": 12,
+    "max_horizon_error_overall_deg": 0.02167561497081566,
+    "mean_horizon_error_deg": 0.0027111149410505735,
+    "median_horizon_error_deg": 0.00029296321674232573,
+    "p95_horizon_error_deg": 0.015902252405887614,
+    "all_combinations_converged_under_0_05_deg": true
+  },
+  "detailed_results": [
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 0.0,
+      "adaptive_samples": 2401,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 1.2698098746756368,
+      "reference_horizon_angle_deg": 1.2700105464597224,
+      "horizon_angle_error_deg": 0.00020067178408567088,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 30.0,
+      "adaptive_samples": 2354,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 1.6554546940652397,
+      "reference_horizon_angle_deg": 1.6590051955439518,
+      "horizon_angle_error_deg": 0.0035505014787120537,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 60.0,
+      "adaptive_samples": 2483,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 1.9416037052727426,
+      "reference_horizon_angle_deg": 1.9416037052727426,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 90.0,
+      "adaptive_samples": 2373,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 1.8449773546685286,
+      "reference_horizon_angle_deg": 1.8601412080800368,
+      "horizon_angle_error_deg": 0.015163853411508166,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 120.0,
+      "adaptive_samples": 2520,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 1.4941090842519165,
+      "reference_horizon_angle_deg": 1.505590978285575,
+      "horizon_angle_error_deg": 0.011481894033658513,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 150.0,
+      "adaptive_samples": 2226,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 0.09451311802292962,
+      "reference_horizon_angle_deg": 0.11618873299374528,
+      "horizon_angle_error_deg": 0.02167561497081566,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 180.0,
+      "adaptive_samples": 2221,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 0.21700825768183268,
+      "reference_horizon_angle_deg": 0.21700825768183268,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 210.0,
+      "adaptive_samples": 2681,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -0.9750100117496939,
+      "reference_horizon_angle_deg": -0.9749801800834855,
+      "horizon_angle_error_deg": 2.983166620840194e-05,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 240.0,
+      "adaptive_samples": 2265,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.1771796162864396,
+      "reference_horizon_angle_deg": -1.176645691277151,
+      "horizon_angle_error_deg": 0.0005339250092886161,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 270.0,
+      "adaptive_samples": 2234,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -3.130440130276376,
+      "reference_horizon_angle_deg": -3.1304339600829976,
+      "horizon_angle_error_deg": 6.170193378451927e-06,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 300.0,
+      "adaptive_samples": 2228,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.8717870350937504,
+      "reference_horizon_angle_deg": -2.8714892069932834,
+      "horizon_angle_error_deg": 0.0002978281004670791,
+      "converged": true
+    },
+    {
+      "observer_configuration": "rover_mast_2m",
+      "observer_elevation_m": 1946.83,
+      "azimuth_deg": 330.0,
+      "adaptive_samples": 2440,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -0.5280581442516014,
+      "reference_horizon_angle_deg": -0.5280581442516014,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 0.0,
+      "adaptive_samples": 2401,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": 0.25920145097207936,
+      "reference_horizon_angle_deg": 0.25963891597217653,
+      "horizon_angle_error_deg": 0.00043746500009717026,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 30.0,
+      "adaptive_samples": 2354,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -0.2126766649577914,
+      "reference_horizon_angle_deg": -0.19629459710509467,
+      "horizon_angle_error_deg": 0.01638206785269672,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 60.0,
+      "adaptive_samples": 2483,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.4193354764674626,
+      "reference_horizon_angle_deg": -1.418500906426721,
+      "horizon_angle_error_deg": 0.0008345700407415002,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 90.0,
+      "adaptive_samples": 2373,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.2210627624183765,
+      "reference_horizon_angle_deg": -1.2202442366786819,
+      "horizon_angle_error_deg": 0.0008185257396946533,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 120.0,
+      "adaptive_samples": 2520,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.274956579508352,
+      "reference_horizon_angle_deg": -2.274873947959937,
+      "horizon_angle_error_deg": 8.263154841481324e-05,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 150.0,
+      "adaptive_samples": 2226,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.9437359898103244,
+      "reference_horizon_angle_deg": -1.9434230326727973,
+      "horizon_angle_error_deg": 0.0003129571375271034,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 180.0,
+      "adaptive_samples": 2221,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.1702005550070047,
+      "reference_horizon_angle_deg": -1.1644749333640048,
+      "horizon_angle_error_deg": 0.005725621642999945,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 210.0,
+      "adaptive_samples": 2681,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.988901565848725,
+      "reference_horizon_angle_deg": -1.988901565848725,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 240.0,
+      "adaptive_samples": 2265,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.1881830017669093,
+      "reference_horizon_angle_deg": -1.1876437922211691,
+      "horizon_angle_error_deg": 0.0005392095457401602,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 270.0,
+      "adaptive_samples": 2234,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -3.1408826199784854,
+      "reference_horizon_angle_deg": -3.140878630197643,
+      "horizon_angle_error_deg": 3.9897808425948256e-06,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 300.0,
+      "adaptive_samples": 2228,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.881217187229244,
+      "reference_horizon_angle_deg": -2.8809290888962265,
+      "horizon_angle_error_deg": 0.00028809833301757237,
+      "converged": true
+    },
+    {
+      "observer_configuration": "lander_sensor_10m",
+      "observer_elevation_m": 1954.83,
+      "azimuth_deg": 330.0,
+      "adaptive_samples": 2440,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.8207616219485925,
+      "reference_horizon_angle_deg": -1.8050193080249746,
+      "horizon_angle_error_deg": 0.015742313923617912,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 0.0,
+      "adaptive_samples": 2401,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.7448703432632127,
+      "reference_horizon_angle_deg": -2.7448703432632127,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 30.0,
+      "adaptive_samples": 2354,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -3.969235329906335,
+      "reference_horizon_angle_deg": -3.969235329906335,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 60.0,
+      "adaptive_samples": 2483,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.771995345925777,
+      "reference_horizon_angle_deg": -2.7717831534517168,
+      "horizon_angle_error_deg": 0.00021219247406012443,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 90.0,
+      "adaptive_samples": 2373,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.273267479453671,
+      "reference_horizon_angle_deg": -1.2724340902509983,
+      "horizon_angle_error_deg": 0.0008333892026726186,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 120.0,
+      "adaptive_samples": 2520,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -3.7922002189479453,
+      "reference_horizon_angle_deg": -3.79107559911041,
+      "horizon_angle_error_deg": 0.0011246198375354233,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 150.0,
+      "adaptive_samples": 2226,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -3.5366896698557575,
+      "reference_horizon_angle_deg": -3.53636277161216,
+      "horizon_angle_error_deg": 0.00032689824359755093,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 180.0,
+      "adaptive_samples": 2221,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.2698282828118224,
+      "reference_horizon_angle_deg": -2.2696381863912607,
+      "horizon_angle_error_deg": 0.00019009642056166953,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 210.0,
+      "adaptive_samples": 2681,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.2561702375281443,
+      "reference_horizon_angle_deg": -2.2561702375281443,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 240.0,
+      "adaptive_samples": 2265,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -1.2431985981250147,
+      "reference_horizon_angle_deg": -1.242632967779248,
+      "horizon_angle_error_deg": 0.0005656303457666212,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 270.0,
+      "adaptive_samples": 2234,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -3.1930919217272073,
+      "reference_horizon_angle_deg": -3.193091805697285,
+      "horizon_angle_error_deg": 1.1602992255888012e-07,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 300.0,
+      "adaptive_samples": 2228,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.9283655943566975,
+      "reference_horizon_angle_deg": -2.928126140226506,
+      "horizon_angle_error_deg": 0.00023945413019133,
+      "converged": true
+    },
+    {
+      "observer_configuration": "approach_vehicle_50m",
+      "observer_elevation_m": 1994.83,
+      "azimuth_deg": 330.0,
+      "adaptive_samples": 2440,
+      "reference_samples": 20000,
+      "adaptive_horizon_angle_deg": -2.8559381637919934,
+      "reference_horizon_angle_deg": -2.8559381637919934,
+      "horizon_angle_error_deg": 0.0,
+      "converged": true
+    }
+  ]
+}

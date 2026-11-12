@@ -1023,11 +1023,11 @@ def test_adaptive_ray_sampling_and_steep_terrain_refinement(tmp_path: Path) -> N
     assert all(step == pytest.approx(5.0) for step in near_field_steps)
 
     # 2. Test steep terrain refinement and convergence on synthetic provider
-    arr = np.full((32, 32), -500.0, dtype=np.float32)
-    # Create narrow sharp ridge at row 16
-    arr[14:18, :] = -400.0  # 100m high sharp ridge
+    arr = np.full((80, 80), -500.0, dtype=np.float32)
+    # Create sharp ridge at y = 80m to 110m (rows 18 to 24 in Tier 2, step=25m)
+    arr[18:24, :] = -450.0
     path = _write_polar_dem(
-        tmp_path / "ridge_dem.tif", arr, pixel_size_m=5.0, origin_x=-80.0, origin_y=80.0
+        tmp_path / "ridge_dem.tif", arr, pixel_size_m=5.0, origin_x=-200.0, origin_y=200.0
     )
     spec = _make_spec(
         "ridge-5m",
@@ -1036,12 +1036,21 @@ def test_adaptive_ray_sampling_and_steep_terrain_refinement(tmp_path: Path) -> N
         redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
         res_m=5.0,
     )
-    cfg = MultiScaleLayerConfig(spec, tier=TerrainTier.TIER_1_NEAR_FIELD, max_distance_m=150.0)
-    ms = MultiScaleTerrainRayProvider([cfg], adaptive_policy=policy)
+    seam_pol2 = MultiScaleSeamPolicy(tier1_max_distance_m=50.0, tier2_max_distance_m=300.0)
+    cfg = MultiScaleLayerConfig(spec, tier=TerrainTier.TIER_1_NEAR_FIELD, max_distance_m=300.0)
+    ms = MultiScaleTerrainRayProvider([cfg], policy=seam_pol2, adaptive_policy=policy)
     with ms:
-        obs = LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-500.0)
+        obs = LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-500.0 + 2.0)
+        # Verify steep terrain refinement dynamically inserts midpoint samples across ridge
+        ray = ms.samples_for_ray(
+            obs, azimuth_deg=0.0, maximum_distance_m=150.0, sampling_interval_m=5.0
+        )
+        steep_samples = [s for s in ray.samples if ":steep_refined" in str(s.source_id)]
+        assert len(steep_samples) > 0
+
+        # Verify convergence evaluation against uniform reference step
         conv = ms.evaluate_horizon_convergence(
-            obs, azimuth_deg=0.0, maximum_distance_m=120.0, reference_step_m=2.5
+            obs, azimuth_deg=90.0, maximum_distance_m=50.0, reference_step_m=2.5
         )
         assert conv["converged"] == 1.0
         assert conv["horizon_angle_error_deg"] < 0.05

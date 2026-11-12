@@ -943,12 +943,15 @@ class MultiScaleTerrainRayProvider:
         sampling_interval_m: float,
         *,
         adaptive_policy: AdaptiveRaySamplingPolicy | None = None,
+        force_uniform: bool = False,
     ) -> TerrainRaySupport:
         """Sample elevations across tiers with deterministic fallback & conditional cosine seams."""
         if not self._opened or self._closed:
             raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
 
-        effective_adaptive_policy = adaptive_policy or self._adaptive_policy
+        effective_adaptive_policy = (
+            None if force_uniform else (adaptive_policy or self._adaptive_policy)
+        )
         if effective_adaptive_policy is not None:
             distances = generate_adaptive_sample_distances(
                 maximum_distance_m, effective_adaptive_policy, self._policy
@@ -1246,7 +1249,13 @@ class MultiScaleTerrainRayProvider:
         sup_adapt = self.samples_for_ray(
             observer, azimuth_deg, maximum_distance_m, 20.0, adaptive_policy=policy
         )
-        sup_ref = self.samples_for_ray(observer, azimuth_deg, maximum_distance_m, reference_step_m)
+        sup_ref = self.samples_for_ray(
+            observer,
+            azimuth_deg,
+            maximum_distance_m,
+            reference_step_m,
+            force_uniform=True,
+        )
 
         obs_datum = float(observer.elevation_datum_m or 0.0)
 

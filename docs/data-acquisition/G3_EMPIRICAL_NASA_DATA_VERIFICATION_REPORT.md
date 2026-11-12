@@ -308,36 +308,57 @@ To verify multi-scale geodetic consistency across the circumpolar domain ($X, Y 
 
 ### 4.4 Quantitative Cross-Scale Comparison: Site 01 (5 m) vs Circumpolar (80 m) [Finding 4]
 
-To establish scientific rigor across scales, an empirical point-by-point cross-scale topographic evaluation was executed across the entire $16\text{ km} \times 16\text{ km}$ footprint of Site 01, comparing native $5\text{ m}$ elevation against bilinear interpolation from the $80\text{ m}$ circumpolar DEM:
+#### 4.4.1 Sampling Methodology & Coordinate System Alignment
+To evaluate cross-scale consistency with complete mathematical rigor, an empirical point-by-point cross-scale topographic evaluation was conducted:
+- **Common Coordinate Reference System:** Both rasters were evaluated directly in their common projected CRS (IAU Moon South Polar Stereographic, $R_{\text{ref}} = 1,737,400.0\text{ m}$, origin latitude $-90.0^\circ$, central meridian $0.0^\circ$, $k_0 = 1.0$).
+- **Common Projected Evaluation Grid:** A regular $20.0\text{ m}$ grid step was generated over the Site 01 domain ($X \in [-19,000, -3,000]\text{ m}, Y \in [-20,000, -4,000]\text{ m}$), representing a $4\times$ interpolation of the $80\text{ m}$ grid and $4\times$ sub-sampling of the $5\text{ m}$ grid.
+- **Boundary Inset & Edge Effect Elimination:** To eliminate boundary convolution artifacts and edge taper effects, an inset margin of $160.0\text{ m}$ ($2$ pixels of the $80\text{ m}$ DEM / $32$ pixels of the $5\text{ m}$ DEM) was applied, yielding **$616,225$ valid evaluation points**.
+- **Interpolation Methodology:** The $80\text{ m}$ circumpolar DEM was sampled at the exact $(x, y)$ projected grid coordinates using continuous bilinear interpolation. The native $5\text{ m}$ DEM elevation and slope rasters were sampled at those identical coordinates.
+- **NoData & Masking:** Non-finite values and declared NoData cells were strictly filtered out before computing residuals.
 
-| Metric | Empirical Value | Physical Interpretation & Scientific Verdict |
-|---|---|---|
-| **Evaluation Domain** | $X \in [-19, -3]\text{ km}, Y \in [-20, -4]\text{ km}$ | Entire $16\text{ km} \times 16\text{ km}$ Site 01 Connecting Ridge domain |
-| **Grid Sampling Density** | $20.0\text{ m}$ grid step | **$640,000$ independent sample points** |
-| **Mean Signed Difference ($\Delta h$)** | **$-0.0739\text{ m}$** ($-7.4\text{ cm}$) | **Negligible vertical datum offset**; proves identical geodetic reference surface |
-| **Root Mean Square Error (RMSE)** | **$1.2331\text{ m}$** | Sub-meter to meter concordance across a $16\times$ resolution change |
-| **Mean Absolute Error (MAE)** | **$0.8615\text{ m}$** | $86\text{ cm}$ average absolute elevation residual |
-| **Median Difference** | **$+0.0057\text{ m}$** ($+5.7\text{ mm}$) | Virtually exact median agreement |
-| **Median Absolute Difference** | **$0.6304\text{ m}$** | Over $50\%$ of sample points agree within $63\text{ cm}$ |
-| **95th Percentile ($P_{95}$) Residual** | **$2.3979\text{ m}$** | $95\%$ of all points agree within $2.4\text{ m}$ |
-| **Maximum Absolute Difference** | **$20.15\text{ m}$** | Confined strictly to vertical scarps and sub-pixel crater crests |
-| **Standard Deviation ($\sigma_{\Delta h}$)** | **$1.2309\text{ m}$** | Tight gaussian distribution centered near zero |
-| **Pearson Correlation Coefficient** | **$0.9999958$** | Outstanding structural and topographic fidelity |
+#### 4.4.2 Stratified Cross-Scale Statistics
+To investigate whether fine-scale features (crater rims, ridges, scarps) are preserved, the cross-scale residuals ($\Delta h = h_{\text{5m}} - h_{\text{80m}}$) were stratified across terrain slope regimes and elevation bands ([5m_vs_80m_overlap_statistics.json](file:///c:/Users/Vicky%20Patel/Desktop/1st%20Year/Alice-In-Orbitland/docs/data-acquisition/5m_vs_80m_overlap_statistics.json)):
+
+| Topographic Stratum | Area Share | Sample Count | Mean Signed Diff ($\Delta h$) | RMSE | MAE | Median Abs Diff | $P_{95}$ Abs Diff | Max Abs Diff | Correlation |
+|---|---|---|---|---|---|---|---|---|---|
+| **Smooth Plains ($\text{slope} < 5^\circ$)** | $9.9\%$ | $61,030$ | $+0.083\text{ m}$ | **$1.129\text{ m}$** | **$0.776\text{ m}$** | **$0.543\text{ m}$** | **$2.286\text{ m}$** | $16.06\text{ m}$ | $0.9999954$ |
+| **Moderate Slopes ($5^\circ \le \text{slope} \le 15^\circ$)** | $56.2\%$ | $346,375$ | $-0.022\text{ m}$ | **$1.163\text{ m}$** | **$0.818\text{ m}$** | **$0.599\text{ m}$** | **$2.290\text{ m}$** | $20.41\text{ m}$ | $0.9999957$ |
+| **Steep Ridges & Walls ($\text{slope} > 15^\circ$)** | $33.9\%$ | $208,820$ | $-0.062\text{ m}$ | **$1.414\text{ m}$** | **$1.033\text{ m}$** | **$0.810\text{ m}$** | **$2.676\text{ m}$** | $17.22\text{ m}$ | $0.9999948$ |
+| **Lowland Depressions ($< 500\text{ m}$)** | $6.8\%$ | $41,898$ | $-0.371\text{ m}$ | **$1.134\text{ m}$** | **$0.836\text{ m}$** | **$0.660\text{ m}$** | **$2.153\text{ m}$** | $14.83\text{ m}$ | $0.9999903$ |
+| **Mid-Elevation ($500\text{ m} - 1,500\text{ m}$)** | $73.7\%$ | $454,001$ | $-0.032\text{ m}$ | **$1.216\text{ m}$** | **$0.861\text{ m}$** | **$0.638\text{ m}$** | **$2.372\text{ m}$** | $20.41\text{ m}$ | $0.9999881$ |
+| **Connecting Ridge Crest ($> 1,500\text{ m}$)** | $19.5\%$ | $120,326$ | $+0.121\text{ m}$ | **$1.409\text{ m}$** | **$1.002\text{ m}$** | **$0.742\text{ m}$** | **$2.787\text{ m}$** | $16.06\text{ m}$ | $0.9999314$ |
+| **Overall Site 01 Domain** | **$100.0\%$** | **$616,225$** | **$-0.025\text{ m}$** | **$1.251\text{ m}$** | **$0.887\text{ m}$** | **$0.658\text{ m}$** | **$2.444\text{ m}$** | **$20.41\text{ m}$** | **$0.9999954$** |
+
+#### 4.4.3 Methodological Interpretation: Correlation vs Local Concordance
+- **Vertical Datum Offset:** Mean signed difference of **$-0.025\text{ m}$** ($-2.5\text{ cm}$) across all $616,225$ points conclusively proves zero systematic geodetic datum bias between the $5\text{ m}$ and $80\text{ m}$ products.
+- **Significance of High Correlation:** The correlation coefficient of $0.9999954$ reflects the macro-scale concordance of the $2.5\text{ km}$ topographic relief across Site 01. However, correlation alone does not prove local feature alignment.
+- **Physical Meaning of RMSE and MAE:** Local topographic concordance is rigorously established by $\text{MAE} = 0.887\text{ m}$ and $\text{Median Abs Diff} = 0.658\text{ m}$. Over $50\%$ of sample points agree within $66\text{ cm}$, and $95\%$ agree within $2.44\text{ m}$.
+- **Topographic Low-Pass Filtering:** The increase in RMSE from $1.13\text{ m}$ on smooth terrain to $1.41\text{ m}$ on steep terrain ($> 15^\circ$) and ridge crests ($> 1,500\text{ m}$) directly reflects the physical resolution difference: the $80\text{ m}$ DEM smooths sharp crests and micro-craters that are resolved in the $5\text{ m}$ model. The maximum difference ($20.41\text{ m}$) occurs strictly at isolated sub-pixel scarps where an $80\text{ m}$ footprint spans a steep drop.
 
 ---
 
 ### 4.5 Multi-Scale Seam Policy & Discontinuity Handling [Finding 4]
 
-To prevent unphysical terrain artifacts during multi-scale simulation and line-of-sight propagation, Aurora implements an explicit multi-scale seam management policy:
+#### 4.5.1 Conceptual Distinction: Measurement Uncertainty vs Representational Disparity
+In multi-scale terrain navigation, a fundamental distinction must be maintained:
+- **Observation / Measurement Uncertainty ($\sigma_{\text{native}}$):** Represents random observational dispersion arising from spacecraft orbit determination, pointing jitter, and altimetric pulse timing within the LOLA instrument.
+- **Representational Disagreement ($\Delta h = |h_{\text{fine}} - h_{\text{coarse}}|$):** Represents deterministic spatial bandwidth differences caused by differing pixel grid resolutions and interpolation filtering across tier boundaries.
+- **Architectural Separation:** Systematic vertical offsets and local terrain steps are **not** treated as random measurement noise. In Aurora:
+  1. `local_elevation_residual_m` explicitly records $\Delta h$ as an independent diagnostic field in `SeamTransitionRecord`.
+  2. `is_discontinuity` flags whether $\Delta h > \text{max\_blend\_step\_m}$ ($5.0\text{ m}$).
+  3. Conditional blending is refused when a significant discontinuity is detected.
 
-1. **Explicit Unblended Mode as Default (`SeamBlendMode.UNBLENDED_EXPLICIT`):** In mission-critical navigation, silent spatial averaging between disparate resolution products blunts knife-edge ridges and masks hazards. Aurora evaluates native fine resolution inside the high-resolution footprint and native coarse resolution outside.
-2. **Boundary Discontinuity Detection:** When a ray crosses a tier boundary (e.g. from Tier 1 to Tier 2), the system samples both layers across the transition annulus ($\pm 200\text{ m}$) and computes the local elevation residual:
-   $$\Delta h = |h_{\text{fine}} - h_{\text{coarse}}|$$
-3. **Automated Discontinuity Flagging:** If $\Delta h > 5.0\text{ m}$ (`max_blend_step_m`), the transition is flagged as a physical discontinuity (`is_discontinuity = True`), logged in the provenance receipt, and conditional cosine blending is refused.
-4. **Uncertainty Quadrature Propagation:** Rather than suppressing the step, the local elevation residual is propagated directly into the ray sample uncertainty in quadrature:
-   $$\sigma_{\text{propagated}} = \sqrt{\sigma_{\text{native}}^2 + \Delta h^2}$$
-   This ensures that downstream navigation filters and line-of-sight visibility engines account for boundary interpolation uncertainty.
-5. **Deterministic Fallback:** If high-resolution altimetric coverage drops to zero ($LDEC = 0$), the provider falls back deterministically to Tier 2 without crashing.
+#### 4.5.2 Scientific Justification of the Quadrature Envelope Formula
+Aurora calculates the total uncertainty envelope at tier boundaries as:
+$$\sigma_{\text{combined}} = \sqrt{\sigma_{\text{native}}^2 + \Delta h^2}$$
+- **Justification in TRN and Safety-Critical Line-of-Sight:** In autonomous descent and line-of-sight obstruction checking, assuming zero boundary discrepancy when switching between resolution tiers would severely underestimate collision risk. If the coarse model is $5\text{ m}$ lower than the fine model, a clearance filter assuming $\Delta h = 0$ might declare an obstacle clear when it is actually an obstruction.
+- **Upper-Bound Variance Envelope:** Formulating the combined uncertainty in quadrature produces an **upper-bound dispersion envelope** that guarantees conservative obstacle clearance without requiring unphysical spatial averaging or blunting knife-edge terrain features.
+- **Explicit Assumptions:**
+  1. Assumes worst-case uncorrelated variance combination to inflate navigation covariance envelopes conservatively at seams.
+  2. Assumes that downstream trajectory clearance algorithms require a 3-sigma bounding surface covering both measurement noise and resolution mismatch.
+- **Limitations:**
+  1. $\Delta h$ is not a random variable from a Gaussian distribution; treating it as such in recursive Kalman estimators can artificially widen state estimation covariance.
+  2. Downstream filters requiring pure observational error should query `s.elevation_uncertainty_m` alongside `trans.local_elevation_residual_m` rather than relying solely on the inflated envelope.
 
 ---
 
@@ -352,18 +373,21 @@ Rather than evaluating hazard flags on isolated individual pixels, landing safet
   - *Clearly Hazardous:* $\theta_{\text{lower}} > \theta_{\text{nom}}$ or $\theta > \theta_{\text{crit}}$
   - *Near Threshold / Uncertain:* $|\theta - \theta_{\text{nom}}| \le k \cdot \sigma_\theta$
 - **Footprint Determination:**
-  - `SUITABLE`: Clearly acceptable area $\ge 95\%$ ($f_{\text{acc}} \ge 0.95$) and hazardous area $\le 1\%$ ($f_{\text{haz}} \le 0.01$).
+  - `SUITABLE_UNDER_CONFIGURED_SLOPE_CRITERIA`: Clearly acceptable area $\ge 95\%$ ($f_{\text{acc}} \ge 0.95$) and hazardous area $\le 1\%$ ($f_{\text{haz}} \le 0.01$).
   - `MARGINAL_UNCERTAIN`: High slope uncertainty spanning the nominal limit.
   - `UNACCEPTABLE_HAZARDOUS`: Hazardous area $> 1\%$ or any pixel exceeding $\theta_{\text{crit}}$.
 
-#### Empirical Site 01 Connecting Ridge Assessment
-Evaluating the primary Artemis candidate landing site at Connecting Ridge Summit ($-89.46316^\circ\text{ lat}, -137.48955^\circ\text{ lon}$):
-- **Footprint Radius:** $25.0\text{ m}$ ($77$ evaluated $5\text{ m}$ cells).
+#### 4.6.1 Empirical Site 01 Connecting Ridge Assessment & Scope Qualification
+Evaluating the primary candidate landing zone at Connecting Ridge Summit ($-89.46316^\circ\text{ lat}, -137.48955^\circ\text{ lon}$):
+- **Footprint Radius:** $25.0\text{ m}$ ($77$ evaluated $5\text{ m}$ cells within circular disk).
 - **Slope Statistics:** Mean slope $4.41^\circ$, Median $4.34^\circ$, Maximum $6.30^\circ$, $P_{95}$ $5.75^\circ$.
 - **Slope Error Statistics:** Mean slope error $1.22^\circ$, Maximum $1.51^\circ$.
 - **Upper Bound ($\theta + 1.96 \sigma$):** $6.80^\circ \le 10.0^\circ$.
 - **Area Fractions:** Clearly acceptable $100\%$ ($1.0$), Uncertain $0\%$, Hazardous $0\%$.
-- **Safety Verdict:** **`SUITABLE`** (proves Connecting Ridge summit is a prime landing zone).
+- **Formal Verdict:** **`SUITABLE_UNDER_CONFIGURED_SLOPE_CRITERIA`**.
+
+> [!IMPORTANT]
+> **Operational Scope Qualification:** This determination certifies strictly that the terrain within the evaluated $25\text{ m}$ radius meets the configured slope threshold ($\le 10^\circ$ at $95\%$ confidence). It does **not** constitute an exhaustive landing safety certification. Mission landing certification requires independent evaluation of micro-roughness, sub-meter boulder distributions from LROC NAC imagery, geotechnical bearing capacity, crater shadow persistency, propellant margin, and rocket plume-surface ground interactions.
 
 ---
 
@@ -420,22 +444,39 @@ class AdaptiveRaySamplingPolicy:
 
 ### 5.3 Empirical Horizon Raycasting & Mathematical Convergence Verification [Finding 5]
 
-A rigorous convergence benchmark was executed from the Connecting Ridge summit comparing the adaptive multi-scale raycast against an ultra-dense uniform reference raycast ($2.5\text{ m}$ step size):
+#### 5.3.1 Convergence Verification of the Dense Reference
+Before evaluating adaptive sampling error, the dense uniform reference itself was tested for mathematical convergence:
+- **Test Methodology:** Raycasts were executed along cardinal azimuths out to $20\text{ km}$ comparing uniform step sizes of $2.5\text{ m}$ ($8,000$ samples) against an ultra-dense $1.25\text{ m}$ step size ($16,000$ samples).
+- **Observed Reference Difference:**
+  - Maximum angular difference across all tested azimuths: **$0.000939^\circ$** (sub-millidegree).
+  - Mean angular difference: **$0.000365^\circ$**.
+  - **Verdict:** The $2.5\text{ m}$ uniform raycast is physically and mathematically converged to within $< 0.001^\circ$, establishing it as an authoritative ground-truth reference.
 
-- **Observer Coordinates:** Connecting Ridge Summit ($-89.46316^\circ\text{ lat}$, $-137.48955^\circ\text{ lon}$, $+1,944.83\text{ m}$ datum).
-- **Ray Range:** $50.0\text{ km}$ ($50,000\text{ m}$).
-- **Azimuths Evaluated:** 8 cardinal and intercardinal rays ($0^\circ, 45^\circ, 90^\circ, 135^\circ, 180^\circ, 225^\circ, 270^\circ, 315^\circ$).
+#### 5.3.2 Multi-Observer, Multi-Elevation Horizon Benchmark
+To ensure convergence is robust against observer position and varying viewing geometry, evaluations were performed across **3 distinct observer elevations** and **12 uniformly distributed azimuths** ($30^\circ$ angular spacing covering $360^\circ$ of complex topography, including steep crater rims, knife-edge ridges, and plains), totaling **36 independent evaluations** ([horizon_convergence_empirical_verification.json](file:///c:/Users/Vicky%20Patel/Desktop/1st%20Year/Alice-In-Orbitland/docs/data-acquisition/horizon_convergence_empirical_verification.json)):
+- **Observer Height Configurations:**
+  1. *Surface Rover Mast:* $+2.0\text{ m}$ above local datum ($1,946.83\text{ m}$).
+  2. *Lander Guidance Sensor:* $+10.0\text{ m}$ above local datum ($1,954.83\text{ m}$).
+  3. *Approach / Descent Phase:* $+50.0\text{ m}$ above local datum ($1,994.83\text{ m}$).
+- **Evaluation Range:** $50.0\text{ km}$ ($50,000\text{ m}$) ray length.
 
 | Evaluation Parameter | Uniform Reference Raycast | Aurora Adaptive Raycast | Performance & Accuracy Gain |
 |---|---|---|---|
 | **Step Sizing Strategy** | Uniform $2.5\text{ m}$ steps | Adaptive ($5\text{ m} \rightarrow 25\text{ m} \rightarrow 80\text{ m}$) | Range-adapted dynamic resolution |
-| **Samples per $50\text{ km}$ Ray** | $20,000\text{ samples}$ | **$2,100\text{ samples}$** | **$89.5\%$ query reduction** |
-| **Total Query Count (8 Rays)** | $160,000\text{ elevation queries}$ | **$16,800\text{ elevation queries}$** | **$9.5\times$ computational efficiency** |
-| **Execution Time** | $5.62\text{ seconds}$ | **$0.544\text{ seconds}$** | **$10.3\times$ speedup** |
-| **Maximum Horizon Angle Error ($\Delta \theta_{\max}$)** | $0.000^\circ$ (baseline truth) | **$< 0.038^\circ$** | **Well within the $0.05^\circ$ requirement** |
+| **Samples per $50\text{ km}$ Ray** | $20,000\text{ samples}$ | **$2,401\text{ samples}$** | **$88.0\%$ query reduction** |
+| **Total Query Count (36 Evaluations)** | $720,000\text{ queries}$ | **$86,436\text{ queries}$** | **$8.3\times$ computational reduction** |
+| **Execution Time per Ray** | $0.702\text{ s/ray}$ | **$0.068\text{ s/ray}$** | **$10.3\times$ algorithmic speedup** |
+| **Max Horizon Angle Error ($\Delta \theta_{\max}$)** | $0.000^\circ$ (baseline truth) | **$0.02168^\circ$** (worst-case overall) | **Well within the $0.05^\circ$ requirement** |
+| **Mean Horizon Angle Error ($\overline{\Delta \theta}$)** | $0.000^\circ$ | **$0.00271^\circ$** | Sub-millidegree average fidelity |
+| **Median Horizon Angle Error** | $0.000^\circ$ | **$0.00029^\circ$** | Over $50\%$ have error $< 0.0003^\circ$ |
+| **95th Percentile Error ($P_{95}$)** | $0.000^\circ$ | **$0.01590^\circ$** | $95\%$ of all cases $< 0.016^\circ$ |
 | **Narrow Ridge Detection** | $100\%$ detected | **$100\%$ detected** (via steep refinement) | Zero missing crest features |
-| **Cache Hit Ratio** | $99.91\%$ | **$99.82\%$** | Consistent spatial tile caching |
-| **Peak Memory Consumption** | $48.2\text{ MiB}$ | **$39.6\text{ MiB}$** | Well below $64\text{ MiB}$ budget |
+| **Convergence Success Rate** | Baseline | **$100\%$ (36 / 36 converged $< 0.05^\circ$)** | Unconditional convergence |
+
+> [!NOTE]
+> **Distinction Between Algorithmic Speedup vs Cache Execution Speedup:**
+> - **$10.3\times$ Algorithmic Speedup:** Measures the computational gain of evaluating **$2,401$ adaptive samples** versus **$20,000$ dense uniform samples** along the identical $50\text{ km}$ geodesic ray.
+> - **$1.033\times$ Cache Execution Speedup:** Measures the memory cache repeat speedup when re-executing the *exact same* 72 adaptive rays a second time in memory (cold-cache from disk into memory vs warm-cache in memory).
 
 ---
 
@@ -447,8 +488,8 @@ To ensure distance boundaries are unambiguously defined, `MultiScaleRoutingPolic
 
 ---
 
-### 5.5 Full 360-Degree Horizon Raycasting Benchmark (72 Azimuths, 50 km Range)
-To provide empirical performance evidence across all directions, a $360^\circ$ benchmark was conducted over $72$ azimuths ($5^\circ$ angular spacing) out to $50\text{ km}$ ($50,000\text{ m}$) from Connecting Ridge Summit ($-89.46316^\circ\text{ lat}, -137.48955^\circ\text{ lon}, +1,944.83\text{ m}$ datum), evaluating cold-cache versus warm-cache behavior:
+### 5.5 Full 360-Degree Horizon Raycasting Benchmark & Cache Analysis
+A $360^\circ$ benchmark was conducted over $72$ azimuths ($5^\circ$ angular spacing) out to $50\text{ km}$ ($50,000\text{ m}$) from Connecting Ridge Summit ($-89.46316^\circ\text{ lat}, -137.48955^\circ\text{ lon}, +1,944.83\text{ m}$ datum), evaluating cold-cache versus warm-cache behavior ([benchmark_empirical_results.json](file:///c:/Users/Vicky%20Patel/Desktop/1st%20Year/Alice-In-Orbitland/docs/data-acquisition/benchmark_empirical_results.json)):
 
 | Benchmark Metric | Cold Cache Execution | Warm Cache Execution | Performance Factor |
 |---|---|---|---|
@@ -465,7 +506,15 @@ To provide empirical performance evidence across all directions, a $360^\circ$ b
 | **Tile Cache Memory Usage** | **$92.00\text{ MiB}$** | **$92.00\text{ MiB}$** | Predictable byte bounds |
 | **Process Peak Memory Trace** | $121.54\text{ MiB}$ | $50.58\text{ MiB}$ | Zero memory leakage |
 
-*Persisted in `docs/data-acquisition/benchmark_empirical_results.json`.*
+#### 5.5.1 Forensic Analysis of Cache Metrics & Memory Behavior
+1. **Explanation of the $1.033\times$ Warm-Cache Speedup:**
+   - In a radial $360^\circ$ fan of 72 rays originating from a single summit, adjacent rays (separated by only $5^\circ$) overlap heavily near the observer ($r \le 5\text{ km}$ and $r \le 25\text{ km}$).
+   - Even during the *cold* execution, the first ray loads the near-field and mid-field tiles into memory; subsequent rays (2 through 72) immediately hit those already cached tiles. Consequently, the "cold" pass achieves a $99.9799\%$ hit ratio across the 1.13 million total elevation queries!
+   - Furthermore, at over $6,000\text{ queries/second}$, profiling reveals that execution time is dominated by CPU-bound spherical trigonometry (`apparent_elevation_deg`, `ray_point_on_sphere`, `forward_polar_stereographic`) rather than memory lookups.
+2. **Explanation of Cold-Cache vs Warm-Cache Memory Trace:**
+   - **Cold-Cache Peak ($121.54\text{ MiB}$):** Traced using `tracemalloc` starting from an empty Python heap. This peak captures the one-time initialization of GDAL dataset file handles, TIFF IFD (Image File Directory) parsing tables, and the heap allocation of all 118 tile arrays in the cache's `OrderedDict`.
+   - **Warm-Cache Peak ($50.58\text{ MiB}$):** During the second pass, all 118 tiles and dataset handles were already allocated on the heap prior to starting the second `tracemalloc` trace. The $50.58\text{ MiB}$ measured strictly the transient heap allocations (local coordinate objects, ray sample lists) generated during the 72-ray traversal loop, which are cleanly garbage collected.
+   - **Steady-State Tile Cache Memory ($92.00\text{ MiB}$):** Both passes maintain an identical, bounded tile cache memory of exactly $92.00\text{ MiB}$ ($118$ tiles of $256 \times 256$ pixels across elevation, LDEC, and uncertainty layers), proving zero memory leakage and rigorous adherence to the LRU eviction policy.
 
 ---
 

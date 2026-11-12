@@ -31,7 +31,8 @@ class SlopeSafetyClassification(str, Enum):
 class FootprintSafetyDetermination(str, Enum):
     """Overall safety verdict for an entire landing footprint area."""
 
-    SUITABLE = "SUITABLE"
+    SUITABLE_UNDER_CONFIGURED_SLOPE_CRITERIA = "SUITABLE_UNDER_CONFIGURED_SLOPE_CRITERIA"
+    SUITABLE = "SUITABLE_UNDER_CONFIGURED_SLOPE_CRITERIA"
     MARGINAL_UNCERTAIN = "MARGINAL_UNCERTAIN"
     UNACCEPTABLE_HAZARDOUS = "UNACCEPTABLE_HAZARDOUS"
 
