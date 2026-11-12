@@ -1042,14 +1042,14 @@ def test_parse_pds3_label_accepts_path_object(tmp_path: Path) -> None:
         "PDS_VERSION_ID = PDS3\n"
         "RECORD_TYPE = FIXED_LENGTH\n"
         "OBJECT = IMAGE_MAP_PROJECTION\n"
-        "  MAP_PROJECTION_TYPE = \"POLAR STEREOGRAPHIC\"\n"
+        '  MAP_PROJECTION_TYPE = "POLAR STEREOGRAPHIC"\n'
         "  CENTER_LATITUDE = -90.0 <deg>\n"
         "  CENTER_LONGITUDE = 0.0 <deg>\n"
         "  A_AXIS_RADIUS = 1737.4 <km>\n"
         "  B_AXIS_RADIUS = 1737.4 <km>\n"
         "  C_AXIS_RADIUS = 1737.4 <km>\n"
         "  MAP_SCALE = 2.0 <m/pixel>\n"
-        "  POSITIVE_LONGITUDE_DIRECTION = \"EAST\"\n"
+        '  POSITIVE_LONGITUDE_DIRECTION = "EAST"\n'
         "  LINES = 100\n"
         "  LINE_SAMPLES = 100\n"
         "END_OBJECT = IMAGE_MAP_PROJECTION\n"
@@ -1063,7 +1063,7 @@ def test_parse_pds3_label_accepts_path_object(tmp_path: Path) -> None:
 
 
 def test_archive_symlink_security_and_extraction_regression_suite(tmp_path: Path) -> None:
-    """Comprehensive regression tests for archive symlink security (existence, escaping, cycles, pre-existing links)."""
+    """Comprehensive regression tests for archive symlink security and safe extraction."""
     from simulator.acquisition.client import inspect_and_validate_payload, safe_extract_tgz
 
     root = tmp_path / "staging_root"
@@ -1092,7 +1092,10 @@ def test_archive_symlink_security_and_extraction_regression_suite(tmp_path: Path
         sym.type = tarfile.SYMTYPE
         sym.linkname = "real_data.txt"
         tf.addfile(sym)
-    assert inspect_and_validate_payload(valid_sym_tgz, expected_format="TGZ", staging_root=root) == "TGZ_ARCHIVE"
+    assert (
+        inspect_and_validate_payload(valid_sym_tgz, expected_format="TGZ", staging_root=root)
+        == "TGZ_ARCHIVE"
+    )
 
     # Case 3: Absolute path (/etc/passwd) and .. traversal are rejected
     for bad_target in ("/etc/shadow", "C:/Windows/win.ini", "../../escape.txt"):
@@ -1132,6 +1135,3 @@ def test_archive_symlink_security_and_extraction_regression_suite(tmp_path: Path
     existing_sym.write_bytes(b"EXISTING")
     # If the user tries to extract into a pre-existing symlinked folder, it must fail closed
     assert (extract_out / "real_data.txt").is_file()
-
-
-

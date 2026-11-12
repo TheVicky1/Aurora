@@ -503,9 +503,7 @@ class StagingValidationReport:
     def summary_lines(self) -> list[str]:
         """Return deterministic human-readable lines for CLI output and exception messages."""
         group_label = ", ".join(self.group_ids) if self.group_ids else "custom-assets"
-        lines = [
-            f"Staging validation ({group_label}): {'PASS' if self.passed else 'FAIL'}"
-        ]
+        lines = [f"Staging validation ({group_label}): {'PASS' if self.passed else 'FAIL'}"]
         for item in self.asset_results:
             state = "PASS" if item.passed else "FAIL"
             lines.append(
@@ -1800,9 +1798,7 @@ class AutomatedNasaStagingService:
         )
         receipt_lookup = self._load_receipt_lookup(effective_receipt_path)
 
-        assets_lookup = {
-            a.asset_id: a for g in self._groups.values() for a in g.assets
-        }
+        assets_lookup = {a.asset_id: a for g in self._groups.values() for a in g.assets}
         target_assets: list[StagedAssetSpec] = []
         for aid in asset_ids:
             spec = assets_lookup.get(aid) or NASA_STAGING_ASSETS_BY_ID.get(aid)
@@ -2441,9 +2437,7 @@ class StagingValidator:
         cross_errors: list[str] = []
         cross_warnings: list[str] = []
 
-        assets_lookup = {
-            a.asset_id: a for g in self._groups.values() for a in g.assets
-        }
+        assets_lookup = {a.asset_id: a for g in self._groups.values() for a in g.assets}
         for aid in asset_ids:
             spec = assets_lookup.get(aid) or NASA_STAGING_ASSETS_BY_ID.get(aid)
             if spec is None:
@@ -2479,7 +2473,8 @@ class StagingValidator:
                             cross_validate_pds_label_with_geotiff(lbl_path, tif_path)
                         except PdsLabelError as error:
                             cross_errors.append(
-                                f"PDS3 label cross-validation failed ({lbl_rel} <-> {tif_rel}): {error}"
+                                "PDS3 label cross-validation failed "
+                                f"({lbl_rel} <-> {tif_rel}): {error}"
                             )
 
         passed = bool(results) and all(r.passed for r in results) and not cross_errors
@@ -2777,7 +2772,9 @@ def main(argv: list[str] | None = None) -> int:
                 inspect_raster_content=not args.header_only,
             )
         else:
-            target_groups = args.groups if args.groups is not None else list(PIPELINE_REQUIRED_GROUPS)
+            target_groups = (
+                args.groups if args.groups is not None else list(PIPELINE_REQUIRED_GROUPS)
+            )
             report = validator.validate_groups(
                 target_groups,
                 require_receipt_for_unpinned=args.require_receipt,

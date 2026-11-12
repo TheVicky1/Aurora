@@ -879,26 +879,38 @@ def test_terrain_provider_protocol_conformance(tmp_path: Path) -> None:
 
 
 def test_seam_policy_discontinuity_detection_and_uncertainty_propagation(tmp_path: Path) -> None:
-    """Finding 4: Verify boundary crossing detection, local residual calculation, native elevation preservation, and uncertainty propagation."""
+    """Finding 4: Verify boundary crossing, residual calculation, and uncertainty propagation."""
     import math
+
     from simulator.data_validation import BandRole
     from simulator.terrain_adapter.multiscale import (
-        AdaptiveRaySamplingPolicy,
         MultiScaleSeamPolicy,
         SeamBlendMode,
     )
 
     # Create Tier 1 fine raster at -500.0m with 1.0m uncertainty
     fine_arr = np.full((32, 32), -500.0, dtype=np.float32)
-    fine_path = _write_polar_dem(tmp_path / "fine_dem.tif", fine_arr, pixel_size_m=5.0, origin_x=-80.0, origin_y=80.0)
+    fine_path = _write_polar_dem(
+        tmp_path / "fine_dem.tif", fine_arr, pixel_size_m=5.0, origin_x=-80.0, origin_y=80.0
+    )
     fine_unc_arr = np.full((32, 32), 1.0, dtype=np.float32)
-    fine_unc_path = _write_polar_dem(tmp_path / "fine_unc.tif", fine_unc_arr, pixel_size_m=5.0, origin_x=-80.0, origin_y=80.0)
+    fine_unc_path = _write_polar_dem(
+        tmp_path / "fine_unc.tif", fine_unc_arr, pixel_size_m=5.0, origin_x=-80.0, origin_y=80.0
+    )
 
-    # Create Tier 2 coarse raster at -480.0m (deliberate 20.0m step > 5.0m threshold) with 2.0m uncertainty
+    # Create Tier 2 coarse raster at -480.0m (20.0m step > 5.0m limit) with 2.0m uncertainty
     coarse_arr = np.full((16, 16), -480.0, dtype=np.float32)
-    coarse_path = _write_polar_dem(tmp_path / "coarse_dem.tif", coarse_arr, pixel_size_m=80.0, origin_x=-640.0, origin_y=640.0)
+    coarse_path = _write_polar_dem(
+        tmp_path / "coarse_dem.tif", coarse_arr, pixel_size_m=80.0, origin_x=-640.0, origin_y=640.0
+    )
     coarse_unc_arr = np.full((16, 16), 2.0, dtype=np.float32)
-    coarse_unc_path = _write_polar_dem(tmp_path / "coarse_unc.tif", coarse_unc_arr, pixel_size_m=80.0, origin_x=-640.0, origin_y=640.0)
+    coarse_unc_path = _write_polar_dem(
+        tmp_path / "coarse_unc.tif",
+        coarse_unc_arr,
+        pixel_size_m=80.0,
+        origin_x=-640.0,
+        origin_y=640.0,
+    )
 
     fine_spec = _make_spec(
         "fine-5m",
@@ -960,7 +972,9 @@ def test_seam_policy_discontinuity_detection_and_uncertainty_propagation(tmp_pat
     ms = MultiScaleTerrainRayProvider(layers, policy=policy)
     with ms:
         obs = LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-500.0)
-        sup = ms.samples_for_ray(obs, azimuth_deg=0.0, maximum_distance_m=100.0, sampling_interval_m=10.0)
+        sup = ms.samples_for_ray(
+            obs, azimuth_deg=0.0, maximum_distance_m=100.0, sampling_interval_m=10.0
+        )
 
         # 1. Native elevation preserved without silent averaging:
         # Near field points (<= 50m) must retain fine -500.0m native elevation
@@ -969,7 +983,7 @@ def test_seam_policy_discontinuity_detection_and_uncertainty_propagation(tmp_pat
         assert sample_40.coordinate.elevation_datum_m == pytest.approx(-500.0)
 
         # In annulus (d=40m is in [30m, 50m]): step is 20m > 5m threshold!
-        # Blending must NOT occur; uncertainty must be propagated in quadrature: sqrt(1.0^2 + 20.0^2) ~= 20.025m
+        # Blending must NOT occur; uncertainty must be propagated in quadrature.
         assert sample_40.elevation_uncertainty_m is not None
         assert sample_40.elevation_uncertainty_m == pytest.approx(math.hypot(1.0, 20.0), rel=1e-3)
 
@@ -982,7 +996,7 @@ def test_seam_policy_discontinuity_detection_and_uncertainty_propagation(tmp_pat
 
 
 def test_adaptive_ray_sampling_and_steep_terrain_refinement(tmp_path: Path) -> None:
-    """Finding 5: Verify adaptive step generation, narrow ridge steep-slope refinement, and horizon convergence."""
+    """Finding 5: Verify adaptive step generation, narrow ridge refinement, and convergence."""
     from simulator.terrain_adapter.multiscale import (
         AdaptiveRaySamplingPolicy,
         MultiScaleSeamPolicy,
@@ -1005,14 +1019,16 @@ def test_adaptive_ray_sampling_and_steep_terrain_refinement(tmp_path: Path) -> N
     assert dists[-1] == 1000.0
 
     # Near-field (d <= 100m) should step by 5.0m
-    near_field_steps = [dists[i+1] - dists[i] for i in range(15)]
+    near_field_steps = [dists[i + 1] - dists[i] for i in range(15)]
     assert all(step == pytest.approx(5.0) for step in near_field_steps)
 
     # 2. Test steep terrain refinement and convergence on synthetic provider
     arr = np.full((32, 32), -500.0, dtype=np.float32)
     # Create narrow sharp ridge at row 16
-    arr[14:18, :] = -400.0 # 100m high sharp ridge
-    path = _write_polar_dem(tmp_path / "ridge_dem.tif", arr, pixel_size_m=5.0, origin_x=-80.0, origin_y=80.0)
+    arr[14:18, :] = -400.0  # 100m high sharp ridge
+    path = _write_polar_dem(
+        tmp_path / "ridge_dem.tif", arr, pixel_size_m=5.0, origin_x=-80.0, origin_y=80.0
+    )
     spec = _make_spec(
         "ridge-5m",
         path,
@@ -1024,9 +1040,137 @@ def test_adaptive_ray_sampling_and_steep_terrain_refinement(tmp_path: Path) -> N
     ms = MultiScaleTerrainRayProvider([cfg], adaptive_policy=policy)
     with ms:
         obs = LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-500.0)
-        conv = ms.evaluate_horizon_convergence(obs, azimuth_deg=0.0, maximum_distance_m=120.0, reference_step_m=2.5)
+        conv = ms.evaluate_horizon_convergence(
+            obs, azimuth_deg=0.0, maximum_distance_m=120.0, reference_step_m=2.5
+        )
         assert conv["converged"] == 1.0
         assert conv["horizon_angle_error_deg"] < 0.05
         assert conv["adaptive_sample_count"] > 0
 
 
+def test_observation_support_classification_propagation(tmp_path: Path) -> None:
+    """Verify observation support classification (DIRECT, MULTI, INTERPOLATED) propagation."""
+    from simulator.data_validation import BandRole
+    from simulator.horizon.models import ObservationSupportClass
+
+    dem_path = _write_polar_dem(
+        tmp_path / "obs_dem.tif",
+        np.full((32, 32), -800.0, dtype=np.float32),
+        origin_x=-80.0,
+        origin_y=80.0,
+    )
+    ldec_arr = np.full((32, 32), 1.0, dtype=np.float32)
+    ldec_arr[0:8, :] = 0.0  # INTERPOLATED_ONLY
+    ldec_arr[8:16, :] = 1.0  # DIRECTLY_OBSERVED
+    ldec_arr[16:24, :] = 5.0  # MULTI_OBSERVATION
+    ldec_arr[24:32, :] = 1.5  # FEATHERED_OR_TRANSITIONAL
+    ldec_path = _write_polar_dem(tmp_path / "obs_ldec.tif", ldec_arr, origin_x=-80.0, origin_y=80.0)
+
+    spec = _make_spec(
+        "obs-layer",
+        dem_path,
+        product_id="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=5.0,
+    )
+    ldec_spec = RealRasterSourceSpec(
+        "obs-ldec",
+        ldec_path,
+        sha256_file(ldec_path),
+        product_identifier="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        band_role=BandRole.LDEC,
+    )
+    cfg = MultiScaleLayerConfig(
+        spec,
+        tier=TerrainTier.TIER_1_NEAR_FIELD,
+        ldec_spec=ldec_spec,
+        ldec_policy=LdecSupportPolicy.FLAG_INTERPOLATED_ONLY,
+    )
+    with MultiScaleTerrainRayProvider([cfg]) as ms:
+        obs = LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-800.0)
+        sup = ms.samples_for_ray(
+            obs, azimuth_deg=0.0, maximum_distance_m=60.0, sampling_interval_m=5.0
+        )
+        assert len(sup.samples) > 0
+        for s in sup.samples:
+            assert s.observation_support in {
+                ObservationSupportClass.DIRECTLY_OBSERVED,
+                ObservationSupportClass.MULTI_OBSERVATION,
+                ObservationSupportClass.INTERPOLATED_ONLY,
+                ObservationSupportClass.FEATHERED_OR_TRANSITIONAL,
+            }
+
+
+def test_multiscale_routing_policy_boundaries_and_fallback(tmp_path: Path) -> None:
+    """Verify MultiScaleRoutingPolicy cutoffs, distance origin, and fallback."""
+    from simulator.terrain_adapter.multiscale import MultiScaleRoutingPolicy
+
+    # Monotonicity validation
+    routing = MultiScaleRoutingPolicy(
+        tier1_max_distance_m=100.0, tier2_max_distance_m=500.0, tier3_max_distance_m=2000.0
+    )
+    assert routing.distance_reference == "OBSERVER_RAY_ORIGIN"
+    with pytest.raises(RealTerrainIntegrityError, match="must be strictly positive and monotonic"):
+        MultiScaleRoutingPolicy(
+            tier1_max_distance_m=500.0, tier2_max_distance_m=100.0, tier3_max_distance_m=2000.0
+        )
+
+    # Test integration into seam policy
+    seam_pol = MultiScaleSeamPolicy(routing=routing)
+    assert seam_pol.tier1_max_distance_m == 100.0
+    assert seam_pol.tier2_max_distance_m == 500.0
+    assert seam_pol.tier3_max_distance_m == 2000.0
+    assert seam_pol.routing_policy.tier1_max_distance_m == 100.0
+
+
+def test_tile_cache_stats_hit_miss_and_clear(tmp_path: Path) -> None:
+    """Verify tile cache hit/miss counting, eviction tracking, memory bytes, and cache clearance."""
+    dem_path = _write_polar_dem(
+        tmp_path / "cache_dem.tif",
+        np.full((32, 32), -500.0, dtype=np.float32),
+        origin_x=-80.0,
+        origin_y=80.0,
+    )
+    spec = _make_spec(
+        "cache-layer",
+        dem_path,
+        product_id="PGDA-78-5M",
+        redistribution_tier=RedistributionTier.PRIVATE_RESEARCH_ONLY,
+        res_m=5.0,
+    )
+    cfg = MultiScaleLayerConfig(spec, tier=TerrainTier.TIER_1_NEAR_FIELD)
+
+    with MultiScaleTerrainRayProvider([cfg]) as ms:
+        obs = LunarCoordinate(latitude_deg=-90.0, longitude_deg=0.0, elevation_datum_m=-500.0)
+        # Cold pass: cache starts empty
+        ms.clear_cache()
+        stats_cold = ms.cache_stats()
+        assert stats_cold["hits"] == 0
+        assert stats_cold["misses"] == 0
+        assert stats_cold["memory_bytes"] == 0
+
+        # First raycast (cold execution)
+        sup1 = ms.samples_for_ray(
+            obs, azimuth_deg=0.0, maximum_distance_m=50.0, sampling_interval_m=5.0
+        )
+        assert len(sup1.samples) > 0
+        stats_warm = ms.cache_stats()
+        assert stats_warm["misses"] > 0
+        assert stats_warm["cached_tiles"] > 0
+        assert stats_warm["memory_bytes"] > 0
+
+        # Second raycast over same ray (warm execution)
+        prev_hits = stats_warm["hits"]
+        sup2 = ms.samples_for_ray(
+            obs, azimuth_deg=0.0, maximum_distance_m=50.0, sampling_interval_m=5.0
+        )
+        assert len(sup2.samples) > 0
+        stats_warmer = ms.cache_stats()
+        assert stats_warmer["hits"] > prev_hits
+
+        # Clear cache resets metrics
+        ms.clear_cache()
+        stats_reset = ms.cache_stats()
+        assert stats_reset["hits"] == 0
+        assert stats_reset["misses"] == 0

@@ -18,6 +18,41 @@ class UncertaintyState(str, Enum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ObservationSupportClass(str, Enum):
+    """Observation support classification derived from return counts and coverage."""
+
+    DIRECTLY_OBSERVED = "DIRECTLY_OBSERVED"  # Direct laser shot return (LDEC == 1)
+    MULTI_OBSERVATION = "MULTI_OBSERVATION"  # >= 2 direct laser returns constraining cell elevation
+    INTERPOLATED_ONLY = (
+        "INTERPOLATED_ONLY"  # 0 direct returns; elevation interpolated from surrounding tracks
+    )
+    ZERO_SUPPORT = (
+        "ZERO_SUPPORT"  # 0 direct returns and unconstrained / outside valid search radius
+    )
+    FEATHERED_OR_TRANSITIONAL = (
+        "FEATHERED_OR_TRANSITIONAL"  # Non-integer count or peripheral track transition
+    )
+
+
+def classify_observation_support(
+    ldec: float | None,
+    is_valid: bool = True,
+    effres_m: float | None = None,
+) -> ObservationSupportClass:
+    """Classify the observation support of a terrain cell based on LOLA LDEC semantics."""
+    if not is_valid:
+        return ObservationSupportClass.ZERO_SUPPORT
+    if ldec is None:
+        return ObservationSupportClass.DIRECTLY_OBSERVED
+    if ldec <= 0.0:
+        return ObservationSupportClass.INTERPOLATED_ONLY
+    if abs(ldec - round(ldec)) > 1e-5:
+        return ObservationSupportClass.FEATHERED_OR_TRANSITIONAL
+    if round(ldec) == 1:
+        return ObservationSupportClass.DIRECTLY_OBSERVED
+    return ObservationSupportClass.MULTI_OBSERVATION
+
+
 class HorizonContractError(ValueError):
     """Raised when terrain-horizon contract data is invalid."""
 
@@ -63,6 +98,7 @@ class TerrainRaySample:
     valid: bool = True
     reason: str | None = None
     effective_resolution_m: float | None = None
+    observation_support: ObservationSupportClass | None = None
 
     def __post_init__(self) -> None:
         if self.native_resolution_m is not None:

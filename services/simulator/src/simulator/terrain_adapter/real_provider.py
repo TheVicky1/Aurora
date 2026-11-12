@@ -8,6 +8,7 @@ from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
 
 import numpy as np
 from rasterio.windows import Window
@@ -99,6 +100,7 @@ class _BaseIfdTileCache:
         self._lock = threading.RLock()
         self.hits = 0
         self.misses = 0
+        self.evictions = 0
 
     def _load_tile(self, tile_col: int, tile_row: int) -> tuple[int, int, np.ndarray]:
         """Decode one base-IFD tile, mask NoData in source dtype, and return read-only float64."""
@@ -132,8 +134,29 @@ class _BaseIfdTileCache:
                 self._tiles[key] = entry
                 if len(self._tiles) > self._max_tiles:
                     self._tiles.popitem(last=False)
+                    self.evictions += 1
         col0, row0, arr = entry
         return float(arr[row - row0, col - col0])
+
+    def memory_usage_bytes(self) -> int:
+        """Return total memory consumed by decoded tile arrays in bytes."""
+        with self._lock:
+            return sum(entry[2].nbytes for entry in self._tiles.values())
+
+    def stats(self) -> dict[str, Any]:
+        """Return snapshot of tile cache metrics."""
+        with self._lock:
+            total_queries = self.hits + self.misses
+            hit_ratio = (self.hits / total_queries) if total_queries > 0 else 0.0
+            return {
+                "hits": self.hits,
+                "misses": self.misses,
+                "evictions": self.evictions,
+                "cached_tiles": len(self._tiles),
+                "max_tiles": self._max_tiles,
+                "memory_bytes": sum(entry[2].nbytes for entry in self._tiles.values()),
+                "hit_ratio": hit_ratio,
+            }
 
     def clear(self) -> None:
         """Evict all decoded raster tiles from memory under lock."""
@@ -433,7 +456,7 @@ class RealRasterTerrainProvider:
         bounds: tuple[float, float, float, float] | None = None,
         resolution_m: float | None = None,
     ) -> Any:
-        """Return elevation sample or 2D windowed array within bounding box `(min_x, min_y, max_x, max_y)`."""
+        """Return elevation sample or array within bounding box `(min_x, min_y, max_x, max_y)`."""
         self._require_active()
         ds = self._session.dataset
         if bounds is None:
@@ -441,13 +464,18 @@ class RealRasterTerrainProvider:
         min_x, min_y, max_x, max_y = bounds
         transform = ds.transform
         inv_transform = ~transform
-        c_min, r_max = inv_transform * (min_x, min_y)
-        c_max, r_min = inv_transform * (max_x, max_y)
+        c_min, r_max = inv_transform @ (min_x, min_y)
+        c_max, r_min = inv_transform @ (max_x, max_y)
         col_start = max(0, min(ds.width - 1, int(math.floor(min(c_min, c_max)))))
         col_end = max(1, min(ds.width, int(math.ceil(max(c_min, c_max)))))
         row_start = max(0, min(ds.height - 1, int(math.floor(min(r_min, r_max)))))
         row_end = max(1, min(ds.height, int(math.ceil(max(r_min, r_max)))))
-        window = Window(col_start, row_start, max(1, col_end - col_start), max(1, row_end - row_start))
+        window = Window(
+            col_start,
+            row_start,
+            max(1, col_end - col_start),
+            max(1, row_end - row_start),
+        )
         return ds.read(1, window=window, masked=False)
 
     def get_uncertainty(
@@ -478,3 +506,16 @@ class RealRasterTerrainProvider:
             "dtypes": tuple(ds.dtypes),
             "transform": tuple(ds.transform[:6]),
         }
+
+    def cache_stats(self) -> dict[str, Any]:
+        """Return tile cache statistics (hits, misses, evictions, memory bytes)."""
+        self._require_active()
+        return self._cache.stats()
+
+    def clear_cache(self) -> None:
+        """Evict all cached tiles and reset query counters."""
+        self._require_active()
+        self._cache.clear()
+        self._cache.hits = 0
+        self._cache.misses = 0
+        self._cache.evictions = 0

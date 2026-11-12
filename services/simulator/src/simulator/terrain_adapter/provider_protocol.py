@@ -1,4 +1,4 @@
-"""Authoritative common terrain-provider protocol bridging synthetic, single-scale, and multi-scale lunar terrain."""
+"""Common terrain-provider protocol bridging synthetic, single-scale, and multi-scale terrain."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from simulator.horizon.models import TerrainRaySupport
 
 @runtime_checkable
 class TerrainProvider(Protocol):
-    """Authoritative common interface implemented by all single-scale and multi-scale terrain providers."""
+    """Common interface implemented by single-scale and multi-scale terrain providers."""
 
     @property
     def source_id(self) -> str:
@@ -23,7 +23,7 @@ class TerrainProvider(Protocol):
         ...
 
     def sample_lat_lon(self, latitude_deg: float, longitude_deg: float) -> Any:
-        """Sample point elevation and valid/NoData status at spherical lunar (lat, lon) coordinates."""
+        """Sample point elevation and validity status at spherical lunar (lat, lon) coordinates."""
         ...
 
     def sample_projected(self, x_m: float, y_m: float) -> Any:
@@ -45,7 +45,7 @@ class TerrainProvider(Protocol):
         bounds: tuple[float, float, float, float] | None = None,
         resolution_m: float | None = None,
     ) -> Any:
-        """Return elevation sample or array within bounding box `(min_x, min_y, max_x, max_y)` at given resolution."""
+        """Return elevation sample or array within bounding box `(min_x, min_y, max_x, max_y)`."""
         ...
 
     def get_uncertainty(
@@ -53,10 +53,9 @@ class TerrainProvider(Protocol):
         bounds: tuple[float, float, float, float] | None = None,
         resolution_m: float | None = None,
     ) -> Any:
-        """Return uncertainty/error estimates within bounding box if companion uncertainty raster is available."""
+        """Return uncertainty estimates within bounding box if uncertainty raster is available."""
         ...
 
     def get_metadata(self) -> dict[str, Any]:
         """Return standardized provenance, CRS, resolution, bounds, NoData, and layout metadata."""
         ...
-

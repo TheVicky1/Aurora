@@ -211,9 +211,6 @@ def inspect_and_validate_payload(
     target_filename: str | Path | None = None,
 ) -> str:
     """Verify binary signature, header format, and archive safety without blind execution."""
-    import gzip
-    import re
-    import tarfile
     import zipfile
 
     from simulator.acquisition.guards import validate_safe_archive_member
@@ -463,7 +460,7 @@ def inspect_and_validate_payload(
                             else link_target
                         )
                         if target_norm not in members_by_name:
-                            # Explicit exception for documented NASA PGDA-78 Site01_ROIs.tgz GMT anomaly
+                            # Explicit exception for documented NASA PGDA-78 Site01_ROIs.tgz anomaly
                             if (
                                 member_name == "Site01_ROIs.gmt"
                                 and link_target
@@ -472,8 +469,9 @@ def inspect_and_validate_payload(
                                 pass
                             else:
                                 raise AcquisitionGovernanceError(
-                                    f"Unsafe non-regular/link TGZ member rejected: symlink target '{link_target}' "
-                                    f"for '{member_name}' does not exist inside archive."
+                                    "Unsafe non-regular/link TGZ member rejected: "
+                                    f"symlink target '{link_target}' for '{member_name}' "
+                                    "does not exist inside archive."
                                 )
                         curr = member_name
                         visited: set[str] = set()
@@ -481,17 +479,21 @@ def inspect_and_validate_payload(
                         while curr in symlink_map:
                             if curr in visited:
                                 raise AcquisitionGovernanceError(
-                                    f"Unsafe non-regular/link TGZ member rejected: symlink cycle detected involving '{curr}'."
+                                    "Unsafe non-regular/link TGZ member rejected: "
+                                    f"symlink cycle detected involving '{curr}'."
                                 )
                             visited.add(curr)
                             chain_depth += 1
                             if chain_depth > 4:
                                 raise AcquisitionGovernanceError(
-                                    f"Unsafe non-regular/link TGZ member rejected: symlink chain exceeds limit for '{member_name}'."
+                                    "Unsafe non-regular/link TGZ member rejected: "
+                                    f"symlink chain exceeds limit for '{member_name}'."
                                 )
                             next_target = symlink_map[curr]
                             p = PurePosixPath(curr).parent
-                            curr = (p / next_target).as_posix() if p.as_posix() != "." else next_target
+                            curr = (
+                                (p / next_target).as_posix() if p.as_posix() != "." else next_target
+                            )
                 while True:
                     tail = gz_stream.read(65_536)
                     if not tail:
@@ -972,7 +974,7 @@ def safe_extract_tgz(
     allow_conditional_pgda_roi: bool = False,
     max_expanded_bytes: int = DEFAULT_MAX_ARCHIVE_EXPANDED_BYTES,
 ) -> list[Path]:
-    """Safely extract regular TGZ members without following symlinks into pre-existing filesystem paths."""
+    """Safely extract regular TGZ members without following symlinks into pre-existing paths."""
     destination_dir = destination_dir.resolve()
     destination_dir.mkdir(parents=True, exist_ok=True)
     extracted_paths: list[Path] = []
@@ -1016,9 +1018,7 @@ def safe_extract_tgz(
             for m, lt in symlink_entries:
                 member_parent = PurePosixPath(m.name).parent
                 target_norm = (
-                    (member_parent / lt).as_posix()
-                    if member_parent.as_posix() != "."
-                    else lt
+                    (member_parent / lt).as_posix() if member_parent.as_posix() != "." else lt
                 )
                 if target_norm not in members_by_name:
                     if (
@@ -1029,7 +1029,8 @@ def safe_extract_tgz(
                         pass
                     else:
                         raise AcquisitionGovernanceError(
-                            f"Unsafe non-regular/link TGZ member rejected: symlink target '{lt}' does not exist inside archive."
+                            "Unsafe non-regular/link TGZ member rejected: "
+                            f"symlink target '{lt}' does not exist inside archive."
                         )
                 curr = m.name
                 visited = set()
@@ -1037,13 +1038,15 @@ def safe_extract_tgz(
                 while curr in symlink_map:
                     if curr in visited:
                         raise AcquisitionGovernanceError(
-                            f"Unsafe non-regular/link TGZ member rejected: symlink cycle detected at '{curr}'."
+                            "Unsafe non-regular/link TGZ member rejected: "
+                            f"symlink cycle detected at '{curr}'."
                         )
                     visited.add(curr)
                     depth += 1
                     if depth > 4:
                         raise AcquisitionGovernanceError(
-                            f"Unsafe non-regular/link TGZ member rejected: symlink chain exceeds limit for '{m.name}'."
+                            "Unsafe non-regular/link TGZ member rejected: "
+                            f"symlink chain exceeds limit for '{m.name}'."
                         )
                     next_t = symlink_map[curr]
                     p = PurePosixPath(curr).parent
@@ -1058,7 +1061,8 @@ def safe_extract_tgz(
                     check_dir = check_dir / part
                     if check_dir.is_symlink():
                         raise AcquisitionGovernanceError(
-                            f"Refusing to extract into pre-existing symlinked directory: '{check_dir}'."
+                            "Refusing to extract into pre-existing symlinked directory: "
+                            f"'{check_dir}'."
                         )
                 if target_path.is_symlink():
                     raise AcquisitionGovernanceError(
@@ -1067,7 +1071,9 @@ def safe_extract_tgz(
                 target_path.parent.mkdir(parents=True, exist_ok=True)
                 src_fh = tf.extractfile(reg)
                 if src_fh is None:
-                    raise AcquisitionGovernanceError(f"Unable to extract regular member '{reg.name}'.")
+                    raise AcquisitionGovernanceError(
+                        f"Unable to extract regular member '{reg.name}'."
+                    )
                 with target_path.open("wb") as out_fh:
                     while True:
                         buf = src_fh.read(65_536)

@@ -49,8 +49,9 @@ def check_band_role_domain(
             if min_val < 0.0:
                 if min_val == -20000.0 and max_val <= 20000.0:
                     warnings.append(
-                        f"Signed mask DN domain [{min_val}, {max_val}] observed (PGDA PSR encoding); "
-                        "PDS3 scaling ((DN * 0.000025) + 0.5) converts to binary [0, 1]."
+                        f"Signed mask DN domain [{min_val}, {max_val}] observed "
+                        "(PGDA PSR encoding); PDS3 scaling ((DN * 0.000025) + 0.5) "
+                        "converts to binary [0, 1]."
                     )
                 else:
                     errors.append(f"Negative mask class ({min_val}) in MASK raster.")

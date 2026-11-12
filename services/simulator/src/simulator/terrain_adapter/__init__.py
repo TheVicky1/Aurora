@@ -5,6 +5,13 @@ from simulator.terrain_adapter.binding import (
     SyntheticRasterBinding,
     SyntheticRasterLease,
 )
+from simulator.terrain_adapter.landing_slope import (
+    FootprintSafetyDetermination,
+    LandingFootprintAssessment,
+    LandingSlopeAssessor,
+    LandingSlopeConfig,
+    SlopeSafetyClassification,
+)
 from simulator.terrain_adapter.multiscale import (
     EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS,
     NASA_LUNAR_PRODUCT_CATALOG,
@@ -12,6 +19,7 @@ from simulator.terrain_adapter.multiscale import (
     LdecSupportPolicy,
     MultiScaleHorizonApplicationService,
     MultiScaleLayerConfig,
+    MultiScaleRoutingPolicy,
     MultiScaleSeamPolicy,
     MultiScaleTerrainRayProvider,
     ProductCatalogRule,
@@ -72,9 +80,15 @@ __all__ = [
     "AdaptiveRaySamplingPolicy",
     "generate_adaptive_sample_distances",
     "EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS",
+    "FootprintSafetyDetermination",
+    "LandingFootprintAssessment",
+    "LandingSlopeAssessor",
+    "LandingSlopeConfig",
+    "SlopeSafetyClassification",
     "LdecSupportPolicy",
     "MultiScaleHorizonApplicationService",
     "MultiScaleLayerConfig",
+    "MultiScaleRoutingPolicy",
     "MultiScaleSeamPolicy",
     "MultiScaleTerrainRayProvider",
     "NASA_LUNAR_PRODUCT_CATALOG",
