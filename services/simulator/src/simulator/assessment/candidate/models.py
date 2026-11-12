@@ -91,22 +91,29 @@ class CandidateSite(StrictAssessmentModel):
             object.__setattr__(self, "scientific_version", self.version)
         elif self.version != self.scientific_version:
             object.__setattr__(self, "version", self.scientific_version)
-        if not self.scientific_fingerprint:
-            fp_payload = {
-                "lat": round(self.latitude_deg, 8),
-                "lon": round(self.longitude_deg, 8),
-                "frame": self.coordinate_frame,
-                "shape": self.footprint.shape.value,
-                "radius": self.footprint.radius_m,
-                "width": self.footprint.width_m,
-                "length": self.footprint.length_m,
-                "orientation": self.footprint.orientation_azimuth_deg,
-                "crs": self.footprint.crs,
-                "terrain_id": self.terrain_dataset_id,
-                "sim_ref": self.simulation_reference,
-            }
-            digest = hashlib.sha256(
-                json.dumps(fp_payload, sort_keys=True).encode("utf-8")
-            ).hexdigest()[:16]
-            object.__setattr__(self, "scientific_fingerprint", f"SCI-{digest}")
+        fp_payload = {
+            "lat": round(self.latitude_deg, 8),
+            "lon": round(self.longitude_deg, 8),
+            "fp_center_lat": round(self.footprint.center_latitude_deg, 8),
+            "fp_center_lon": round(self.footprint.center_longitude_deg, 8),
+            "frame": self.coordinate_frame,
+            "shape": self.footprint.shape.value,
+            "radius": self.footprint.radius_m,
+            "width": self.footprint.width_m,
+            "length": self.footprint.length_m,
+            "orientation": self.footprint.orientation_azimuth_deg,
+            "crs": self.footprint.crs,
+            "terrain_id": self.terrain_dataset_id,
+            "sim_ref": self.simulation_reference,
+        }
+        digest = hashlib.sha256(json.dumps(fp_payload, sort_keys=True).encode("utf-8")).hexdigest()[
+            :16
+        ]
+        canonical_fp = f"SCI-{digest}"
+        if self.scientific_fingerprint and self.scientific_fingerprint != canonical_fp:
+            raise ValueError(
+                f"Supplied scientific_fingerprint '{self.scientific_fingerprint}' "
+                f"does not match canonical fingerprint '{canonical_fp}' for scientific inputs."
+            )
+        object.__setattr__(self, "scientific_fingerprint", canonical_fp)
         return self

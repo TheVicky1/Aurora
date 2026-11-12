@@ -134,16 +134,16 @@ class SensitivityAnalyzer:
                     score += weight * crit_score
                 scores[entry.candidate_id] = round(score * 100.0, 3)
 
-            # Sort descending by recomputed score, tie-break by slope, illumination, then ID
+            # Sort descending by recomputed score, tie-break by slope,
+            # illumination, then ID (ascending)
             sorted_candidates = sorted(
                 evaluable_entries,
                 key=lambda e: (
-                    scores[e.candidate_id],
-                    e.criterion_scores.get(ScoringCriterionId.SLOPE, 0.0),
-                    e.criterion_scores.get(ScoringCriterionId.ILLUMINATION, 0.0),
+                    -scores[e.candidate_id],
+                    -e.criterion_scores.get(ScoringCriterionId.SLOPE, 0.0),
+                    -e.criterion_scores.get(ScoringCriterionId.ILLUMINATION, 0.0),
                     e.candidate_id,
                 ),
-                reverse=True,
             )
 
             sorted_ids = [e.candidate_id for e in sorted_candidates]

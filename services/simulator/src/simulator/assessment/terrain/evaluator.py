@@ -50,7 +50,8 @@ class FootprintTerrainEvaluator:
         cy = (height - 1) / 2.0
         cx = (width - 1) / 2.0
         y_indices, x_indices = np.indices((height, width))
-        dy_m = (y_indices - cy) * resolution_m
+        # Decreasing row indices (towards row 0 / North) are positive northward
+        dy_m = (cy - y_indices) * resolution_m
         dx_m = (x_indices - cx) * resolution_m
 
         if footprint.shape == FootprintShape.CIRCULAR:
@@ -69,11 +70,16 @@ class FootprintTerrainEvaluator:
             y_prime = dx_m * sin_az + dy_m * cos_az
             footprint_mask = (np.abs(x_prime) <= half_w) & (np.abs(y_prime) <= half_l)
 
-        total_cells = int(np.sum(footprint_mask))
-        if total_cells == 0:
+        # Expected nominal cell count for the full physical footprint
+        nominal_cell_count = max(1, int(round(footprint.area_m2 / (resolution_m**2))))
+        in_raster_cells = int(np.sum(footprint_mask))
+        if in_raster_cells == 0:
             # Fallback if footprint is smaller than 1 cell: evaluate center cell
             footprint_mask[int(round(cy)), int(round(cx))] = True
-            total_cells = 1
+            in_raster_cells = 1
+
+        # Denominator must account for the full footprint, including unobserved areas outside raster
+        total_cells = max(in_raster_cells, nominal_cell_count)
 
         # 2. Extract valid terrain cells (filter out NaN and NoData <= -9999.0)
         elev_fp = elevation_grid[footprint_mask]
@@ -118,7 +124,22 @@ class FootprintTerrainEvaluator:
         clean_slopes = valid_slopes[~np.isnan(valid_slopes)]
 
         if len(clean_slopes) == 0:
-            clean_slopes = np.array([0.0])
+            # Gradient could not be computed (e.g. isolated cell surrounded by NaNs).
+            # Slope data is completely unavailable; do not report false flat terrain.
+            return FootprintTerrainStatistics(
+                mean_slope_deg=0.0,
+                max_slope_deg=0.0,
+                p95_slope_deg=0.0,
+                p50_slope_deg=0.0,
+                fraction_below_slope_threshold=0.0,
+                mean_roughness_m=0.0,
+                max_roughness_m=0.0,
+                total_footprint_cells=total_cells,
+                valid_terrain_cells=0,
+                missing_terrain_cells=total_cells,
+                terrain_coverage_fraction=0.0,
+                vertical_uncertainty_m=vertical_uncertainty_m,
+            )
 
         mean_slope = float(np.mean(clean_slopes))
         max_slope = float(np.max(clean_slopes))

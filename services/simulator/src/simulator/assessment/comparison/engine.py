@@ -54,10 +54,18 @@ class MultiCandidateComparisonEngine:
                 comparison_notes=["No candidate assessments provided for comparison."],
             )
 
-        # Precondition checks: verify profile ID, name, version, and scoring model consistency
+        # Precondition checks: verify candidate uniqueness and profile/dataset consistency
         first_prov = assessments[0].provenance
+        seen_candidate_ids: set[str] = set()
         notes: list[str] = []
         for a in assessments:
+            if a.candidate_id in seen_candidate_ids:
+                raise ValueError(
+                    f"Duplicate candidate ID '{a.candidate_id}' in comparison set. "
+                    "Each candidate must have exactly one assessment."
+                )
+            seen_candidate_ids.add(a.candidate_id)
+
             if a.profile_name != mission_profile.name:
                 raise ValueError(
                     f"Profile name mismatch: '{a.candidate_id}' evaluated against "
@@ -72,6 +80,17 @@ class MultiCandidateComparisonEngine:
                 raise ValueError(
                     f"Profile version mismatch: '{a.candidate_id}' evaluated against "
                     f"v{a.provenance.mission_profile_version}, expected v{mission_profile.version}."
+                )
+            if (
+                a.provenance.mission_profile_fingerprint
+                and mission_profile.fingerprint
+                and a.provenance.mission_profile_fingerprint != mission_profile.fingerprint
+            ):
+                raise ValueError(
+                    f"Profile parameter mismatch: '{a.candidate_id}' evaluated under profile "
+                    f"fingerprint '{a.provenance.mission_profile_fingerprint}', expected "
+                    f"'{mission_profile.fingerprint}'. "
+                    "Parameter-inconsistent assessments cannot be compared."
                 )
             if a.provenance.scoring_model_version != first_prov.scoring_model_version:
                 raise ValueError(

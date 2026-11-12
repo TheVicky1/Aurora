@@ -90,6 +90,9 @@ class AssessmentProvenance(StrictAssessmentModel):
     )
     mission_profile_id: str
     mission_profile_version: int = Field(ge=1)
+    mission_profile_fingerprint: str = Field(
+        default="", description="Deterministic SHA-256 fingerprint of mission parameters."
+    )
     terrain_dataset_id: str
     terrain_crs: str
     simulation_reference_id: str | None = None
@@ -205,19 +208,23 @@ class CandidateAssessmentResult(StrictAssessmentModel):
     @model_validator(mode="after")
     def validate_outcome_and_score_consistency(self) -> CandidateAssessmentResult:
         """Enforce strict invariant: failed constraints cannot receive suitability scores."""
-        if self.outcome == AssessmentOutcome.UNSUITABLE and self.suitability_score is not None:
-            raise ValueError(
-                "An UNSUITABLE candidate cannot carry a suitability score. Hard constraints cannot "
-                "be overridden by weighted scores."
-            )
-        if (
-            self.outcome == AssessmentOutcome.INSUFFICIENT_DATA
-            and self.suitability_score is not None
-        ):
-            raise ValueError(
-                "An INSUFFICIENT_DATA candidate cannot carry a suitability score "
-                "without defensible evidence."
-            )
+        if self.suitability_score is not None:
+            if not self.hard_constraints_passed:
+                raise ValueError(
+                    "A candidate with failed hard constraints (hard_constraints_passed=False) "
+                    "cannot carry a suitability score. Hard constraints cannot be "
+                    "overridden by scores."
+                )
+            if not self.is_evaluable:
+                raise ValueError(
+                    "A non-evaluable candidate (is_evaluable=False) cannot carry "
+                    "a suitability score."
+                )
+            if self.outcome in (AssessmentOutcome.UNSUITABLE, AssessmentOutcome.INSUFFICIENT_DATA):
+                raise ValueError(
+                    f"A candidate with outcome '{self.outcome.value}' cannot carry "
+                    "a suitability score."
+                )
         return self
 
 

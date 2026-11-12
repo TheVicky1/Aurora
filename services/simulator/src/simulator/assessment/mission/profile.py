@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 
 from pydantic import Field, model_validator
@@ -78,18 +80,39 @@ class MissionProfile(StrictAssessmentModel):
     min_illumination_fraction: float = Field(default=0.60, ge=0.0, le=1.0)
     max_continuous_darkness_seconds: float = Field(default=86_400.0, ge=0.0)
 
-    # Mandatory data quality safeguards
+    # Mandatory data quality coverage safeguards
     min_terrain_coverage_fraction: float = Field(default=0.85, ge=0.0, le=1.0)
     min_illumination_coverage_fraction: float = Field(default=0.85, ge=0.0, le=1.0)
-    max_vertical_uncertainty_m: float | None = Field(default=None, gt=0.0)
-
-    # Operational time window
-    operational_start_utc: str | None = None
-    operational_end_utc: str | None = None
+    max_vertical_uncertainty_m: float | None = Field(
+        default=None,
+        gt=0.0,
+        description="Vertical uncertainty threshold used for continuous data confidence penalties.",
+    )
 
     # Scoring configuration
     weights: ScoringWeights = Field(default_factory=ScoringWeights)
     custom_constraints: tuple[MissionConstraint, ...] = Field(default_factory=tuple)
+
+    @property
+    def fingerprint(self) -> str:
+        """Deterministic SHA-256 fingerprint of effective mission parameters."""
+        payload = {
+            "profile_id": self.profile_id,
+            "version": self.version,
+            "max_slope_deg": self.max_slope_deg,
+            "max_roughness_m": self.max_roughness_m,
+            "min_illumination_fraction": self.min_illumination_fraction,
+            "max_continuous_darkness_seconds": self.max_continuous_darkness_seconds,
+            "min_terrain_coverage_fraction": self.min_terrain_coverage_fraction,
+            "min_illumination_coverage_fraction": self.min_illumination_coverage_fraction,
+            "max_vertical_uncertainty_m": self.max_vertical_uncertainty_m,
+            "slope_weight": self.weights.slope_weight,
+            "roughness_weight": self.weights.roughness_weight,
+            "illumination_weight": self.weights.illumination_weight,
+            "shadow_duration_weight": self.weights.shadow_duration_weight,
+            "data_confidence_weight": self.weights.data_confidence_weight,
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
     def build_effective_constraints(self) -> tuple[MissionConstraint, ...]:
         """Consolidate standard threshold parameters and custom constraints into a unified tuple."""

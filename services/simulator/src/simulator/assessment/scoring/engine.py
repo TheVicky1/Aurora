@@ -129,6 +129,27 @@ class SuitabilityScoringEngine:
                 f"Temporal coverage ({temporal_cov * 100:.1f}%) is below mandatory threshold "
                 f"({mission_profile.min_illumination_coverage_fraction * 100:.1f}%)."
             )
+        if illum_stats is not None:
+            has_spatial_map = any(
+                "Spatial shadow map evaluated" in note
+                for note in illum_stats.spatial_correspondence_notes
+            )
+            if has_spatial_map:
+                if not illum_stats.is_spatial_footprint_resolved:
+                    unknown_mandatory.append(
+                        "Spatial illumination footprint resolution failed: "
+                        + "; ".join(illum_stats.spatial_correspondence_notes)
+                    )
+                elif (
+                    illum_stats.spatial_footprint_coverage_fraction
+                    < mission_profile.min_illumination_coverage_fraction
+                ):
+                    unknown_mandatory.append(
+                        f"Spatial illumination footprint coverage "
+                        f"({illum_stats.spatial_footprint_coverage_fraction * 100:.1f}%) "
+                        f"is below mandatory threshold "
+                        f"({mission_profile.min_illumination_coverage_fraction * 100:.1f}%)."
+                    )
 
         # 2. Determine Stage 1 Outcome
         if len(failed_mandatory) > 0:
@@ -301,6 +322,7 @@ class SuitabilityScoringEngine:
             candidate_fingerprint=candidate.scientific_fingerprint,
             mission_profile_id=mission_profile.profile_id,
             mission_profile_version=mission_profile.version,
+            mission_profile_fingerprint=mission_profile.fingerprint,
             terrain_dataset_id=candidate.terrain_dataset_id,
             terrain_crs=candidate.footprint.crs,
             simulation_reference_id=candidate.simulation_reference,

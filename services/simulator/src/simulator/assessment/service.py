@@ -25,7 +25,11 @@ from simulator.assessment.illumination.evaluator import FootprintIlluminationEva
 from simulator.assessment.mission.profile import MissionProfile
 from simulator.assessment.scoring.engine import SuitabilityScoringEngine
 from simulator.assessment.terrain.evaluator import FootprintTerrainEvaluator
-from simulator.simulation.contracts import G6HandoffBundle, TemporalIlluminationResult
+from simulator.simulation.contracts import (
+    G6HandoffBundle,
+    SpatialShadowMapResult,
+    TemporalIlluminationResult,
+)
 
 
 class LandingSiteAssessmentService:
@@ -57,6 +61,7 @@ class LandingSiteAssessmentService:
         elevation_raster: np.ndarray | None = None,
         pixel_size_m: float = 20.0,
         illumination_input: G6HandoffBundle | TemporalIlluminationResult | None = None,
+        spatial_shadow_map: SpatialShadowMapResult | None = None,
         uncertainty_state: AssessmentUncertaintyState = AssessmentUncertaintyState.UNMODELLED,
         max_duration_seconds: float = 5.0,
     ) -> CandidateAssessmentResult:
@@ -78,12 +83,12 @@ class LandingSiteAssessmentService:
             illum_stats = self._illum_evaluator.evaluate(
                 illumination_data=illumination_input,
                 footprint=candidate.footprint,
+                spatial_shadow_map=spatial_shadow_map,
             )
 
         # 3. Two-Stage Hard Constraint Filtering and Weighted Scoring
         assessment = self._scoring_engine.evaluate(
-            candidate_id=candidate.candidate_id,
-            candidate_name=candidate.name,
+            candidate=candidate,
             mission_profile=mission_profile,
             terrain_stats=terrain_stats,
             illum_stats=illum_stats,
@@ -124,8 +129,46 @@ class LandingSiteAssessmentService:
         metadata: dict[str, Any] | None = None,
     ) -> G7HandoffBundle:
         """Package verified G6 assessment results into a traceable Gate G7 handoff bundle."""
+        if not assessments:
+            raise ValueError("Cannot create G7 handoff bundle with empty assessments.")
+
+        # Validate comparison against mission profile
+        if comparison.mission_profile_id != mission_profile.profile_id:
+            raise ValueError(
+                f"Comparison profile ID '{comparison.mission_profile_id}' does not match "
+                f"mission profile ID '{mission_profile.profile_id}'."
+            )
+        if str(comparison.profile_version) != str(mission_profile.version):
+            raise ValueError(
+                f"Comparison profile version '{comparison.profile_version}' does not match "
+                f"mission profile version '{mission_profile.version}'."
+            )
+
+        # Validate comparison candidate IDs and counts match supplied assessments
+        comparison_ids = {r.candidate_id for r in comparison.rankings}
+        assessment_ids = {a.candidate_id for a in assessments}
+        if comparison_ids != assessment_ids:
+            raise ValueError(
+                f"Comparison candidate IDs {comparison_ids} do not match assessment IDs "
+                f"{assessment_ids}."
+            )
+        if comparison.total_candidates != len(assessments):
+            raise ValueError(
+                f"Comparison total candidates ({comparison.total_candidates}) does not match "
+                f"assessment count ({len(assessments)})."
+            )
+
+        for a in assessments:
+            if a.provenance.mission_profile_id != mission_profile.profile_id:
+                raise ValueError(
+                    f"Assessment for candidate '{a.candidate_id}' evaluated under profile "
+                    f"'{a.provenance.mission_profile_id}', expected '{mission_profile.profile_id}'."
+                )
+
         now_utc = datetime.now(UTC).isoformat()
-        ranked_ids = tuple(r.candidate_id for r in comparison.rankings)
+        # Build preference IDs strictly from evaluable rankings
+        # (ineligible excluded from preference)
+        ranked_ids = tuple(r.candidate_id for r in comparison.evaluable_rankings)
 
         evaluable_count = sum(
             1
@@ -138,13 +181,20 @@ class LandingSiteAssessmentService:
         )
         ineligible_count = len(assessments) - evaluable_count
 
+        # Derive common CRS from validated assessments rather than hardcoding
+        terrain_crss = {a.provenance.terrain_crs for a in assessments if a.provenance.terrain_crs}
+        if len(terrain_crss) > 1:
+            raise ValueError(f"Assessments use multiple conflicting terrain CRSs: {terrain_crss}")
+        suite_crs = next(iter(terrain_crss)) if terrain_crss else "IAU_2015:30100"
+
         combined_provenance = AssessmentProvenance(
             candidate_id="MULTI_CANDIDATE_SUITE",
             candidate_version=1,
             mission_profile_id=mission_profile.profile_id,
             mission_profile_version=mission_profile.version,
+            mission_profile_fingerprint=mission_profile.fingerprint,
             terrain_dataset_id="COMPOSITE_TERRAIN_SUITE",
-            terrain_crs="IAU_2015:30100",
+            terrain_crs=suite_crs,
             evaluation_timestamp_utc=now_utc,
             metadata={
                 "candidate_count": str(len(assessments)),

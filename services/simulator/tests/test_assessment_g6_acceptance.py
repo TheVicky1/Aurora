@@ -1391,3 +1391,251 @@ def test_g7_handoff_records_full_fingerprints_and_versions(
     assert fp.startswith("SCI-")
     assert g7_bundle.candidate_versions["SITE-G7-FP"]["scientific_version"] == 1
     assert g7_bundle.candidate_versions["SITE-G7-FP"]["record_version"] == 1
+
+
+def test_candidate_canonical_fingerprint_mismatch_rejection(
+    circular_footprint: LandingFootprint,
+):
+    """Verify CandidateSite rejects mismatched scientific_fingerprint."""
+    with pytest.raises(ValueError, match="does not match canonical fingerprint"):
+        CandidateSite(
+            candidate_id="SITE-MISMATCH",
+            name="Mismatch Site",
+            latitude_deg=-89.8,
+            longitude_deg=100.0,
+            footprint=circular_footprint,
+            terrain_dataset_id="LOLA-DEM",
+            scientific_fingerprint="SCI-FAKE-HASH",
+        )
+
+
+def test_comparison_rejects_duplicate_candidates_and_mismatched_profile_fingerprints(
+    standard_profile: MissionProfile,
+):
+    """Verify MultiCandidateComparisonEngine rejects duplicates and mismatched profiles."""
+    engine = MultiCandidateComparisonEngine()
+    prov = AssessmentProvenance(
+        candidate_id="SITE-01",
+        candidate_version=1,
+        mission_profile_id=standard_profile.profile_id,
+        mission_profile_version=standard_profile.version,
+        mission_profile_fingerprint=standard_profile.fingerprint,
+        terrain_dataset_id="LOLA",
+        terrain_crs="IAU_2015:30100",
+        evaluation_timestamp_utc="2026-11-12T00:00:00Z",
+    )
+    assessment_1 = CandidateAssessmentResult(
+        candidate_id="SITE-01",
+        candidate_name="Site 1",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.SUITABLE,
+        suitability_score=85.0,
+        is_evaluable=True,
+        hard_constraints_passed=True,
+        conditions_and_caveats=(),
+        failed_constraints=(),
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Nominal site",
+        provenance=prov,
+    )
+
+    # 1. Duplicate candidate IDs
+    with pytest.raises(ValueError, match="Duplicate candidate ID"):
+        engine.compare(
+            assessments=[assessment_1, assessment_1],
+            mission_profile=standard_profile,
+        )
+
+    # 2. Mismatched profile fingerprint
+    mismatched_assessment = assessment_1.model_copy(
+        update={
+            "provenance": assessment_1.provenance.model_copy(
+                update={"mission_profile_fingerprint": "FINGERPRINT_DIFF"}
+            )
+        }
+    )
+    with pytest.raises(ValueError, match="Profile parameter mismatch"):
+        engine.compare(
+            assessments=[mismatched_assessment],
+            mission_profile=standard_profile,
+        )
+
+
+def test_contracts_strict_outcome_and_score_consistency(
+    standard_profile: MissionProfile,
+):
+    """Verify contracts strictly reject scores when hard constraints failed or data is
+    insufficient.
+    """
+    prov = AssessmentProvenance(
+        candidate_id="SITE-01",
+        candidate_version=1,
+        mission_profile_id=standard_profile.profile_id,
+        mission_profile_version=standard_profile.version,
+        mission_profile_fingerprint=standard_profile.fingerprint,
+        terrain_dataset_id="LOLA",
+        terrain_crs="IAU_2015:30100",
+        evaluation_timestamp_utc="2026-11-12T00:00:00Z",
+    )
+    # Attempting to assign score to UNSUITABLE
+    with pytest.raises(ValueError, match="cannot carry a suitability score"):
+        CandidateAssessmentResult(
+            candidate_id="SITE-01",
+            candidate_name="Site 1",
+            profile_id=standard_profile.profile_id,
+            profile_name=standard_profile.name,
+            outcome=AssessmentOutcome.UNSUITABLE,
+            suitability_score=50.0,
+            is_evaluable=False,
+            hard_constraints_passed=False,
+            conditions_and_caveats=(),
+            failed_constraints=("MAX_SLOPE",),
+            spatial_coverage_fraction=1.0,
+            temporal_coverage_fraction=1.0,
+            explanation_summary="Unsuitable candidate",
+            provenance=prov,
+        )
+
+    # Attempting to assign score when hard_constraints_passed is False
+    with pytest.raises(ValueError, match="cannot carry a suitability score"):
+        CandidateAssessmentResult(
+            candidate_id="SITE-01",
+            candidate_name="Site 1",
+            profile_id=standard_profile.profile_id,
+            profile_name=standard_profile.name,
+            outcome=AssessmentOutcome.INSUFFICIENT_DATA,
+            suitability_score=75.0,
+            is_evaluable=False,
+            hard_constraints_passed=False,
+            conditions_and_caveats=("Missing data",),
+            failed_constraints=(),
+            spatial_coverage_fraction=0.5,
+            temporal_coverage_fraction=0.5,
+            explanation_summary="Insufficient data",
+            provenance=prov,
+        )
+
+
+def test_terrain_evaluator_nominal_area_accounting_on_truncated_raster():
+    """Verify terrain evaluator bounds cell count to nominal area when raster is small."""
+    evaluator = FootprintTerrainEvaluator()
+    # Footprint with radius 200m (area ~ 125,663 m2 -> ~314 cells at 20m res)
+    fp = LandingFootprint(
+        footprint_id="FP-LARGE",
+        center_latitude_deg=-89.5,
+        center_longitude_deg=0.0,
+        shape=FootprintShape.CIRCULAR,
+        radius_m=200.0,
+        resolution_m=20.0,
+    )
+    # Raster only 5x5 cells = 25 cells total (severely truncated relative to footprint)
+    small_raster = np.zeros((5, 5), dtype=np.float32)
+    stats = evaluator.evaluate(
+        elevation_raster=small_raster,
+        pixel_size_m=20.0,
+        footprint=fp,
+    )
+    # Coverage fraction must be <= 25 / ~314 (~0.08), NOT 1.0!
+    assert stats.terrain_coverage_fraction < 0.20
+    assert stats.valid_terrain_cells <= 25
+
+
+def test_service_g7_handoff_validations_and_ineligible_exclusion(
+    standard_profile: MissionProfile,
+):
+    """Verify create_g7_handoff validates comparisons and excludes ineligible sites from
+    preference.
+    """
+    service = LandingSiteAssessmentService()
+    prov_a = AssessmentProvenance(
+        candidate_id="SITE-A",
+        candidate_version=1,
+        candidate_fingerprint="SCI-A1",
+        candidate_scientific_version=1,
+        candidate_record_version=1,
+        mission_profile_id=standard_profile.profile_id,
+        mission_profile_version=standard_profile.version,
+        mission_profile_fingerprint=standard_profile.fingerprint,
+        terrain_dataset_id="LOLA",
+        terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+        evaluation_timestamp_utc="2026-11-12T00:00:00Z",
+    )
+    prov_b = AssessmentProvenance(
+        candidate_id="SITE-B",
+        candidate_version=1,
+        candidate_fingerprint="SCI-B1",
+        candidate_scientific_version=1,
+        candidate_record_version=1,
+        mission_profile_id=standard_profile.profile_id,
+        mission_profile_version=standard_profile.version,
+        mission_profile_fingerprint=standard_profile.fingerprint,
+        terrain_dataset_id="LOLA",
+        terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+        evaluation_timestamp_utc="2026-11-12T00:00:00Z",
+    )
+    res_suitable = CandidateAssessmentResult(
+        candidate_id="SITE-A",
+        candidate_name="Site A",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.SUITABLE,
+        suitability_score=85.0,
+        is_evaluable=True,
+        hard_constraints_passed=True,
+        conditions_and_caveats=(),
+        failed_constraints=(),
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Suitable site",
+        provenance=prov_a,
+    )
+    res_unsuitable = CandidateAssessmentResult(
+        candidate_id="SITE-B",
+        candidate_name="Site B",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.UNSUITABLE,
+        suitability_score=None,
+        is_evaluable=False,
+        hard_constraints_passed=False,
+        conditions_and_caveats=(),
+        failed_constraints=("MAX_SLOPE",),
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Unsuitable slope",
+        provenance=prov_b,
+    )
+
+    comparison = service.compare_candidates(
+        assessments=[res_suitable, res_unsuitable],
+        mission_profile=standard_profile,
+        enable_sensitivity=False,
+    )
+
+    handoff = service.create_g7_handoff(
+        assessments=[res_suitable, res_unsuitable],
+        comparison=comparison,
+        mission_profile=standard_profile,
+    )
+
+    # Ineligible site must NOT be in ranked_candidate_ids preference
+    assert res_unsuitable.candidate_id not in handoff.ranked_candidate_ids
+    assert res_suitable.candidate_id in handoff.ranked_candidate_ids
+    assert handoff.evaluable_count == 1
+    assert handoff.ineligible_count == 1
+
+    # But both assessments must remain in candidate_assessments for audit provenance
+    assert len(handoff.candidate_assessments) == 2
+
+    # Verification: common CRS derived correctly from assessments
+    assert handoff.provenance.terrain_crs == "IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC"
+
+    # Verification: rejecting mismatched candidate IDs
+    with pytest.raises(ValueError, match="Comparison candidate IDs"):
+        service.create_g7_handoff(
+            assessments=[res_suitable],  # missing res_unsuitable
+            comparison=comparison,
+            mission_profile=standard_profile,
+        )

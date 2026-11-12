@@ -10,6 +10,7 @@ from simulator.assessment.contracts import (
     FootprintIlluminationStatistics,
     FootprintShape,
 )
+from simulator.geodesy.polar_stereographic import forward_polar_stereographic
 from simulator.simulation.contracts import (
     G6HandoffBundle,
     SpatialShadowMapResult,
@@ -25,6 +26,7 @@ class FootprintIlluminationEvaluator:
         illumination_data: G6HandoffBundle | TemporalIlluminationResult,
         footprint: Any = None,
         min_illumination_threshold: float = 0.50,
+        spatial_shadow_map: SpatialShadowMapResult | None = None,
     ) -> FootprintIlluminationStatistics:
         """Evaluate illumination statistics from G6HandoffBundle or TemporalIlluminationResult."""
         if isinstance(illumination_data, G6HandoffBundle):
@@ -32,12 +34,14 @@ class FootprintIlluminationEvaluator:
                 g6_bundle=illumination_data,
                 footprint=footprint,
                 min_illumination_threshold=min_illumination_threshold,
+                spatial_shadow_map=spatial_shadow_map,
             )
         elif isinstance(illumination_data, TemporalIlluminationResult):
             return self.evaluate_temporal(
                 temporal_result=illumination_data,
                 footprint=footprint,
                 min_illumination_threshold=min_illumination_threshold,
+                spatial_shadow_map=spatial_shadow_map,
             )
         raise TypeError(f"Unsupported illumination input: {type(illumination_data)}")
 
@@ -142,12 +146,41 @@ class FootprintIlluminationEvaluator:
                 width = spatial_shadow_map.width
 
                 # Establish candidate origin in planar metric coordinates
-                if min_x <= 0.0 <= max_x and min_y <= 0.0 <= max_y:
+                x0: float | None = None
+                y0: float | None = None
+                if hasattr(footprint, "center_latitude_deg") and hasattr(
+                    footprint, "center_longitude_deg"
+                ):
+                    try:
+                        x_proj, y_proj = forward_polar_stereographic(
+                            latitude_deg=footprint.center_latitude_deg,
+                            longitude_deg=footprint.center_longitude_deg,
+                        )
+                        if (min_x <= x_proj <= max_x) and (min_y <= y_proj <= max_y):
+                            x0 = x_proj
+                            y0 = y_proj
+                    except Exception:
+                        pass
+
+                if (
+                    x0 is None
+                    and (min_x < 0.0 < max_x)
+                    and (min_y < 0.0 < max_y)
+                    and abs(min_x + max_x) < 1.0
+                    and abs(min_y + max_y) < 1.0
+                ):
+                    # Verified site-centered local coordinate system
                     x0 = 0.0
                     y0 = 0.0
-                else:
+
+                if x0 is None or y0 is None:
+                    is_spatial_resolved = False
                     x0 = (min_x + max_x) / 2.0
                     y0 = (min_y + max_y) / 2.0
+                    notes_list.append(
+                        f"Alignment incomplete: shadow map bounds {spatial_shadow_map.bounds_m} "
+                        "do not contain candidate footprint center in map CRS."
+                    )
 
                 # 2. Footprint boundary bounds encompassment check
                 if footprint.shape == FootprintShape.CIRCULAR and footprint.radius_m is not None:
