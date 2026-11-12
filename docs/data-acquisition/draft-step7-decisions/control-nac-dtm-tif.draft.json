@@ -1,0 +1,44 @@
+{
+  "schema": "aurora.step7_decision_draft.v1",
+  "draft_status": "DRAFT_NOT_AUTHORIZED",
+  "owner_approval_required": true,
+  "group_id": "baseline-control",
+  "asset_id": "control-nac-dtm-tif",
+  "product_identifier": "NAC_DTM",
+  "product_version": "LRO-L-LROC-5-RDR-V1.0 (LROLRC_2001)",
+  "target_relative_path": "data/raw/lroc/nac_dtm/NAC_DTM_SHACKRDGE02.TIF",
+  "expected_bytes": 10073090,
+  "expected_sha256": "89d19c6ba6b0c987b503cedc3324606d9fd61d522f83db9788d3314c45f80c8a",
+  "checksum_authority": "UPSTREAM_PINNED",
+  "governance_state_in_catalog": "APPROVED_PUBLIC",
+  "required_companions": [
+    "data/raw/lroc/nac_dtm/NAC_DTM_SHACKRDGE02.LBL"
+  ],
+  "depends_on_groups": [],
+  "missing_prerequisites_or_conditions": [
+    "Owner Step-7 signature under DATA_ACQUISITION_APPROVAL_WORKFLOW.md"
+  ],
+  "required_cli_flags_after_signing": [
+    "--enable-network-execution"
+  ],
+  "instructions_for_owner": "DRAFT ONLY - DO NOT USE AS AUTHORIZATION AS-IS. To authorize after Step 1-7 review, copy entries into an external signed decision bundle (never overwrite G2 historical registers), replace decision_id with a signed G3-STEP7-* ID, set approver_identity to the Project Owner identity, set approval_date_utc to a valid UTC ISO-8601 timestamp (e.g. YYYY-MM-DDTHH:MM:SSZ), and execute staging acquire with --decision-file and --enable-network-execution.",
+  "decisions": [
+    {
+      "decision_id": "DRAFT_NOT_AUTHORIZED-G3-STEP7-02-CONTROL-NAC-DTM-TIF",
+      "product_identifier": "NAC_DTM",
+      "asset_ids": [
+        "control-nac-dtm-tif"
+      ],
+      "approved_source_urls": [
+        "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 baseline PDS3 label cross-validation and GeoTIFF Area/Point control verification (LROLRC_2001 DATA/SDP/NAC_DTM/SHACKRDGE02, CC0-1.0); raw files remain in private gitignored data/raw/ per repo policy.",
+      "redistribution_restriction": "PUBLIC_ALLOWED",
+      "approver_identity": "DRAFT_NOT_AUTHORIZED_PENDING_OWNER_SIGNATURE",
+      "approval_date_utc": "DRAFT_NOT_AUTHORIZED_PENDING_ISO8601_DATE",
+      "expiry_or_review_condition": "Valid for G3 empirical baseline verification; re-verify PDS archive checksum on any URL/version change; confirm Linux CI status under G2-DEC-012 prior to gate closure."
+    }
+  ]
+}

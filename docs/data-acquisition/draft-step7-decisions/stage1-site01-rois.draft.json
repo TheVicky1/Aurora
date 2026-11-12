@@ -1,0 +1,51 @@
+{
+  "schema": "aurora.step7_decision_draft.v1",
+  "draft_status": "DRAFT_NOT_AUTHORIZED",
+  "owner_approval_required": true,
+  "group_id": "stage1-site01",
+  "asset_id": "stage1-site01-rois",
+  "product_identifier": "PGDA-78-ROI-ANCILLARY",
+  "product_version": "final_adj ROI shapefile bundle (PGDA HTTP 2020-06-05)",
+  "target_relative_path": "data/raw/lola/site01/Site01_ROIs.tgz",
+  "expected_bytes": 2934,
+  "expected_sha256": null,
+  "checksum_authority": "LOCALLY_COMPUTED_DUAL_FETCH",
+  "governance_state_in_catalog": "CONDITIONAL_BLOCKED_PENDING_OWNER_REVIEW",
+  "required_companions": [
+    "data/raw/lola/site01/Site01_final_adj_5mpp_surf.tif"
+  ],
+  "depends_on_groups": [
+    "stage2-pgda90-80m",
+    "stage3-pgda90-240m"
+  ],
+  "missing_prerequisites_or_conditions": [
+    "Explicit Project Owner conditional ROI review",
+    "CLI --allow-conditional-roi flag",
+    "G2-DEC-002 Option A private-use terms review & G2-OQ-001 tracking",
+    "Prerequisite groups required on disk or in run: stage2-pgda90-80m, stage3-pgda90-240m"
+  ],
+  "required_cli_flags_after_signing": [
+    "--enable-network-execution",
+    "--allow-conditional-roi"
+  ],
+  "instructions_for_owner": "DRAFT ONLY - DO NOT USE AS AUTHORIZATION AS-IS. To authorize after Step 1-7 review, copy entries into an external signed decision bundle (never overwrite G2 historical registers), replace decision_id with a signed G3-STEP7-* ID, set approver_identity to the Project Owner identity, set approval_date_utc to a valid UTC ISO-8601 timestamp (e.g. YYYY-MM-DDTHH:MM:SSZ), and execute staging acquire with --decision-file and --enable-network-execution.",
+  "decisions": [
+    {
+      "decision_id": "DRAFT_NOT_AUTHORIZED-G3-STEP7-16-STAGE1-SITE01-ROIS",
+      "product_identifier": "PGDA-78-ROI-ANCILLARY",
+      "asset_ids": [
+        "stage1-site01-rois"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site01/Site01_ROIs.tgz"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private ancillary ROI boundary verification paired with PGDA-78-5M Site01_final_adj_5mpp_surf.tif; gzip/tar container inspection only; zero mirroring or public redistribution.",
+      "redistribution_restriction": "CONDITIONAL",
+      "approver_identity": "DRAFT_NOT_AUTHORIZED_PENDING_OWNER_SIGNATURE",
+      "approval_date_utc": "DRAFT_NOT_AUTHORIZED_PENDING_ISO8601_DATE",
+      "expiry_or_review_condition": "CONDITIONAL_BLOCKED_PENDING_OWNER_REVIEW: requires explicit Project Owner conditional ROI review and CLI --allow-conditional-roi flag alongside signed Step-7 approval before Stage 1 automated staging/validation."
+    }
+  ]
+}

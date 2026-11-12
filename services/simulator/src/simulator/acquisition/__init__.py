@@ -14,6 +14,7 @@ from simulator.acquisition.client import (
     HttpTransport,
     UrllibHttpTransport,
     inspect_and_validate_payload,
+    safe_extract_tgz,
 )
 from simulator.acquisition.guards import (
     AcquisitionGovernanceError,
@@ -167,6 +168,7 @@ __all__ = [
     "real_data_tests_enabled",
     "require_valid_staged_groups",
     "resolve_contained_path",
+    "safe_extract_tgz",
     "validate_acquisition_url",
     "validate_http_response_preflight",
     "validate_redirect_chain",

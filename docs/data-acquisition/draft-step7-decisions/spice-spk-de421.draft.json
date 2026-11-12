@@ -1,0 +1,45 @@
+{
+  "schema": "aurora.step7_decision_draft.v1",
+  "draft_status": "DRAFT_NOT_AUTHORIZED",
+  "owner_approval_required": true,
+  "group_id": "spice-candidate-baseline",
+  "asset_id": "spice-spk-de421",
+  "product_identifier": "SPICE-DE421",
+  "product_version": "de421 (JPL planetary/lunar ephemeris SPK)",
+  "target_relative_path": "data/kernels/spk/de421.bsp",
+  "expected_bytes": 16846848,
+  "expected_sha256": null,
+  "checksum_authority": "UPSTREAM_MD5_BRIDGE_DUAL_FETCH",
+  "governance_state_in_catalog": "DEFERRED_PENDING_GATE_G4",
+  "required_companions": [],
+  "depends_on_groups": [],
+  "missing_prerequisites_or_conditions": [
+    "Gate G4 unlock (G2-DEC-011)",
+    "CLI --allow-deferred-spice flag",
+    "Requires NAIF spk/planets/aa_checksums.txt MD5 bridge match + dual-fetch SHA-256 pinning (do not present local SHA-256 as publisher SHA-256); assess DE421 vs DE440 at Gate G4."
+  ],
+  "required_cli_flags_after_signing": [
+    "--enable-network-execution",
+    "--allow-deferred-spice"
+  ],
+  "instructions_for_owner": "DRAFT ONLY - DO NOT USE AS AUTHORIZATION AS-IS. To authorize after Step 1-7 review, copy entries into an external signed decision bundle (never overwrite G2 historical registers), replace decision_id with a signed G3-STEP7-* ID, set approver_identity to the Project Owner identity, set approval_date_utc to a valid UTC ISO-8601 timestamp (e.g. YYYY-MM-DDTHH:MM:SSZ), and execute staging acquire with --decision-file and --enable-network-execution.",
+  "decisions": [
+    {
+      "decision_id": "DRAFT_NOT_AUTHORIZED-G3-STEP7-21-SPICE-SPK-DE421",
+      "product_identifier": "SPICE-DE421",
+      "asset_ids": [
+        "spice-spk-de421"
+      ],
+      "approved_source_urls": [
+        "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de421.bsp"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/kernels",
+      "permitted_processing_purpose": "DEFERRED TO GATE G4 (G2-DEC-011): Candidate evaluation SPICE kernel baseline only; NOT authorized for G3 terrain ingestion; public /api/v1/capabilities keeps spice_ephemeris=false.",
+      "redistribution_restriction": "PUBLIC_ALLOWED",
+      "approver_identity": "DRAFT_NOT_AUTHORIZED_PENDING_OWNER_SIGNATURE",
+      "approval_date_utc": "DRAFT_NOT_AUTHORIZED_PENDING_ISO8601_DATE",
+      "expiry_or_review_condition": "DEFERRED_PENDING_GATE_G4 (G2-DEC-011): remains blocked without --allow-deferred-spice and explicit Gate G4 kernel selection review; no upstream LSK/PCK/FK checksums (G2-OQ-005); keep spice_ephemeris=false."
+    }
+  ]
+}

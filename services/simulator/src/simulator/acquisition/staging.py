@@ -502,9 +502,8 @@ class StagingValidationReport:
 
     def summary_lines(self) -> list[str]:
         """Return deterministic human-readable lines for CLI output and exception messages."""
-        lines = [
-            f"Staging validation ({', '.join(self.group_ids)}): {'PASS' if self.passed else 'FAIL'}"
-        ]
+        group_label = ", ".join(self.group_ids) if self.group_ids else "custom-assets"
+        lines = [f"Staging validation ({group_label}): {'PASS' if self.passed else 'FAIL'}"]
         for item in self.asset_results:
             state = "PASS" if item.passed else "FAIL"
             lines.append(
@@ -1114,6 +1113,9 @@ NASA_STAGING_GROUPS: dict[str, StagingGroupSpec] = {
 NASA_STAGING_ASSET_SPECS: tuple[StagedAssetSpec, ...] = tuple(
     asset for group in NASA_STAGING_GROUPS.values() for asset in group.assets
 )
+NASA_STAGING_ASSETS_BY_ID: dict[str, StagedAssetSpec] = {
+    asset.asset_id: asset for asset in NASA_STAGING_ASSET_SPECS
+}
 
 PIPELINE_REQUIRED_GROUPS: tuple[str, ...] = (
     "baseline-control",
@@ -1772,6 +1774,233 @@ class AutomatedNasaStagingService:
             receipt_path=written_receipt,
         )
 
+    def stage_assets(
+        self,
+        asset_ids: tuple[str, ...] | list[str],
+        *,
+        approval: ProductAcquisitionApproval,
+        receipt_path: Path | None = None,
+        run_post_validation: bool = True,
+        strict_expected_dimensions: bool = True,
+    ) -> GroupAcquisitionOutcome:
+        """Execute fail-closed automated acquisition for individual assets without group lockout."""
+        if not approval.allow_ci_override and (
+            os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
+        ):
+            raise AcquisitionGovernanceError(
+                "Automated NASA downloads are blocked in CI environments."
+            )
+
+        effective_receipt_path = (
+            receipt_path
+            if receipt_path is not None
+            else (self._data_root / "manifests" / "staging_receipt.json")
+        )
+        receipt_lookup = self._load_receipt_lookup(effective_receipt_path)
+
+        assets_lookup = {a.asset_id: a for g in self._groups.values() for a in g.assets}
+        target_assets: list[StagedAssetSpec] = []
+        for aid in asset_ids:
+            spec = assets_lookup.get(aid) or NASA_STAGING_ASSETS_BY_ID.get(aid)
+            if spec is None:
+                raise AcquisitionGovernanceError(f"Unknown asset identifier: '{aid}'.")
+            target_assets.append(spec)
+
+        decisions_by_asset: dict[str, Step7DecisionRecord] = {}
+        for spec in target_assets:
+            gov_errs = _check_catalog_and_url_governance(spec)
+            if gov_errs:
+                raise AcquisitionGovernanceError("; ".join(gov_errs))
+            allowed, reason = approval.is_asset_approved(spec)
+            if not allowed:
+                raise AcquisitionGovernanceError(reason)
+            matched_decision = approval.matching_decision_for_asset(spec)
+            if matched_decision is None:
+                raise AcquisitionGovernanceError(
+                    f"Asset '{spec.asset_id}' lacks matching Step-7 decision record."
+                )
+            decisions_by_asset[spec.asset_id] = matched_decision
+
+        outcomes: list[AssetAcquisitionOutcome] = []
+        skipped_pairs: list[
+            tuple[StagedAssetSpec, AssetAcquisitionOutcome, dict[str, Any] | None]
+        ] = []
+        to_fetch: list[StagedAssetSpec] = []
+        for spec in target_assets:
+            dest = self._dest_for_asset(spec)
+            prior = receipt_lookup.get(spec.asset_id)
+            if dest.exists():
+                try:
+                    ok, obs_sha, obs_bytes, sig, note = self._existing_asset_verified(
+                        spec, dest, prior
+                    )
+                    if ok:
+                        item = AssetAcquisitionOutcome(
+                            asset_id=spec.asset_id,
+                            product_identifier=spec.product_identifier,
+                            relative_path=spec.relative_path,
+                            staging_bucket=spec.staging_bucket,
+                            status="SKIPPED_ALREADY_VERIFIED",
+                            sha256_hex=obs_sha,
+                            total_bytes=obs_bytes,
+                            checksum_mode=_CHECKSUM_MODE_BY_AUTHORITY[
+                                spec.checksum_authority
+                            ].value,
+                            dual_fetch_verified=bool(prior and prior.get("dual_fetch_verified"))
+                            or spec.checksum_authority
+                            in {
+                                ChecksumAuthority.G0_OBSERVED_DUAL_FETCH,
+                                ChecksumAuthority.UPSTREAM_MD5_BRIDGE_DUAL_FETCH,
+                                ChecksumAuthority.LOCALLY_COMPUTED_DUAL_FETCH,
+                            },
+                            redistribution_tier=spec.redistribution_tier.value,
+                            signature=sig,
+                            detail=note,
+                        )
+                        outcomes.append(item)
+                        skipped_pairs.append((spec, item, prior))
+                        continue
+                except AcquisitionGovernanceError:
+                    if not approval.overwrite_corrupt:
+                        raise
+                    if dest.exists():
+                        dest.chmod(stat.S_IREAD | stat.S_IWRITE)
+                        dest.unlink(missing_ok=True)
+            to_fetch.append(spec)
+
+        if to_fetch:
+            self._verify_disk_headroom(to_fetch, headroom_bytes=approval.min_free_headroom_bytes)
+
+        downloader = ControlledNasaDownloader(
+            self._transport,
+            chunk_bytes=self._chunk_bytes,
+            network_execution_enabled=approval.network_execution_enabled,
+        )
+        receipt_entries: dict[str, dict[str, Any]] = dict(receipt_lookup)
+        for spec, outcome, prior_map in skipped_pairs:
+            prior_map = prior_map or {}
+            receipt_entries[spec.asset_id] = _build_receipt_entry(
+                spec,
+                decision=decisions_by_asset[spec.asset_id],
+                source_url=prior_map.get("source_url") or spec.source_url,
+                acquired_at_utc=prior_map.get("acquired_at_utc") or datetime.now(UTC).isoformat(),
+                sha256_hex=outcome.sha256_hex,
+                total_bytes=outcome.total_bytes,
+                resumed_from_bytes=prior_map.get("resumed_from_bytes", 0),
+                signature=outcome.signature,
+                checksum_mode=outcome.checksum_mode,
+                dual_fetch_verified=outcome.dual_fetch_verified,
+                verification_method=prior_map.get("verification_method")
+                or f"{spec.checksum_authority.value}+signature",
+                authenticity_disclaimer=prior_map.get("authenticity_disclaimer")
+                or outcome.detail
+                or "Existing verified asset on disk.",
+                upstream_md5_hex=prior_map.get("upstream_md5_hex"),
+                etag=prior_map.get("etag"),
+                last_modified=prior_map.get("last_modified"),
+                redirect_chain=prior_map.get("redirect_chain") or (),
+                status=outcome.status,
+            )
+
+        for spec in to_fetch:
+            dest = self._dest_for_asset(spec)
+            mode = _CHECKSUM_MODE_BY_AUTHORITY[spec.checksum_authority]
+            max_limit = (
+                max_bytes_for_role(spec.kernel_role)
+                if spec.kernel_role is not None
+                else spec.expected_bytes
+            )
+            request = AcquisitionRequest(
+                dataset_id=spec.asset_id,
+                product_identifier=spec.product_identifier,
+                source_url=spec.source_url,
+                expected_sha256=spec.expected_sha256,
+                origin_class=spec.origin_class,
+                redistribution_tier=spec.redistribution_tier,
+                approved_for_private_acquisition=True,
+                destination_path=dest,
+                allow_conditional_zenodo=spec.allow_conditional_zenodo,
+                expect_binary_raster=spec.is_raster_tiff,
+                max_size_bytes=max_limit,
+                checksum_mode=mode,
+                expected_bytes=spec.expected_bytes,
+                expected_format=spec.expected_format,
+                md5_bridge_url=spec.md5_bridge_url,
+                md5_bridge_filename=spec.upstream_md5_filename,
+            )
+            receipt: AcquisitionReceipt = (
+                downloader.download(request)
+                if mode is ChecksumVerificationMode.UPSTREAM_PINNED
+                else downloader.download_with_dual_fetch_stability(request)
+            )
+            outcome = AssetAcquisitionOutcome(
+                asset_id=spec.asset_id,
+                product_identifier=spec.product_identifier,
+                relative_path=spec.relative_path,
+                staging_bucket=spec.staging_bucket,
+                status="DOWNLOADED_AND_VERIFIED",
+                sha256_hex=receipt.sha256_hex,
+                total_bytes=receipt.total_bytes,
+                checksum_mode=receipt.checksum_mode.value,
+                dual_fetch_verified=receipt.dual_fetch_verified,
+                redistribution_tier=receipt.redistribution_tier.value,
+                signature=receipt.signature,
+                detail=receipt.authenticity_disclaimer,
+            )
+            outcomes.append(outcome)
+            receipt_entries[spec.asset_id] = _build_receipt_entry(
+                spec,
+                decision=decisions_by_asset[spec.asset_id],
+                source_url=receipt.source_url,
+                acquired_at_utc=datetime.now(UTC).isoformat(),
+                sha256_hex=receipt.sha256_hex,
+                total_bytes=receipt.total_bytes,
+                resumed_from_bytes=receipt.resumed_from_bytes,
+                signature=receipt.signature,
+                checksum_mode=receipt.checksum_mode.value,
+                dual_fetch_verified=receipt.dual_fetch_verified,
+                verification_method=f"{spec.checksum_authority.value}+signature",
+                authenticity_disclaimer=receipt.authenticity_disclaimer,
+                upstream_md5_hex=receipt.upstream_md5_hex,
+                etag=receipt.etag,
+                last_modified=receipt.last_modified,
+                redirect_chain=receipt.redirect_chain,
+                status="DOWNLOADED_AND_VERIFIED",
+            )
+
+        decision_ids = tuple(sorted({d.decision_id for d in decisions_by_asset.values()}))
+        written_receipt = self._write_receipt_json(
+            receipt_path=effective_receipt_path,
+            owner_signoff_ref=approval.owner_signoff_ref or ",".join(decision_ids),
+            decision_ids=decision_ids,
+            group_ids=(),
+            entries=receipt_entries,
+        )
+
+        if run_post_validation:
+            validator = StagingValidator(
+                data_root=self._data_root,
+                raw_root=self._raw_root,
+                kernels_root=self._kernels_root,
+                receipt_path=written_receipt,
+                groups_registry=self._groups,
+            )
+            report = validator.validate_assets(
+                tuple(a.asset_id for a in target_assets),
+                require_receipt_for_unpinned=True,
+                strict_expected_dimensions=strict_expected_dimensions,
+            )
+            if not report.passed:
+                raise StagingValidationError(
+                    "Post-download asset validation failed:\n" + "\n".join(report.summary_lines())
+                )
+
+        return GroupAcquisitionOutcome(
+            group_ids=(),
+            outcomes=tuple(outcomes),
+            receipt_path=written_receipt,
+        )
+
     def _write_receipt_json(
         self,
         *,
@@ -2192,6 +2421,71 @@ class StagingValidator:
                     f"AREA_OR_POINT missing on '{spec.relative_path}' or '{target_rel}'."
                 )
 
+    def validate_assets(
+        self,
+        asset_ids: tuple[str, ...] | list[str],
+        *,
+        strict_byte_sizes: bool = True,
+        strict_expected_dimensions: bool = True,
+        require_receipt_for_unpinned: bool = True,
+        inspect_raster_content: bool = True,
+    ) -> StagingValidationReport:
+        """Validate an explicit subset of catalogued assets independently."""
+        receipt_entries = self._load_receipts()
+        results: list[AssetValidationResult] = []
+        asset_by_rel: dict[str, AssetValidationResult] = {}
+        cross_errors: list[str] = []
+        cross_warnings: list[str] = []
+
+        assets_lookup = {a.asset_id: a for g in self._groups.values() for a in g.assets}
+        for aid in asset_ids:
+            spec = assets_lookup.get(aid) or NASA_STAGING_ASSETS_BY_ID.get(aid)
+            if spec is None:
+                raise StagingValidationError(f"Unknown asset identifier: '{aid}'.")
+            res = self.validate_asset(
+                spec,
+                strict_byte_sizes=strict_byte_sizes,
+                strict_expected_dimensions=strict_expected_dimensions,
+                require_receipt_for_unpinned=require_receipt_for_unpinned,
+                receipt_entries=receipt_entries,
+                inspect_raster_content=inspect_raster_content,
+            )
+            results.append(res)
+            asset_by_rel[spec.relative_path] = res
+
+        # Cross-validate PDS3 label pairs if both are in validated assets
+        for group in self._groups.values():
+            if group.primary_label_pair is not None:
+                lbl_rel, tif_rel = group.primary_label_pair
+                if lbl_rel in asset_by_rel and tif_rel in asset_by_rel:
+                    lbl_res = asset_by_rel[lbl_rel]
+                    tif_res = asset_by_rel[tif_rel]
+                    if lbl_res.passed and tif_res.passed:
+                        root = _bucket_root(
+                            StagingBucket.RAW,
+                            raw_root=self._raw_root,
+                            kernels_root=self._kernels_root,
+                            data_root=self._data_root,
+                        )
+                        lbl_path = resolve_contained_path(root, lbl_rel)
+                        tif_path = resolve_contained_path(root, tif_rel)
+                        try:
+                            cross_validate_pds_label_with_geotiff(lbl_path, tif_path)
+                        except PdsLabelError as error:
+                            cross_errors.append(
+                                "PDS3 label cross-validation failed "
+                                f"({lbl_rel} <-> {tif_rel}): {error}"
+                            )
+
+        passed = bool(results) and all(r.passed for r in results) and not cross_errors
+        return StagingValidationReport(
+            group_ids=(),
+            passed=passed,
+            asset_results=tuple(results),
+            cross_group_errors=tuple(cross_errors),
+            cross_group_warnings=tuple(cross_warnings),
+        )
+
     def validate_groups(
         self,
         group_ids: tuple[str, ...] | list[str] = PIPELINE_REQUIRED_GROUPS,
@@ -2326,10 +2620,14 @@ class StagingValidator:
                 if diag.status in {
                     MultiscaleOverlapStatus.INCOMPATIBLE_CRS_OR_DATUM,
                     MultiscaleOverlapStatus.INCOMPATIBLE_REGISTRATION,
-                    MultiscaleOverlapStatus.INCOMPATIBLE_STEP_DISCONTINUITY,
                     MultiscaleOverlapStatus.NO_OVERLAP,
                 }:
                     cross_errors.append(
+                        f"Multi-scale overlap {diag.status.value} "
+                        f"({fine_rel} vs {coarse_rel}): {diag.note}"
+                    )
+                elif diag.status is MultiscaleOverlapStatus.INCOMPATIBLE_STEP_DISCONTINUITY:
+                    cross_warnings.append(
                         f"Multi-scale overlap {diag.status.value} "
                         f"({fine_rel} vs {coarse_rel}): {diag.note}"
                     )
@@ -2399,7 +2697,18 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     sub.add_parser("list", help="List manifest groups, automation modes, and approval posture.")
 
     val = sub.add_parser("validate", help="Validate locally staged NASA datasets.")
-    val.add_argument("--groups", nargs="+", default=list(PIPELINE_REQUIRED_GROUPS))
+    val.add_argument(
+        "--groups",
+        nargs="+",
+        default=None,
+        help="One or more staging groups to validate (defaults to all required pipeline groups).",
+    )
+    val.add_argument(
+        "--assets",
+        nargs="+",
+        default=None,
+        help="One or more individual asset identifiers to validate independently.",
+    )
     val.add_argument("--receipt", type=Path, default=None)
     val.add_argument(
         "--require-receipt",
@@ -2414,7 +2723,18 @@ def _build_cli_parser() -> argparse.ArgumentParser:
         "acquire",
         help="Download and stage explicitly owner-approved NASA products (disabled by default).",
     )
-    acq.add_argument("--groups", nargs="+", required=True)
+    acq.add_argument(
+        "--groups",
+        nargs="+",
+        default=None,
+        help="One or more staging groups to acquire.",
+    )
+    acq.add_argument(
+        "--assets",
+        nargs="+",
+        default=None,
+        help="One or more individual asset identifiers to acquire.",
+    )
     acq.add_argument("--decision-file", type=Path, default=None)
     acq.add_argument("--approve-product", action="append", default=[])
     acq.add_argument("--approve-asset", action="append", default=[])
@@ -2445,16 +2765,32 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "validate":
         validator = StagingValidator(data_root=args.data_root, receipt_path=args.receipt)
-        report = validator.validate_groups(
-            args.groups,
-            require_receipt_for_unpinned=args.require_receipt,
-            inspect_raster_content=not args.header_only,
-            enforce_group_dependencies=not args.no_deps,
-        )
+        if args.assets:
+            report = validator.validate_assets(
+                args.assets,
+                require_receipt_for_unpinned=args.require_receipt,
+                inspect_raster_content=not args.header_only,
+            )
+        else:
+            target_groups = (
+                args.groups if args.groups is not None else list(PIPELINE_REQUIRED_GROUPS)
+            )
+            report = validator.validate_groups(
+                target_groups,
+                require_receipt_for_unpinned=args.require_receipt,
+                inspect_raster_content=not args.header_only,
+                enforce_group_dependencies=not args.no_deps,
+            )
         print("\n".join(report.summary_lines()))
         return 0 if report.passed else 1
 
     if args.command == "acquire":
+        if not args.groups and not args.assets:
+            print(
+                "Acquisition blocked/failed: At least one of --groups or --assets is required.",
+                file=sys.stderr,
+            )
+            return 2
         try:
             decision_records = (
                 _load_step7_decision_records(args.decision_file)
@@ -2480,12 +2816,19 @@ def main(argv: list[str] | None = None) -> int:
                 data_root=args.data_root,
                 transport=transport,
             )
-            outcome = service.stage_groups(
-                args.groups,
-                approval=approval,
-                receipt_path=args.receipt,
-                enforce_group_dependencies=not args.no_deps,
-            )
+            if args.assets:
+                outcome = service.stage_assets(
+                    args.assets,
+                    approval=approval,
+                    receipt_path=args.receipt,
+                )
+            else:
+                outcome = service.stage_groups(
+                    args.groups,
+                    approval=approval,
+                    receipt_path=args.receipt,
+                    enforce_group_dependencies=not args.no_deps,
+                )
         except (AcquisitionGovernanceError, StagingValidationError, ValueError) as error:
             print(f"Acquisition blocked/failed: {error}", file=sys.stderr)
             return 2

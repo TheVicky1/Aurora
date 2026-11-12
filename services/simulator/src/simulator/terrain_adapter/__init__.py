@@ -5,24 +5,35 @@ from simulator.terrain_adapter.binding import (
     SyntheticRasterBinding,
     SyntheticRasterLease,
 )
+from simulator.terrain_adapter.landing_slope import (
+    FootprintSafetyDetermination,
+    LandingFootprintAssessment,
+    LandingSlopeAssessor,
+    LandingSlopeConfig,
+    SlopeSafetyClassification,
+)
 from simulator.terrain_adapter.multiscale import (
     EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS,
     NASA_LUNAR_PRODUCT_CATALOG,
+    AdaptiveRaySamplingPolicy,
     LdecSupportPolicy,
     MultiScaleHorizonApplicationService,
     MultiScaleLayerConfig,
+    MultiScaleRoutingPolicy,
     MultiScaleSeamPolicy,
     MultiScaleTerrainRayProvider,
     ProductCatalogRule,
     SeamBlendMode,
     SeamTransitionRecord,
     TerrainTier,
+    generate_adaptive_sample_distances,
     validate_product_governance,
 )
 from simulator.terrain_adapter.provider import (
     RegisteredRasterTerrainProvider,
     SyntheticDatasetIntegrityError,
 )
+from simulator.terrain_adapter.provider_protocol import TerrainProvider
 from simulator.terrain_adapter.real_provider import (
     BoundaryEdgePolicy,
     PointSampleOutcome,
@@ -66,10 +77,18 @@ from simulator.terrain_adapter.service import (
 __all__ = [
     "BindingState",
     "BoundaryEdgePolicy",
+    "AdaptiveRaySamplingPolicy",
+    "generate_adaptive_sample_distances",
     "EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS",
+    "FootprintSafetyDetermination",
+    "LandingFootprintAssessment",
+    "LandingSlopeAssessor",
+    "LandingSlopeConfig",
+    "SlopeSafetyClassification",
     "LdecSupportPolicy",
     "MultiScaleHorizonApplicationService",
     "MultiScaleLayerConfig",
+    "MultiScaleRoutingPolicy",
     "MultiScaleSeamPolicy",
     "MultiScaleTerrainRayProvider",
     "NASA_LUNAR_PRODUCT_CATALOG",
@@ -92,6 +111,7 @@ __all__ = [
     "SamplingMode",
     "SeamBlendMode",
     "SeamTransitionRecord",
+    "TerrainProvider",
     "TerrainTier",
     "VerifiedRealRasterSession",
     "VerifiedRealRasterStore",

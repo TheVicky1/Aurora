@@ -1,0 +1,38 @@
+{
+  "observer": {
+    "latitude_deg": -89.46316,
+    "longitude_deg": -137.48955,
+    "elevation_m": 1944.83
+  },
+  "ray_count": 72,
+  "ray_range_m": 50000.0,
+  "azimuth_step_deg": 5.0,
+  "unique_coordinates_sampled": 171365,
+  "cold_cache": {
+    "duration_seconds": 28.344882999997935,
+    "total_samples": 171365,
+    "samples_per_second": 6045.712024989219,
+    "us_per_sample": 165.4064890730192,
+    "peak_memory_mib": 121.54464435577393,
+    "hits": 1137438,
+    "misses": 229,
+    "evictions": 111,
+    "hit_ratio": 0.9997987108705799,
+    "cached_tiles": 118,
+    "cache_memory_mib": 92.0
+  },
+  "warm_cache": {
+    "duration_seconds": 27.428858900006162,
+    "total_samples": 171365,
+    "samples_per_second": 6247.616812085518,
+    "us_per_sample": 160.0610328830634,
+    "peak_memory_mib": 50.58193302154541,
+    "incremental_hits": 1137478,
+    "incremental_misses": 189,
+    "incremental_evictions": 189,
+    "hit_ratio": 0.999833870543841,
+    "cached_tiles": 118,
+    "cache_memory_mib": 92.0
+  },
+  "speedup_warm_vs_cold": 1.0333963619606343
+}

@@ -1,0 +1,51 @@
+{
+  "schema": "aurora.step7_decision_draft.v1",
+  "draft_status": "DRAFT_NOT_AUTHORIZED",
+  "owner_approval_required": true,
+  "group_id": "stage2-pgda90-80m",
+  "asset_id": "stage2-pgda90-80m-ldem",
+  "product_identifier": "PGDA-90-80M",
+  "product_version": "ADJ 2023-06/2023-07 BigTIFF COG (no upstream semantic tag)",
+  "target_relative_path": "data/raw/lola/pgda90/LDEM_80S_80MPP_ADJ.TIF",
+  "expected_bytes": 189158392,
+  "expected_sha256": null,
+  "checksum_authority": "LOCALLY_COMPUTED_DUAL_FETCH",
+  "governance_state_in_catalog": "APPROVED_PRIVATE_RESEARCH_ONLY",
+  "required_companions": [
+    "data/raw/lola/pgda90/LDEC_80S_80MPP_ADJ.TIF",
+    "data/raw/lola/pgda90/LDEM_80S_80MPP_ADJ_EFFRES.TIF",
+    "data/raw/lola/pgda90/LDEM_80S_80MPP_ADJ_ERR.TIF"
+  ],
+  "depends_on_groups": [
+    "stage3-pgda90-240m"
+  ],
+  "missing_prerequisites_or_conditions": [
+    "Owner Step-7 signature & G2-DEC-002 Option A private-use terms confirmation (or wait for G2-OQ-001)",
+    "Maintain G2-DEC-003 Option A public redistribution block & HTTP 503 API guard",
+    "Dual-fetch SHA-256 receipt logging (no upstream PGDA SHA-256)",
+    "Prerequisite groups required on disk or in run: stage3-pgda90-240m"
+  ],
+  "required_cli_flags_after_signing": [
+    "--enable-network-execution"
+  ],
+  "instructions_for_owner": "DRAFT ONLY - DO NOT USE AS AUTHORIZATION AS-IS. To authorize after Step 1-7 review, copy entries into an external signed decision bundle (never overwrite G2 historical registers), replace decision_id with a signed G3-STEP7-* ID, set approver_identity to the Project Owner identity, set approval_date_utc to a valid UTC ISO-8601 timestamp (e.g. YYYY-MM-DDTHH:MM:SSZ), and execute staging acquire with --decision-file and --enable-network-execution.",
+  "decisions": [
+    {
+      "decision_id": "DRAFT_NOT_AUTHORIZED-G3-STEP7-07-STAGE2-PGDA90-80M-LDEM",
+      "product_identifier": "PGDA-90-80M",
+      "asset_ids": [
+        "stage2-pgda90-80m-ldem"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 controlled private research verification only (G2-DEC-002 Option A): multi-scale terrain, companion propagation, and local horizon testing in private data/raw/; zero public API/UI/repo exposure (G2-DEC-003 Option A).",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "DRAFT_NOT_AUTHORIZED_PENDING_OWNER_SIGNATURE",
+      "approval_date_utc": "DRAFT_NOT_AUTHORIZED_PENDING_ISO8601_DATE",
+      "expiry_or_review_condition": "Subject to G2-DEC-002 Option A private-use terms qualification, G2-DEC-003 Option A public redistribution block across all 10 output classes, dual-fetch SHA-256 stability + signed staging_receipt.json, and G2-OQ-001 GSFC clarification; excludes PGDA-78-CLONES (G2-DEC-005)."
+    }
+  ]
+}

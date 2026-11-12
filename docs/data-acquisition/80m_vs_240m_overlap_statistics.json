@@ -1,0 +1,69 @@
+{
+  "total_evaluated_points": 2310400,
+  "domain_bounds_m": [
+    -304000.0,
+    -304000.0,
+    304000.0,
+    304000.0
+  ],
+  "overall": {
+    "count": 2310400,
+    "mean_signed_diff_m": 0.11807025969028473,
+    "std_m": 9.26973819732666,
+    "rmse_m": 9.270490646362305,
+    "mae_m": 6.2497358322143555,
+    "median_diff_m": 0.065673828125,
+    "median_abs_diff_m": 3.934326171875,
+    "p5_abs_diff_m": 0.2409812957048416,
+    "p25_abs_diff_m": 1.4559326171875,
+    "p75_abs_diff_m": 8.6441650390625,
+    "p95_abs_diff_m": 20.162353515625,
+    "max_abs_diff_m": 99.404541015625
+  },
+  "smoother_terrain_slope_lt_5deg": {
+    "area_fraction": 0.36218100761772853,
+    "count": 836783,
+    "mean_signed_diff_m": 0.04361315816640854,
+    "std_m": 2.835695266723633,
+    "rmse_m": 2.8360307216644287,
+    "mae_m": 2.078606367111206,
+    "median_diff_m": 0.018310546875,
+    "median_abs_diff_m": 1.499755859375,
+    "p5_abs_diff_m": 0.11279296875,
+    "p25_abs_diff_m": 0.616455078125,
+    "p75_abs_diff_m": 3.00018310546875,
+    "p95_abs_diff_m": 5.95361328125,
+    "max_abs_diff_m": 42.3056640625
+  },
+  "moderate_slope_5_to_15deg": {
+    "area_fraction": 0.4899545533240997,
+    "count": 1131991,
+    "mean_signed_diff_m": 0.11629211157560349,
+    "std_m": 8.587228775024414,
+    "rmse_m": 8.58801555633545,
+    "mae_m": 6.827392578125,
+    "median_diff_m": 0.2088623046875,
+    "median_abs_diff_m": 5.748779296875,
+    "p5_abs_diff_m": 0.55517578125,
+    "p25_abs_diff_m": 2.778562545776367,
+    "p75_abs_diff_m": 9.687744140625,
+    "p95_abs_diff_m": 16.948974609375,
+    "max_abs_diff_m": 62.114013671875
+  },
+  "steep_crater_rims_gt_15deg": {
+    "area_fraction": 0.14786443905817173,
+    "count": 341626,
+    "mean_signed_diff_m": 0.3063383400440216,
+    "std_m": 17.805618286132812,
+    "rmse_m": 17.80825424194336,
+    "mae_m": 14.55246639251709,
+    "median_diff_m": 0.265380859375,
+    "median_abs_diff_m": 12.957901000976562,
+    "p5_abs_diff_m": 1.2777862548828125,
+    "p25_abs_diff_m": 6.37451171875,
+    "p75_abs_diff_m": 20.778793334960938,
+    "p95_abs_diff_m": 33.68180847167969,
+    "max_abs_diff_m": 99.404541015625
+  },
+  "correlation": 0.9999898710624633
+}

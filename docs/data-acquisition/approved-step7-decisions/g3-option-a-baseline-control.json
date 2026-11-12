@@ -1,0 +1,62 @@
+{
+  "schema": "aurora.step7_decision_approved.v1",
+  "decision_bundle_id": "AURORA-G3-OPTION-A-BASELINE-CONTROL-DECISION-BUNDLE",
+  "owner_signoff_ref": "AURORA-G3-OWNER-APPROVAL-2026-11-12",
+  "approved_groups": [
+    "baseline-control"
+  ],
+  "decisions": [
+    {
+      "decision_id": "AURORA-G3-STEP7-01-CONTROL-NAC-DTM-LBL",
+      "product_identifier": "NAC_DTM",
+      "asset_ids": [
+        "control-nac-dtm-lbl"
+      ],
+      "approved_source_urls": [
+        "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.LBL"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 baseline PDS3 label cross-validation and GeoTIFF control verification (LROLRC_2001 DATA/SDP/NAC_DTM/SHACKRDGE02, CC0-1.0); raw files remain in private gitignored data/raw/ per repo policy.",
+      "redistribution_restriction": "PUBLIC_ALLOWED",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T01:54:07Z",
+      "expiry_or_review_condition": "Valid for G3 empirical baseline verification; re-verify PDS archive checksum on any URL/version change; confirm Linux CI status under G2-DEC-012 prior to gate closure."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-02-CONTROL-NAC-DTM-TIF",
+      "product_identifier": "NAC_DTM",
+      "asset_ids": [
+        "control-nac-dtm-tif"
+      ],
+      "approved_source_urls": [
+        "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 baseline GeoTIFF elevation control verification and PDS3 label matching (LROLRC_2001 DATA/SDP/NAC_DTM/SHACKRDGE02, CC0-1.0); raw files remain in private gitignored data/raw/ per repo policy.",
+      "redistribution_restriction": "PUBLIC_ALLOWED",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T01:54:07Z",
+      "expiry_or_review_condition": "Valid for G3 empirical baseline verification; re-verify PDS archive checksum on any URL/version change; confirm Linux CI status under G2-DEC-012 prior to gate closure."
+    },
+    {
+      "decision_id": "AURORA-G3-STEP7-03-CONTROL-PGDA69-LPSR",
+      "product_identifier": "PGDA-69-PSR",
+      "asset_ids": [
+        "control-pgda69-lpsr"
+      ],
+      "approved_source_urls": [
+        "https://pgda.gsfc.nasa.gov/data/MoonIllumination/LPSR_85S_060M_201608.TIF"
+      ],
+      "permitted_acquisition_method": "AUTOMATED_DIRECT_HTTPS",
+      "approved_storage_scope": "data/raw",
+      "permitted_processing_purpose": "G3 baseline PSR illumination mask control verification (LPSR_85S_060M_201608.TIF, int16 NoData, provisional MOON_ME CRS); raw files remain in private gitignored data/raw/ per repo policy under G2-DEC-002 Option A.",
+      "redistribution_restriction": "PRIVATE_RESEARCH_ONLY",
+      "approver_identity": "@TheVicky1",
+      "approval_date_utc": "2026-11-12T01:54:07Z",
+      "expiry_or_review_condition": "Valid for G3 empirical baseline verification; private local research under G2-DEC-002 Option A only; public_export_allowed=False; API remains HTTP 503."
+    }
+  ]
+}
+

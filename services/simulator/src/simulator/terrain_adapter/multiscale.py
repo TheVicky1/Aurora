@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 from simulator.contracts import LunarCoordinate
 from simulator.data_validation import (
@@ -16,18 +17,26 @@ from simulator.data_validation import (
 )
 from simulator.geodesy import (
     forward_polar_stereographic,
+    inverse_polar_stereographic,
     normalize_longitude_east_deg,
     ray_point_on_sphere,
 )
-from simulator.horizon.engine import HorizonEngine, _expected_sample_distances
+from simulator.horizon.engine import (
+    HorizonEngine,
+    _expected_sample_distances,
+    apparent_elevation_deg,
+)
 from simulator.horizon.models import (
     HorizonProfileResult,
     HorizonRequest,
+    ObservationSupportClass,
     TerrainRaySample,
     TerrainRaySupport,
+    classify_observation_support,
 )
 from simulator.terrain_adapter.real_provider import (
     BoundaryEdgePolicy,
+    PointSampleOutcome,
     RealRasterTerrainProvider,
     SamplingMode,
     build_ray_support,
@@ -147,6 +156,31 @@ class SeamTransitionRecord:
     reason: str
     blended: bool = False
     blend_weight_fine: float | None = None
+    local_elevation_residual_m: float | None = None
+    is_discontinuity: bool = False
+    propagated_uncertainty_m: float | None = None
+
+
+@dataclass(frozen=True)
+class MultiScaleRoutingPolicy:
+    """Multi-scale tier routing policy governing distance thresholds and origins."""
+
+    tier1_max_distance_m: float = 5_000.0  # 5 m DEM near-field range cutoff
+    tier2_max_distance_m: float = 25_000.0  # 80 m DEM mid-field range cutoff
+    tier3_max_distance_m: float = 120_000.0  # 240 m DEM far-field range cutoff
+    distance_reference: str = "OBSERVER_RAY_ORIGIN"  # Great-circle distance along ray from observer
+
+    def __post_init__(self) -> None:
+        """Validate strictly positive monotonic tier cutoffs."""
+        if (
+            self.tier1_max_distance_m <= 0.0
+            or self.tier2_max_distance_m < self.tier1_max_distance_m
+            or self.tier3_max_distance_m < self.tier2_max_distance_m
+        ):
+            raise RealTerrainIntegrityError(
+                "MultiScaleRoutingPolicy thresholds must be strictly positive and monotonic: "
+                "0 < tier1 <= tier2 <= tier3."
+            )
 
 
 @dataclass(frozen=True)
@@ -159,9 +193,15 @@ class MultiScaleSeamPolicy:
     seam_blend_mode: SeamBlendMode = SeamBlendMode.UNBLENDED_EXPLICIT
     blend_annulus_width_m: float = 200.0
     max_blend_step_m: float = 5.0
+    propagate_seam_uncertainty: bool = True
+    routing: MultiScaleRoutingPolicy | None = None
 
     def __post_init__(self) -> None:
         """Validate monotonic positive tier cutoffs and finite seam blend dimensions."""
+        if self.routing is not None:
+            object.__setattr__(self, "tier1_max_distance_m", self.routing.tier1_max_distance_m)
+            object.__setattr__(self, "tier2_max_distance_m", self.routing.tier2_max_distance_m)
+            object.__setattr__(self, "tier3_max_distance_m", self.routing.tier3_max_distance_m)
         if (
             self.tier1_max_distance_m <= 0.0
             or self.tier2_max_distance_m < self.tier1_max_distance_m
@@ -175,6 +215,15 @@ class MultiScaleSeamPolicy:
         if self.max_blend_step_m < 0.0 or not math.isfinite(self.max_blend_step_m):
             raise RealTerrainIntegrityError("max_blend_step_m must be finite and non-negative.")
 
+    @property
+    def routing_policy(self) -> MultiScaleRoutingPolicy:
+        """Return explicit MultiScaleRoutingPolicy instance matching configured cutoffs."""
+        return MultiScaleRoutingPolicy(
+            tier1_max_distance_m=self.tier1_max_distance_m,
+            tier2_max_distance_m=self.tier2_max_distance_m,
+            tier3_max_distance_m=self.tier3_max_distance_m,
+        )
+
     def default_cutoff_for_tier(self, tier: TerrainTier) -> float:
         """Return the configured distance cutoff in metres for a terrain tier."""
         if tier is TerrainTier.TIER_1_NEAR_FIELD:
@@ -182,6 +231,72 @@ class MultiScaleSeamPolicy:
         if tier is TerrainTier.TIER_2_MID_FIELD:
             return self.tier2_max_distance_m
         return self.tier3_max_distance_m
+
+
+@dataclass(frozen=True)
+class AdaptiveRaySamplingPolicy:
+    """Adaptive multi-scale distance step sizing and local slope/discontinuity refinement."""
+
+    tier1_step_m: float = 5.0  # 5m DEM tier interval (suggested 2.5 - 5.0 m)
+    tier2_step_m: float = 25.0  # 80m DEM tier interval (suggested 20 - 40 m)
+    tier3_step_m: float = 80.0  # 240m DEM tier interval (suggested 60 - 120 m)
+    steep_slope_threshold_deg: float = 15.0  # refine step when terrain slope exceeds threshold
+    enable_steep_refinement: bool = True
+    enable_seam_refinement: bool = True
+    seam_refinement_margin_m: float = 200.0
+    seam_refinement_step_m: float = 5.0
+
+    def __post_init__(self) -> None:
+        """Validate positive finite intervals and thresholds."""
+        for name, val in (
+            ("tier1_step_m", self.tier1_step_m),
+            ("tier2_step_m", self.tier2_step_m),
+            ("tier3_step_m", self.tier3_step_m),
+            ("seam_refinement_margin_m", self.seam_refinement_margin_m),
+            ("seam_refinement_step_m", self.seam_refinement_step_m),
+        ):
+            if not isinstance(val, (int, float)) or not math.isfinite(val) or val <= 0:
+                raise RealTerrainIntegrityError(f"{name} must be finite and strictly positive.")
+        if not (0.0 < self.steep_slope_threshold_deg < 90.0):
+            raise RealTerrainIntegrityError("steep_slope_threshold_deg must be in (0, 90) degrees.")
+
+
+def generate_adaptive_sample_distances(
+    maximum_distance_m: float,
+    sampling_policy: AdaptiveRaySamplingPolicy,
+    seam_policy: MultiScaleSeamPolicy,
+) -> tuple[float, ...]:
+    """Generate tier-adapted non-uniform sample distances with boundary refinement."""
+    if maximum_distance_m <= 0.0 or not math.isfinite(maximum_distance_m):
+        raise RealTerrainIntegrityError("maximum_distance_m must be finite and positive.")
+
+    distances: list[float] = []
+    current_d = 0.0
+    r1 = seam_policy.tier1_max_distance_m
+    r2 = seam_policy.tier2_max_distance_m
+    w = sampling_policy.seam_refinement_margin_m
+
+    while current_d < maximum_distance_m - 1e-6:
+        if current_d < r1:
+            step = sampling_policy.tier1_step_m
+        elif current_d < r2:
+            step = sampling_policy.tier2_step_m
+        else:
+            step = sampling_policy.tier3_step_m
+
+        if sampling_policy.enable_seam_refinement:
+            near_seam1 = abs(current_d - r1) <= w
+            near_seam2 = abs(current_d - r2) <= w
+            if near_seam1 or near_seam2:
+                step = min(step, sampling_policy.seam_refinement_step_m)
+
+        current_d += step
+        if current_d >= maximum_distance_m - 1e-6:
+            distances.append(maximum_distance_m)
+            break
+        distances.append(current_d)
+
+    return tuple(sorted(set(distances)))
 
 
 @dataclass
@@ -248,6 +363,7 @@ class MultiScaleTerrainRayProvider:
         layers: Sequence[MultiScaleLayerConfig],
         *,
         policy: MultiScaleSeamPolicy | None = None,
+        adaptive_policy: AdaptiveRaySamplingPolicy | None = None,
         sampling_mode: SamplingMode = SamplingMode.BILINEAR,
         boundary_edge_policy: BoundaryEdgePolicy = BoundaryEdgePolicy.CLAMP_WITHIN_AREA,
         snapshot_mode: RealRasterSnapshotMode = RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
@@ -263,6 +379,7 @@ class MultiScaleTerrainRayProvider:
                 "MultiScaleTerrainRayProvider requires at least one layer."
             )
         self._policy = policy or MultiScaleSeamPolicy()
+        self._adaptive_policy = adaptive_policy
         self._sampling_mode = sampling_mode
         self._boundary_edge_policy = boundary_edge_policy
         self._snapshot_mode = snapshot_mode
@@ -310,6 +427,147 @@ class MultiScaleTerrainRayProvider:
     def policy(self) -> MultiScaleSeamPolicy:
         """Return the configured multi-scale seam blending and cutoff policy."""
         return self._policy
+
+    @property
+    def source_id(self) -> str:
+        """Composite identifier representing configured multi-scale source layers."""
+        return "+".join(c.spec.source_id for c in self._configs)
+
+    @property
+    def native_resolution_m(self) -> float:
+        """Finest nominal horizontal resolution in metres among configured tiers."""
+        res_list = [
+            c.spec.native_resolution_m
+            for c in self._configs
+            if c.spec.native_resolution_m is not None and c.spec.native_resolution_m > 0
+        ]
+        return min(res_list) if res_list else 240.0
+
+    def sample_lat_lon(self, latitude_deg: float, longitude_deg: float) -> PointSampleOutcome:
+        """Sample composite elevation across tiers at spherical lunar coordinates."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        lat_norm = float(latitude_deg)
+        lon_norm = normalize_longitude_east_deg(float(longitude_deg))
+        for rt in self._runtimes:
+            x_m, y_m = forward_polar_stereographic(lat_norm, lon_norm, rt.session.crs_params)
+            elev, _, _, _, _ = self._sample_runtime(rt, x_m, y_m, lat_norm)
+            if elev is not None:
+                return PointSampleOutcome(elevation_m=elev, reason=None, in_bounds=True)
+        return PointSampleOutcome(
+            elevation_m=None, reason="all_tiers_nodata_or_out_of_bounds", in_bounds=False
+        )
+
+    def sample_projected(self, x_m: float, y_m: float) -> PointSampleOutcome:
+        """Sample composite elevation across tiers at projected polar stereographic coordinates."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        lat_deg, lon_deg = inverse_polar_stereographic(
+            x_m, y_m, self._runtimes[0].session.crs_params
+        )
+        return self.sample_lat_lon(lat_deg, lon_deg)
+
+    def get_elevation(
+        self,
+        bounds: tuple[float, float, float, float] | None = None,
+        resolution_m: float | None = None,
+    ) -> Any:
+        """Return elevation sample or array from the primary active tier."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        return self._runtimes[0].provider.get_elevation(bounds=bounds, resolution_m=resolution_m)
+
+    def get_uncertainty(
+        self,
+        bounds: tuple[float, float, float, float] | None = None,
+        resolution_m: float | None = None,
+    ) -> Any:
+        """Return companion uncertainty raster array or sample if available on the primary tier."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        if self._runtimes[0].uncertainty_provider is not None:
+            return self._runtimes[0].uncertainty_provider.get_elevation(
+                bounds=bounds, resolution_m=resolution_m
+            )
+        return None
+
+    def get_metadata(self) -> dict[str, Any]:
+        """Return standardized composite multi-scale metadata."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        return {
+            "source_id": self.source_id,
+            "native_resolution_m": self.native_resolution_m,
+            "policy": {
+                "seam_blend_mode": self._policy.seam_blend_mode.value,
+                "tier1_max_distance_m": self._policy.tier1_max_distance_m,
+                "tier2_max_distance_m": self._policy.tier2_max_distance_m,
+                "tier3_max_distance_m": self._policy.tier3_max_distance_m,
+                "blend_annulus_width_m": self._policy.blend_annulus_width_m,
+            },
+            "tiers": [
+                {
+                    "source_id": rt.config.spec.source_id,
+                    "tier": rt.config.tier.value,
+                    "resolution_m": rt.provider.native_resolution_m,
+                    "has_ldec": rt.ldec_provider is not None,
+                    "has_effres": rt.effres_provider is not None,
+                    "has_uncertainty": rt.uncertainty_provider is not None,
+                }
+                for rt in self._runtimes
+            ],
+        }
+
+    def cache_stats(self) -> dict[str, Any]:
+        """Aggregate tile cache performance metrics across all active tier and companion rasters."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        total_hits = 0
+        total_misses = 0
+        total_evictions = 0
+        total_memory = 0
+        total_cached_tiles = 0
+        layer_stats: dict[str, Any] = {}
+
+        for rt in self._runtimes:
+            for prov in (
+                rt.provider,
+                rt.ldec_provider,
+                rt.effres_provider,
+                rt.uncertainty_provider,
+            ):
+                if prov is not None:
+                    st = prov.cache_stats()
+                    total_hits += st["hits"]
+                    total_misses += st["misses"]
+                    total_evictions += st["evictions"]
+                    total_memory += st["memory_bytes"]
+                    total_cached_tiles += st["cached_tiles"]
+                    layer_stats[prov.source_id] = st
+
+        total_q = total_hits + total_misses
+        return {
+            "hits": total_hits,
+            "misses": total_misses,
+            "evictions": total_evictions,
+            "cached_tiles": total_cached_tiles,
+            "memory_bytes": total_memory,
+            "hit_ratio": (total_hits / total_q) if total_q > 0 else 0.0,
+            "layers": layer_stats,
+        }
+
+    def clear_cache(self) -> None:
+        """Evict all cached tiles and reset query counters across all active providers."""
+        if not self._opened or self._closed:
+            raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
+        for rt in self._runtimes:
+            rt.provider.clear_cache()
+            if rt.ldec_provider is not None:
+                rt.ldec_provider.clear_cache()
+            if rt.effres_provider is not None:
+                rt.effres_provider.clear_cache()
+            if rt.uncertainty_provider is not None:
+                rt.uncertainty_provider.clear_cache()
 
     def _verify_companion_geometry(
         self,
@@ -612,27 +870,42 @@ class MultiScaleTerrainRayProvider:
 
     def _sample_runtime(
         self, rt: _OpenedLayerRuntime, x_m: float, y_m: float, lat_deg: float
-    ) -> tuple[float | None, float | None, float | None, str | None]:
-        """Return `(elevation_m, eff_res_m, uncertainty_m, rejection_reason)` for one layer."""
+    ) -> tuple[
+        float | None, float | None, float | None, ObservationSupportClass | None, str | None
+    ]:
+        """Return (elevation_m, eff_res_m, unc_m, support, reason) for one layer."""
         if not rt.allows_latitude(lat_deg):
-            return None, None, None, "outside_product_latitude_envelope"
+            return None, None, None, None, "outside_product_latitude_envelope"
 
         outcome = rt.provider.sample_projected(x_m, y_m)
         if not outcome.valid or outcome.elevation_m is None:
-            return None, None, None, outcome.reason or "missing"
+            return (
+                None,
+                None,
+                None,
+                ObservationSupportClass.ZERO_SUPPORT,
+                outcome.reason or "missing",
+            )
 
+        ldec_val: float | None = None
         if rt.ldec_provider is not None:
             ldec_out = rt.ldec_provider.sample_projected(x_m, y_m)
             if not ldec_out.valid or ldec_out.elevation_m is None:
                 rt.ldec_nodata_hits += 1
                 if rt.config.ldec_policy is LdecSupportPolicy.REJECT_ZERO_SUPPORT:
-                    return None, None, None, "ldec_nodata"
+                    return None, None, None, ObservationSupportClass.ZERO_SUPPORT, "ldec_nodata"
             else:
                 ldec_val = ldec_out.elevation_m
                 if ldec_val <= 0.0:
                     rt.ldec_zero_hits += 1
                     if rt.config.ldec_policy is LdecSupportPolicy.REJECT_ZERO_SUPPORT:
-                        return None, None, None, "ldec_zero_support"
+                        return (
+                            None,
+                            None,
+                            None,
+                            ObservationSupportClass.INTERPOLATED_ONLY,
+                            "ldec_zero_support",
+                        )
                 elif abs(ldec_val - round(ldec_val)) > 1e-6:
                     # Non-integer count signals feathered or interpolated transition zone.
                     rt.ldec_feathered_hits += 1
@@ -659,7 +932,8 @@ class MultiScaleTerrainRayProvider:
             ):
                 uncertainty_m = unc_out.elevation_m
 
-        return outcome.elevation_m, eff_res, uncertainty_m, None
+        support_class = classify_observation_support(ldec_val, is_valid=True, effres_m=eff_res)
+        return outcome.elevation_m, eff_res, uncertainty_m, support_class, None
 
     def samples_for_ray(
         self,
@@ -667,12 +941,24 @@ class MultiScaleTerrainRayProvider:
         azimuth_deg: float,
         maximum_distance_m: float,
         sampling_interval_m: float,
+        *,
+        adaptive_policy: AdaptiveRaySamplingPolicy | None = None,
+        force_uniform: bool = False,
     ) -> TerrainRaySupport:
         """Sample elevations across tiers with deterministic fallback & conditional cosine seams."""
         if not self._opened or self._closed:
             raise RealTerrainIntegrityError("MultiScaleTerrainRayProvider is not open.")
 
-        distances = _expected_sample_distances(maximum_distance_m, sampling_interval_m)
+        effective_adaptive_policy = (
+            None if force_uniform else (adaptive_policy or self._adaptive_policy)
+        )
+        if effective_adaptive_policy is not None:
+            distances = generate_adaptive_sample_distances(
+                maximum_distance_m, effective_adaptive_policy, self._policy
+            )
+        else:
+            distances = _expected_sample_distances(maximum_distance_m, sampling_interval_m)
+
         obs_lat = float(observer.latitude_deg)
         obs_lon = normalize_longitude_east_deg(float(observer.longitude_deg))
         radius_m = self._runtimes[0].session.crs_params.radius_m
@@ -693,9 +979,13 @@ class MultiScaleTerrainRayProvider:
             chosen_eff_res: float | None = None
             chosen_unc: float | None = None
             chosen_source_id: str | None = None
+            chosen_support: ObservationSupportClass | None = None
             fallback_reason: str | None = None
             blended = False
             blend_w: float | None = None
+            is_disc = False
+            step_residual_m: float | None = None
+            propagated_unc: float | None = None
 
             for rt_idx, rt in enumerate(self._runtimes):
                 within_cutoff = dist_m <= rt.effective_max_distance_m + 1e-9
@@ -703,7 +993,7 @@ class MultiScaleTerrainRayProvider:
                     fallback_reason = "tier_cutoff"
                     continue
                 x_m, y_m = forward_polar_stereographic(lat_deg, lon_deg, rt.session.crs_params)
-                elev, eff_res, unc_m, rej = self._sample_runtime(rt, x_m, y_m, lat_deg)
+                elev, eff_res, unc_m, supp_cls, rej = self._sample_runtime(rt, x_m, y_m, lat_deg)
                 if elev is None:
                     fallback_reason = rej or "missing"
                     continue
@@ -714,63 +1004,78 @@ class MultiScaleTerrainRayProvider:
                 chosen_eff_res = eff_res
                 chosen_unc = unc_m
                 chosen_source_id = rt.provider.source_id
+                chosen_support = supp_cls
+                propagated_unc = unc_m
 
-                # Conditional cosine blend ONLY in annulus when pair overlap passed validation.
-                if (
-                    self._policy.seam_blend_mode is SeamBlendMode.CONDITIONAL_COSINE_ANNULUS
-                    and dist_m > rt.effective_max_distance_m - self._policy.blend_annulus_width_m
-                ):
+                # Evaluate seam transition against adjacent coarser tier in transition zone
+                if dist_m > rt.effective_max_distance_m - self._policy.blend_annulus_width_m:
                     for coarse_rt in self._runtimes[rt_idx + 1 :]:
                         if coarse_rt.config.tier <= rt.config.tier:
                             continue
                         if dist_m > coarse_rt.effective_max_distance_m + 1e-9:
                             continue
-                        pair = (rt.provider.source_id, coarse_rt.provider.source_id)
-                        if pair not in self._verified_blend_pairs:
-                            continue
                         cx_m, cy_m = forward_polar_stereographic(
                             lat_deg, lon_deg, coarse_rt.session.crs_params
                         )
-                        c_elev, c_eff_res, c_unc_m, _ = self._sample_runtime(
+                        c_elev, c_eff_res, c_unc_m, c_supp_cls, _ = self._sample_runtime(
                             coarse_rt, cx_m, cy_m, lat_deg
                         )
                         if c_elev is not None:
-                            w = _cosine_blend_weight(
-                                dist_m,
-                                rt.effective_max_distance_m,
-                                self._policy.blend_annulus_width_m,
-                            )
-                            chosen_elev = w * elev + (1.0 - w) * c_elev
-                            chosen_native_res = max(
-                                rt.provider.native_resolution_m,
-                                coarse_rt.provider.native_resolution_m,
-                            )
-                            if w >= 1.0:
-                                chosen_eff_res = eff_res
-                                chosen_unc = unc_m
-                            elif w <= 0.0:
-                                chosen_eff_res = c_eff_res
-                                chosen_unc = c_unc_m
-                            else:
-                                chosen_eff_res = (
-                                    max(eff_res, c_eff_res)
-                                    if (eff_res is not None and c_eff_res is not None)
-                                    else None
+                            step_residual_m = abs(elev - c_elev)
+                            if step_residual_m > self._policy.max_blend_step_m:
+                                # Step exceeds scientific blending threshold -> flag discontinuity!
+                                # Preserve native fine-scale elevation without silent averaging.
+                                is_disc = True
+                                if self._policy.propagate_seam_uncertainty:
+                                    propagated_unc = (
+                                        math.hypot(unc_m, step_residual_m)
+                                        if unc_m is not None
+                                        else step_residual_m
+                                    )
+                                    chosen_unc = propagated_unc
+                            elif (
+                                self._policy.seam_blend_mode
+                                is SeamBlendMode.CONDITIONAL_COSINE_ANNULUS
+                                and (rt.provider.source_id, coarse_rt.provider.source_id)
+                                in self._verified_blend_pairs
+                            ):
+                                w = _cosine_blend_weight(
+                                    dist_m,
+                                    rt.effective_max_distance_m,
+                                    self._policy.blend_annulus_width_m,
                                 )
-                                chosen_unc = (
-                                    math.hypot(w * unc_m, (1.0 - w) * c_unc_m)
-                                    if (unc_m is not None and c_unc_m is not None)
-                                    else None
+                                chosen_elev = w * elev + (1.0 - w) * c_elev
+                                chosen_native_res = max(
+                                    rt.provider.native_resolution_m,
+                                    coarse_rt.provider.native_resolution_m,
                                 )
-                            chosen_source_id = (
-                                f"{rt.provider.source_id}+{coarse_rt.provider.source_id}"
-                            )
-                            coarse_rt.used_samples += 1
-                            blended = True
-                            blend_w = w
-                            if coarse_rt.provider.source_id not in used_source_ids:
-                                used_source_ids.append(coarse_rt.provider.source_id)
-                            break
+                                chosen_support = ObservationSupportClass.FEATHERED_OR_TRANSITIONAL
+                                if w >= 1.0:
+                                    chosen_eff_res = eff_res
+                                    chosen_unc = unc_m
+                                elif w <= 0.0:
+                                    chosen_eff_res = c_eff_res
+                                    chosen_unc = c_unc_m
+                                else:
+                                    chosen_eff_res = (
+                                        max(eff_res, c_eff_res)
+                                        if (eff_res is not None and c_eff_res is not None)
+                                        else None
+                                    )
+                                    chosen_unc = (
+                                        math.hypot(w * unc_m, (1.0 - w) * c_unc_m)
+                                        if (unc_m is not None and c_unc_m is not None)
+                                        else None
+                                    )
+                                chosen_source_id = (
+                                    f"{rt.provider.source_id}+{coarse_rt.provider.source_id}"
+                                )
+                                coarse_rt.used_samples += 1
+                                blended = True
+                                blend_w = w
+                                if coarse_rt.provider.source_id not in used_source_ids:
+                                    used_source_ids.append(coarse_rt.provider.source_id)
+                        break
                 break
 
             if chosen_rt is None or chosen_elev is None or chosen_source_id is None:
@@ -795,27 +1100,38 @@ class MultiScaleTerrainRayProvider:
                 used_source_ids.append(chosen_source_id)
 
             if prev_source_id is not None and chosen_source_id != prev_source_id:
+                reason = fallback_reason or (
+                    "annular_blend"
+                    if blended
+                    else ("seam_discontinuity_unblended" if is_disc else "tier_switch")
+                )
                 self._transitions.append(
                     SeamTransitionRecord(
                         azimuth_deg=azimuth_deg,
                         distance_m=dist_m,
                         from_source_id=prev_source_id,
                         to_source_id=chosen_source_id,
-                        reason=fallback_reason or ("annular_blend" if blended else "tier_switch"),
+                        reason=reason,
                         blended=blended,
                         blend_weight_fine=blend_w,
+                        local_elevation_residual_m=step_residual_m,
+                        is_discontinuity=is_disc,
+                        propagated_uncertainty_m=propagated_unc if is_disc else None,
                     )
                 )
-            elif blended:
+            elif blended or is_disc:
                 self._transitions.append(
                     SeamTransitionRecord(
                         azimuth_deg=azimuth_deg,
                         distance_m=dist_m,
                         from_source_id=chosen_rt.provider.source_id,
                         to_source_id=chosen_source_id,
-                        reason="annular_blend",
-                        blended=True,
+                        reason="annular_blend" if blended else "seam_discontinuity_flagged",
+                        blended=blended,
                         blend_weight_fine=blend_w,
+                        local_elevation_residual_m=step_residual_m,
+                        is_discontinuity=is_disc,
+                        propagated_uncertainty_m=propagated_unc if is_disc else None,
                     )
                 )
             prev_source_id = chosen_source_id
@@ -833,8 +1149,80 @@ class MultiScaleTerrainRayProvider:
                 effective_resolution_m=chosen_eff_res,
                 elevation_uncertainty_m=chosen_unc,
                 valid=True,
+                observation_support=chosen_support,
             )
             source_spans[idx] = chosen_source_id
+
+        # Steep slope adaptive refinement (Finding 5)
+        if (
+            effective_adaptive_policy is not None
+            and effective_adaptive_policy.enable_steep_refinement
+        ):
+            refined_samples: list[TerrainRaySample] = []
+            sorted_indices = sorted(samples_by_idx.keys())
+            steep_tan = math.tan(math.radians(effective_adaptive_policy.steep_slope_threshold_deg))
+
+            for i in range(len(sorted_indices) - 1):
+                idx_curr = sorted_indices[i]
+                idx_next = sorted_indices[i + 1]
+                s_curr = samples_by_idx[idx_curr]
+                s_next = samples_by_idx[idx_next]
+                refined_samples.append(s_curr)
+
+                if (
+                    s_curr.valid
+                    and s_next.valid
+                    and s_curr.coordinate is not None
+                    and s_next.coordinate is not None
+                ):
+                    delta_d = s_next.distance_m - s_curr.distance_m
+                    delta_z = abs(
+                        float(s_next.coordinate.elevation_datum_m or 0.0)
+                        - float(s_curr.coordinate.elevation_datum_m or 0.0)
+                    )
+                    if (
+                        delta_d > effective_adaptive_policy.tier1_step_m
+                        and (delta_z / delta_d) > steep_tan
+                    ):
+                        mid_d = (s_curr.distance_m + s_next.distance_m) / 2.0
+                        mid_lat, mid_lon = ray_point_on_sphere(
+                            obs_lat, obs_lon, azimuth_deg, mid_d, reference_radius_m=radius_m
+                        )
+                        for rt in self._runtimes:
+                            if mid_d <= rt.effective_max_distance_m + 1e-9:
+                                mx, my = forward_polar_stereographic(
+                                    mid_lat, mid_lon, rt.session.crs_params
+                                )
+                                melev, meff, munc, msupp, _ = self._sample_runtime(
+                                    rt, mx, my, mid_lat
+                                )
+                                if melev is not None:
+                                    mid_coord = LunarCoordinate(
+                                        latitude_deg=mid_lat,
+                                        longitude_deg=mid_lon,
+                                        elevation_datum_m=melev,
+                                    )
+                                    mid_sample = TerrainRaySample(
+                                        distance_m=mid_d,
+                                        coordinate=mid_coord,
+                                        source_id=f"{rt.provider.source_id}:steep_refined",
+                                        native_resolution_m=rt.provider.native_resolution_m,
+                                        effective_resolution_m=meff,
+                                        elevation_uncertainty_m=munc,
+                                        valid=True,
+                                        observation_support=msupp,
+                                    )
+                                    refined_samples.append(mid_sample)
+                                    break
+            if sorted_indices:
+                refined_samples.append(samples_by_idx[sorted_indices[-1]])
+
+            if len(refined_samples) > len(sorted_indices):
+                refined_samples.sort(key=lambda s: s.distance_m)
+                distances = tuple(s.distance_m for s in refined_samples)
+                samples_by_idx = {i: s for i, s in enumerate(refined_samples)}
+                missing_indices = [i for i, s in enumerate(refined_samples) if not s.valid]
+                source_spans = [s.source_id for s in refined_samples]
 
         return build_ray_support(
             distances=distances,
@@ -844,6 +1232,62 @@ class MultiScaleTerrainRayProvider:
             maximum_distance_m=maximum_distance_m,
             ordered_source_ids=used_source_ids,
         )
+
+    def evaluate_horizon_convergence(
+        self,
+        observer: LunarCoordinate,
+        azimuth_deg: float,
+        maximum_distance_m: float,
+        *,
+        adaptive_policy: AdaptiveRaySamplingPolicy | None = None,
+        reference_step_m: float = 2.5,
+    ) -> dict[str, float]:
+        """Compare adaptive raycast against uniform reference raycast for convergence."""
+        policy = adaptive_policy or self._adaptive_policy or AdaptiveRaySamplingPolicy()
+        radius_m = self._runtimes[0].session.crs_params.radius_m
+
+        sup_adapt = self.samples_for_ray(
+            observer, azimuth_deg, maximum_distance_m, 20.0, adaptive_policy=policy
+        )
+        sup_ref = self.samples_for_ray(
+            observer,
+            azimuth_deg,
+            maximum_distance_m,
+            reference_step_m,
+            force_uniform=True,
+        )
+
+        obs_datum = float(observer.elevation_datum_m or 0.0)
+
+        def max_angle(support: TerrainRaySupport) -> tuple[float, float]:
+            max_ang = -90.0
+            crit_dist = 0.0
+            for s in support.samples:
+                if not s.valid or s.coordinate is None:
+                    continue
+                d = s.distance_m
+                if d <= 1e-3:
+                    continue
+                sep = d / radius_m
+                ang = apparent_elevation_deg(obs_datum, float(s.coordinate.elevation_datum_m), sep)
+                if ang > max_ang:
+                    max_ang = ang
+                    crit_dist = d
+            return max_ang, crit_dist
+
+        ang_adapt, d_adapt = max_angle(sup_adapt)
+        ang_ref, d_ref = max_angle(sup_ref)
+        delta_angle = abs(ang_adapt - ang_ref)
+
+        return {
+            "azimuth_deg": azimuth_deg,
+            "adaptive_horizon_angle_deg": ang_adapt,
+            "reference_horizon_angle_deg": ang_ref,
+            "horizon_angle_error_deg": delta_angle,
+            "adaptive_sample_count": len(sup_adapt.samples),
+            "reference_sample_count": len(sup_ref.samples),
+            "converged": float(delta_angle < 0.05),
+        }
 
     def _snapshot_counters(self) -> tuple[int, tuple[tuple[int, int, int, int, int, int], ...]]:
         """Capture transition count and per-layer cumulative counters for per-request deltas."""
@@ -1011,6 +1455,7 @@ class MultiScaleHorizonApplicationService:
         self,
         *,
         policy: MultiScaleSeamPolicy | None = None,
+        adaptive_policy: AdaptiveRaySamplingPolicy | None = None,
         sampling_mode: SamplingMode = SamplingMode.BILINEAR,
         boundary_edge_policy: BoundaryEdgePolicy = BoundaryEdgePolicy.CLAMP_WITHIN_AREA,
         snapshot_mode: RealRasterSnapshotMode = RealRasterSnapshotMode.VERIFIED_READONLY_STORE,
@@ -1022,6 +1467,7 @@ class MultiScaleHorizonApplicationService:
     ) -> None:
         """Configure seam policy, sampling rules, and snapshot mode for bundle execution."""
         self._policy = policy or MultiScaleSeamPolicy()
+        self._adaptive_policy = adaptive_policy
         self._sampling_mode = sampling_mode
         self._boundary_edge_policy = boundary_edge_policy
         self._snapshot_mode = snapshot_mode
@@ -1059,6 +1505,7 @@ class MultiScaleHorizonApplicationService:
         ms_provider = MultiScaleTerrainRayProvider(
             layers,
             policy=self._policy,
+            adaptive_policy=self._adaptive_policy,
             sampling_mode=self._sampling_mode,
             boundary_edge_policy=self._boundary_edge_policy,
             snapshot_mode=self._snapshot_mode,

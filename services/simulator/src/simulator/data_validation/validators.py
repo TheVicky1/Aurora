@@ -45,8 +45,16 @@ def check_band_role_domain(
             errors.append(f"Negative values ({min_val}) forbidden for LDEC raster.")
         elif role is BandRole.UNCERTAINTY and min_val < 0.0:
             errors.append(f"Negative values ({min_val}) forbidden for UNCERTAINTY raster.")
-        elif role is BandRole.MASK and min_val < 0.0:
-            errors.append(f"Negative mask class ({min_val}) in MASK raster.")
+        elif role is BandRole.MASK:
+            if min_val < 0.0:
+                if min_val == -20000.0 and max_val <= 20000.0:
+                    warnings.append(
+                        f"Signed mask DN domain [{min_val}, {max_val}] observed "
+                        "(PGDA PSR encoding); PDS3 scaling ((DN * 0.000025) + 0.5) "
+                        "converts to binary [0, 1]."
+                    )
+                else:
+                    errors.append(f"Negative mask class ({min_val}) in MASK raster.")
     if role is BandRole.LDEC and dtypes and np.issubdtype(np.dtype(dtypes[0]), np.floating):
         warnings.append(
             "LDEC companion stored as floating-point; "

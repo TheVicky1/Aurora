@@ -13,11 +13,13 @@ from simulator.horizon.models import (
     HorizonProfileResult,
     HorizonRequest,
     HorizonSerializationError,
+    ObservationSupportClass,
     RaySupportInterval,
     TerrainRayProvider,
     TerrainRaySample,
     TerrainRaySupport,
     UncertaintyState,
+    classify_observation_support,
 )
 
 __all__ = [
@@ -30,10 +32,12 @@ __all__ = [
     "HorizonRequest",
     "HorizonRequestError",
     "HorizonSerializationError",
+    "ObservationSupportClass",
     "RaySupportInterval",
     "TerrainRayProvider",
     "TerrainRaySample",
     "TerrainRaySupport",
     "UncertaintyState",
     "apparent_elevation_deg",
+    "classify_observation_support",
 ]
