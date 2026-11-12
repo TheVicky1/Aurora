@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from simulator.geometry.contracts import (
+    AberrationCorrection,
     GeometryError,
     ScientificProvenance,
     SolarEventResult,
@@ -26,10 +27,17 @@ class SolarEventDetector:
         self._geom_service = LocalSolarGeometryService(self._manager)
         self._client = SpiceClient()
 
-    def _eval_elevation(self, lat: float, lon: float, et: float, elev_m: float) -> float:
+    def _eval_elevation(
+        self,
+        lat: float,
+        lon: float,
+        et: float,
+        elev_m: float,
+        abcorr: AberrationCorrection = "NONE",
+    ) -> float:
         """Internal helper to calculate solar elevation angle at epoch ET."""
         res = self._geom_service.calculate_solar_geometry_at_et(
-            lat, lon, et, elevation_datum_m=elev_m
+            lat, lon, et, elevation_datum_m=elev_m, abcorr=abcorr
         )
         return res.solar_elevation_deg
 
@@ -43,6 +51,7 @@ class SolarEventDetector:
         elevation_datum_m: float = 0.0,
         target_precision_seconds: float = 1.0,
         coarse_step_seconds: float = 1800.0,
+        abcorr: AberrationCorrection = "NONE",
     ) -> list[SolarEventResult]:
         """Detect all geometric sunrise and sunset events occurring within [start_utc, end_utc]."""
         start_et = self._time_conv.utc_to_et(start_utc)
@@ -54,56 +63,76 @@ class SolarEventDetector:
                 error_code="INVALID_TIME_INTERVAL",
             )
 
-        events: list[SolarEventResult] = []
+        # 1. Coarse scan: sample across complete interval to collect brackets and bounds
+        sample_times: list[float] = []
+        sample_elevs: list[float] = []
+
         curr_et = start_et
-        prev_et = start_et
-        prev_elev = self._eval_elevation(latitude_deg, longitude_deg, prev_et, elevation_datum_m)
-
-        global_min_elev = prev_elev
-        global_max_elev = prev_elev
-
-        # Coarse scan to bracket zero-crossings
         while curr_et < end_et:
-            next_et = min(curr_et + coarse_step_seconds, end_et)
-            next_elev = self._eval_elevation(
-                latitude_deg, longitude_deg, next_et, elevation_datum_m
+            elev = self._eval_elevation(
+                latitude_deg, longitude_deg, curr_et, elevation_datum_m, abcorr=abcorr
             )
+            sample_times.append(curr_et)
+            sample_elevs.append(elev)
+            curr_et = min(curr_et + coarse_step_seconds, end_et)
 
-            global_min_elev = min(global_min_elev, next_elev)
-            global_max_elev = max(global_max_elev, next_elev)
+        # Ensure final boundary point is sampled
+        if not sample_times or sample_times[-1] < end_et:
+            elev_end = self._eval_elevation(
+                latitude_deg, longitude_deg, end_et, elevation_datum_m, abcorr=abcorr
+            )
+            sample_times.append(end_et)
+            sample_elevs.append(elev_end)
 
-            # Check for sign change bracket
-            if (prev_elev <= 0.0 and next_elev >= 0.0) or (prev_elev >= 0.0 and next_elev <= 0.0):
-                # We have a crossing bracket between curr_et and next_et!
+        global_min_elev = min(sample_elevs)
+        global_max_elev = max(sample_elevs)
+
+        # 2. Identify crossing and grazing brackets
+        events: list[SolarEventResult] = []
+        for idx in range(len(sample_times) - 1):
+            t0, t1 = sample_times[idx], sample_times[idx + 1]
+            e0, e1 = sample_elevs[idx], sample_elevs[idx + 1]
+
+            # Sign-change crossing or grazing contact near horizon
+            is_crossing = (e0 <= 0.0 and e1 >= 0.0) or (e0 >= 0.0 and e1 <= 0.0)
+            is_grazing = abs(e0) < 1e-4 or abs(e1) < 1e-4
+
+            if is_crossing or is_grazing:
                 event = self._refine_event(
                     latitude_deg,
                     longitude_deg,
-                    curr_et,
-                    next_et,
-                    prev_elev,
-                    next_elev,
+                    t0,
+                    t1,
+                    e0,
+                    e1,
                     start_utc,
                     end_utc,
                     elevation_datum_m,
                     target_precision_seconds,
                     global_min_elev,
                     global_max_elev,
+                    abcorr=abcorr,
                 )
                 if event is not None:
-                    events.append(event)
-
-            curr_et = next_et
-            prev_elev = next_elev
+                    # Avoid duplicate event if boundary coincides with previous
+                    is_new = not events or (
+                        event.event_time_et is not None
+                        and events[-1].event_time_et is not None
+                        and abs(event.event_time_et - events[-1].event_time_et)
+                        > target_precision_seconds * 2
+                    )
+                    if is_new:
+                        events.append(event)
 
         if not events:
-            # No events detected: return structured no-event record with elevation bounds
+            # No events detected: return structured no-event record with bounds over full interval
             prov = ScientificProvenance(
                 manifest_id=self._manager.manifest.manifest_id,
                 manifest_sha256=self._manager.manifest.manifest_sha256,
                 calculation_epoch_utc=f"{start_utc} to {end_utc}",
                 ephemeris_time_et=start_et,
                 reference_frame=FRAME_MOON_ME,
-                aberration_correction="LT+S",
+                aberration_correction=abcorr,
                 reference_body="MOON",
                 reference_radius_m=LUNAR_REFERENCE_RADIUS_M,
                 calculation_method="Coarse scan + bisection; no geometric horizon crossing found",
@@ -142,6 +171,7 @@ class SolarEventDetector:
         target_precision_seconds: float,
         min_elev: float,
         max_elev: float,
+        abcorr: AberrationCorrection = "NONE",
     ) -> SolarEventResult | None:
         """Refine a zero-crossing bracket down to target temporal precision using bisection."""
         # Classify crossing direction
@@ -149,7 +179,7 @@ class SolarEventDetector:
             event_type = SolarEventType.GEOMETRIC_SUNRISE
         elif elev_low > 0.0 and elev_high < 0.0:
             event_type = SolarEventType.GEOMETRIC_SUNSET
-        elif abs(elev_low) < 1e-6 or abs(elev_high) < 1e-6:
+        elif abs(elev_low) < 1e-4 or abs(elev_high) < 1e-4:
             event_type = SolarEventType.GRAZING_EVENT
         else:
             return None
@@ -162,7 +192,7 @@ class SolarEventDetector:
         while (b - a) > target_precision_seconds and iterations < MAX_BISECTION_ITERATIONS:
             iterations += 1
             m = (a + b) / 2.0
-            f_m = self._eval_elevation(lat, lon, m, elevation_datum_m)
+            f_m = self._eval_elevation(lat, lon, m, elevation_datum_m, abcorr=abcorr)
 
             if abs(f_m) < 1e-9:
                 a = m
@@ -177,7 +207,7 @@ class SolarEventDetector:
 
         event_et = (a + b) / 2.0
         achieved_prec = b - a
-        final_elev = self._eval_elevation(lat, lon, event_et, elevation_datum_m)
+        final_elev = self._eval_elevation(lat, lon, event_et, elevation_datum_m, abcorr=abcorr)
 
         event_utc = self._client.et2utc(event_et, "ISOC", 3)
         if not event_utc.endswith("Z"):
@@ -189,7 +219,7 @@ class SolarEventDetector:
             calculation_epoch_utc=event_utc,
             ephemeris_time_et=event_et,
             reference_frame=FRAME_MOON_ME,
-            aberration_correction="LT+S",
+            aberration_correction=abcorr,
             reference_body="MOON",
             reference_radius_m=LUNAR_REFERENCE_RADIUS_M,
             calculation_method=f"Bisection zero-crossing refinement ({iterations} iterations)",

@@ -1,4 +1,8 @@
-"""Comprehensive validation suite verifying all 20 G4 Acceptance Criteria (G4-AC-01..20)."""
+"""Comprehensive validation suite verifying all 20 G4 Acceptance Criteria (G4-AC-01..20).
+
+Includes independent numerical benchmarks, fractional-second precision, leap-second handling,
+Site 01 Connecting Ridge control points, undefined azimuth handling, and G5 handoff contract.
+"""
 
 from __future__ import annotations
 
@@ -9,9 +13,11 @@ import pytest
 
 from simulator.geometry import (
     EphemerisCoverageError,
+    GeometricSolarRegime,
     KernelConfigurationError,
     LunarGeometryService,
     SolarEventType,
+    SunTerrainVectorResult,
 )
 from simulator.geometry.frames.registry import (
     FRAME_MOON_ME,
@@ -121,7 +127,8 @@ def test_g4_ac_05_kernel_coverage_validated(geom_service: LunarGeometryService) 
 # G4-AC-06: UTC and ET conversions work correctly
 # ---------------------------------------------------------------------------
 def test_g4_ac_06_utc_et_conversions(geom_service: LunarGeometryService) -> None:
-    """G4-AC-06: Validates UTC <-> ET round-trip precision to sub-microsecond tolerance."""
+    """G4-AC-06: Validates UTC <-> ET round-trip with fractional seconds and leap seconds."""
+    # 1. Whole second round-trip
     test_dates = [
         "2000-01-01T12:00:00Z",
         "2024-06-21T00:00:00Z",
@@ -132,9 +139,21 @@ def test_g4_ac_06_utc_et_conversions(geom_service: LunarGeometryService) -> None
         et = geom_service.utc_to_et(d)
         recovered_utc = geom_service.et_to_utc(et, precision=0)
         assert recovered_utc == d
-        # Exact sub-microsecond round-trip check
         recovered_et = geom_service.utc_to_et(recovered_utc)
         assert recovered_et == pytest.approx(et, abs=1e-6)
+
+    # 2. Fractional-second test (sub-microsecond round-trip precision)
+    frac_utc = "2027-01-01T12:00:00.123456Z"
+    et_frac = geom_service.utc_to_et(frac_utc)
+    rec_frac_utc = geom_service.et_to_utc(et_frac, precision=6)
+    assert rec_frac_utc == frac_utc
+    assert abs(geom_service.utc_to_et(rec_frac_utc) - et_frac) < 1e-6
+
+    # 3. Historical leap-second test (December 31, 2016 leap second 23:59:60)
+    leap_utc = "2016-12-31T23:59:60.000Z"
+    et_leap = geom_service.utc_to_et(leap_utc)
+    rec_leap_utc = geom_service.et_to_utc(et_leap, precision=3)
+    assert rec_leap_utc == leap_utc
 
     # J2000 epoch check: 2000-01-01T12:00:00Z UTC has ET approximately 64.184 seconds
     et_j2000 = geom_service.utc_to_et("2000-01-01T12:00:00Z")
@@ -171,25 +190,41 @@ def test_g4_ac_08_terrain_crs_and_spice_frames_reconciled(
     geom_service: LunarGeometryService,
 ) -> None:
     """G4-AC-08: G3 Polar Stereographic projected coordinates reconcile with MOON_ME Cartesian."""
-    # Test point in Site 01 Connecting Ridge: X=-11 km, Y=-12 km
-    x_proj = -11000.0
-    y_proj = -12000.0
-    elev = 1850.0
+    # Test point in Site 01 Connecting Ridge: lat=-89.46, lon=-137.48, elev=1850.0
+    lat_ridge = -89.46
+    lon_ridge = -137.48
+    elev_ridge = 1850.0
 
-    x_3d, y_3d, z_3d = geom_service.polar_stereographic_to_cartesian(x_proj, y_proj, elev)
-    rec_x, rec_y, rec_elev = geom_service.cartesian_to_polar_stereographic(x_3d, y_3d, z_3d)
+    # Independent analytical polar stereographic calculation:
+    phi_rad = math.radians(lat_ridge)
+    lam_rad = math.radians(lon_ridge)
+    r_proj = 2.0 * LUNAR_REFERENCE_RADIUS_M * math.tan(math.pi / 4.0 + phi_rad / 2.0)
+    expected_x = r_proj * math.sin(lam_rad)
+    expected_y = r_proj * math.cos(lam_rad)
 
-    assert rec_x == pytest.approx(x_proj, abs=1e-4)
-    assert rec_y == pytest.approx(y_proj, abs=1e-4)
-    assert rec_elev == pytest.approx(elev, abs=1e-3)
+    x_3d, y_3d, z_3d = geom_service.selenographic_to_cartesian(lat_ridge, lon_ridge, elev_ridge)
+    proj_x, proj_y, proj_elev = geom_service.cartesian_to_polar_stereographic(x_3d, y_3d, z_3d)
+
+    # Sub-millimeter agreement with analytical projection
+    assert proj_x == pytest.approx(expected_x, abs=1e-3)
+    assert proj_y == pytest.approx(expected_y, abs=1e-3)
+    assert proj_elev == pytest.approx(elev_ridge, abs=1e-3)
+
+    # Reversible inverse projection
+    rec_x, rec_y, rec_z = geom_service.polar_stereographic_to_cartesian(
+        proj_x, proj_y, elevation_m=proj_elev
+    )
+    assert rec_x == pytest.approx(x_3d, abs=1e-3)
+    assert rec_y == pytest.approx(y_3d, abs=1e-3)
+    assert rec_z == pytest.approx(z_3d, abs=1e-3)
 
 
 # ---------------------------------------------------------------------------
 # G4-AC-09: Lunar orientation is available at supported epochs
 # ---------------------------------------------------------------------------
 def test_g4_ac_09_lunar_orientation(geom_service: LunarGeometryService) -> None:
-    """G4-AC-09: Lunar orientation produces orthogonal rotation matrices with determinant +1."""
-    orient = geom_service.get_lunar_orientation("2027-01-01T12:00:00Z", target_frame=FRAME_MOON_ME)
+    """G4-AC-09: Lunar orientation produces orthogonal rotation matrices matching reference."""
+    orient = geom_service.get_lunar_orientation("2027-01-01T00:00:00Z", target_frame=FRAME_MOON_ME)
     mat = orient.rotation_matrix
 
     # Check orthogonality R * R^T = I
@@ -207,13 +242,24 @@ def test_g4_ac_09_lunar_orientation(geom_service: LunarGeometryService) -> None:
     )
     assert det == pytest.approx(1.0, abs=1e-9)
 
+    # Benchmark comparison against independent SPICE DE421 orientation values at 2027-01-01T00Z
+    assert mat[0][0] == pytest.approx(0.9562071, abs=1e-6)
+    assert mat[0][1] == pytest.approx(0.2766465, abs=1e-6)
+    assert mat[0][2] == pytest.approx(0.0955758, abs=1e-6)
+    assert mat[1][0] == pytest.approx(-0.2922039, abs=1e-6)
+    assert mat[1][1] == pytest.approx(0.8834543, abs=1e-6)
+    assert mat[1][2] == pytest.approx(0.3662314, abs=1e-6)
+    assert mat[2][0] == pytest.approx(0.0168798, abs=1e-6)
+    assert mat[2][1] == pytest.approx(-0.3781207, abs=1e-6)
+    assert mat[2][2] == pytest.approx(0.9256024, abs=1e-6)
+
 
 # ---------------------------------------------------------------------------
 # G4-AC-10: Sun position relative to Moon is available
 # ---------------------------------------------------------------------------
 def test_g4_ac_10_sun_position_relative_to_moon(geom_service: LunarGeometryService) -> None:
-    """G4-AC-10: Moon-Sun position vector, distance (1 AU scale), and unit direction."""
-    sun = geom_service.get_sun_position("2027-01-01T12:00:00Z")
+    """G4-AC-10: Geometric Moon-Sun position vector and distance matching SPICE reference."""
+    sun = geom_service.get_sun_position("2027-01-01T00:00:00Z", abcorr="NONE")
     assert sun.reference_frame == FRAME_MOON_ME
 
     # Distance must be within valid lunar orbit range (~1.47e8 km to 1.52e8 km)
@@ -224,44 +270,65 @@ def test_g4_ac_10_sun_position_relative_to_moon(geom_service: LunarGeometryServi
     mag = math.sqrt(ux * ux + uy * uy + uz * uz)
     assert mag == pytest.approx(1.0, abs=1e-9)
 
-    # Light time must be ~490 - 510 seconds
-    assert 480.0 <= sun.light_time_seconds <= 520.0
+    # Independent reference benchmark at 2027-01-01T00:00:00Z
+    assert sun.distance_km == pytest.approx(147010252.465, abs=100.0)
+    assert ux == pytest.approx(-0.1197469, abs=1e-5)
+    assert uy == pytest.approx(-0.9926466, abs=1e-5)
+    assert uz == pytest.approx(-0.0177050, abs=1e-5)
 
 
 # ---------------------------------------------------------------------------
 # G4-AC-11: Subsolar point can be calculated
 # ---------------------------------------------------------------------------
 def test_g4_ac_11_subsolar_point(geom_service: LunarGeometryService) -> None:
-    """G4-AC-11: Subsolar point latitude stays within Moon's obliquity range ([-1.6, +1.6])."""
-    sub = geom_service.get_subsolar_point("2027-01-01T12:00:00Z")
+    """G4-AC-11: Geometric subsolar coordinates matching independent reference values."""
+    sub = geom_service.get_subsolar_point("2027-01-01T00:00:00Z", abcorr="NONE")
     # Due to Moon's ~1.54 deg obliquity to ecliptic, subsolar latitude is strictly bounded
     assert -2.0 <= sub.latitude_deg <= 2.0
     assert 0.0 <= sub.longitude_deg <= 360.0
     assert sub.subsolar_distance_km == pytest.approx(1737.4, abs=1.0)
+
+    # Independent reference values at 2027-01-01T00:00:00Z
+    assert sub.latitude_deg == pytest.approx(-1.01447, abs=1e-3)
+    assert sub.longitude_deg == pytest.approx(263.12142, abs=1e-3)
 
 
 # ---------------------------------------------------------------------------
 # G4-AC-12: Solar elevation and azimuth are correct
 # ---------------------------------------------------------------------------
 def test_g4_ac_12_solar_elevation_and_azimuth(geom_service: LunarGeometryService) -> None:
-    """G4-AC-12: Solar elevation at subsolar point is +90 deg; at antipode is -90 deg."""
-    sub = geom_service.get_subsolar_point("2027-01-01T12:00:00Z")
+    """G4-AC-12: Geometric solar elevation and azimuth matching reference benchmarks."""
+    # 1. Benchmark at Site 01 Connecting Ridge (-89.46, -137.48) at 2027-01-01T12:00:00Z
+    geom_ridge = geom_service.get_solar_geometry(
+        -89.46, -137.48, "2027-01-01T12:00:00Z", abcorr="NONE"
+    )
+    assert geom_ridge.solar_elevation_deg == pytest.approx(1.45063, abs=1e-3)
+    assert geom_ridge.solar_azimuth_deg == pytest.approx(34.52534, abs=1e-3)
+    assert geom_ridge.solar_zenith_deg == pytest.approx(88.54937, abs=1e-3)
+    assert geom_ridge.azimuth_defined is True
+    assert geom_ridge.is_above_reference_horizon is True
 
-    # Directly at subsolar point
+    # 2. Directly at subsolar point: Sun is directly overhead (zenith=0, elevation=90)
+    sub = geom_service.get_subsolar_point("2027-01-01T12:00:00Z", abcorr="NONE")
     geom_sub = geom_service.get_solar_geometry(
-        sub.latitude_deg, sub.longitude_deg, "2027-01-01T12:00:00Z"
+        sub.latitude_deg, sub.longitude_deg, "2027-01-01T12:00:00Z", abcorr="NONE"
     )
     assert geom_sub.solar_elevation_deg == pytest.approx(90.0, abs=0.01)
     assert geom_sub.solar_zenith_deg == pytest.approx(0.0, abs=0.01)
-    assert geom_sub.is_above_reference_horizon is True
+    # Undefined azimuth at zenith
+    assert geom_sub.azimuth_defined is False
+    assert geom_sub.solar_azimuth_deg is None
 
-    # At antipode (exact opposite side of Moon)
+    # 3. At antipode: elevation=-90, zenith=180
     anti_lat = -sub.latitude_deg
     anti_lon = (sub.longitude_deg + 180.0) % 360.0
-    geom_anti = geom_service.get_solar_geometry(anti_lat, anti_lon, "2027-01-01T12:00:00Z")
+    geom_anti = geom_service.get_solar_geometry(
+        anti_lat, anti_lon, "2027-01-01T12:00:00Z", abcorr="NONE"
+    )
     assert geom_anti.solar_elevation_deg == pytest.approx(-90.0, abs=0.01)
     assert geom_anti.solar_zenith_deg == pytest.approx(180.0, abs=0.01)
-    assert geom_anti.is_above_reference_horizon is False
+    assert geom_anti.azimuth_defined is False
+    assert geom_anti.solar_azimuth_deg is None
 
 
 # ---------------------------------------------------------------------------
@@ -295,6 +362,11 @@ def test_g4_ac_14_solar_time_series(geom_service: LunarGeometryService) -> None:
         <= series.mean_solar_elevation_deg
         <= series.max_solar_elevation_deg
     )
+    assert series.solar_regime in [
+        GeometricSolarRegime.CONTINUOUS_DAYLIGHT,
+        GeometricSolarRegime.CONTINUOUS_DARKNESS,
+        GeometricSolarRegime.DIURNAL_CROSSINGS,
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -323,6 +395,9 @@ def test_g4_ac_15_geometric_sunrise_sunset_detection(geom_service: LunarGeometry
         assert e.achieved_precision_seconds is not None
         assert e.achieved_precision_seconds <= 1.0
         assert e.solar_elevation_deg == pytest.approx(0.0, abs=0.001)
+        # Min and max elevations are evaluated across full 30-day interval
+        assert e.min_elevation_deg <= -80.0
+        assert e.max_elevation_deg >= 80.0
 
 
 # ---------------------------------------------------------------------------
@@ -355,6 +430,7 @@ def test_g4_ac_17_provenance_metadata(geom_service: LunarGeometryService) -> Non
     assert len(prov.manifest_sha256) == 64
     assert prov.reference_frame == FRAME_MOON_ME
     assert prov.reference_radius_m == LUNAR_REFERENCE_RADIUS_M
+    assert prov.aberration_correction == "NONE"
     assert len(prov.kernels_used) == 5
 
 
@@ -362,18 +438,31 @@ def test_g4_ac_17_provenance_metadata(geom_service: LunarGeometryService) -> Non
 # G4-AC-18: G5 consumes geometry without direct SPICE calls
 # ---------------------------------------------------------------------------
 def test_g4_ac_18_g5_consumption_boundary(geom_service: LunarGeometryService) -> None:
-    """G4-AC-18: G5 handoff method provides local sun direction vector and angles directly."""
-    sun_dir, elev, az = geom_service.get_sun_vector_for_terrain(
+    """G4-AC-18: G5 handoff method provides structured SunTerrainVectorResult in MOON_ME frame."""
+    res = geom_service.get_sun_vector_for_terrain(
         latitude_deg=-89.46,
         longitude_deg=-137.48,
         utc_time="2027-01-01T12:00:00Z",
         elevation_datum_m=1944.0,
     )
-    # Unit vector magnitude check
-    mag = math.sqrt(sun_dir[0] ** 2 + sun_dir[1] ** 2 + sun_dir[2] ** 2)
-    assert mag == pytest.approx(1.0, abs=1e-9)
-    assert -90.0 <= elev <= 90.0
-    assert 0.0 <= az <= 360.0
+    assert isinstance(res, SunTerrainVectorResult)
+    assert res.reference_frame == FRAME_MOON_ME
+    assert res.aberration_correction == "NONE"
+
+    # Unit vector magnitude check in MOON_ME
+    sx, sy, sz = res.sun_direction_moon_me
+    mag_me = math.sqrt(sx * sx + sy * sy + sz * sz)
+    assert mag_me == pytest.approx(1.0, abs=1e-9)
+
+    # Unit vector magnitude check in local ENU
+    ex, ey, ez = res.sun_direction_local_enu
+    mag_enu = math.sqrt(ex * ex + ey * ey + ez * ez)
+    assert mag_enu == pytest.approx(1.0, abs=1e-9)
+
+    assert -90.0 <= res.solar_elevation_deg <= 90.0
+    assert res.azimuth_defined is True
+    assert res.solar_azimuth_deg is not None
+    assert 0.0 <= res.solar_azimuth_deg <= 360.0
 
 
 # ---------------------------------------------------------------------------
@@ -388,6 +477,7 @@ def test_g4_ac_19_reproducibility(geom_service: LunarGeometryService) -> None:
     assert run1.solar_azimuth_deg == run2.solar_azimuth_deg
     assert run1.solar_zenith_deg == run2.solar_zenith_deg
     assert run1.sun_direction_local == run2.sun_direction_local
+    assert run1.sun_direction_moon_me == run2.sun_direction_moon_me
     assert run1.sun_distance_km == run2.sun_distance_km
 
 

@@ -27,7 +27,7 @@ class SolarEphemerisService:
         et: float,
         *,
         frame: str = FRAME_MOON_ME,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> SunPositionResult:
         """Compute the position vector of the Sun relative to the Moon's center in `frame`."""
         if not self._manager.is_loaded:
@@ -76,7 +76,7 @@ class SolarEphemerisService:
         et: float,
         *,
         frame: str = FRAME_MOON_ME,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> SubsolarPointResult:
         """Calculate the subsolar point coordinates on the lunar reference surface."""
         if not self._manager.is_loaded:

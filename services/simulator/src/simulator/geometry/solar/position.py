@@ -88,7 +88,7 @@ class LocalSolarGeometryService:
         utc_time: str,
         *,
         elevation_datum_m: float = 0.0,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> SolarGeometryResult:
         """Calculate geometric solar elevation, azimuth, and zenith at a single lunar location."""
         et = self._time_conv.utc_to_et(utc_time)
@@ -107,7 +107,7 @@ class LocalSolarGeometryService:
         et: float,
         *,
         elevation_datum_m: float = 0.0,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> SolarGeometryResult:
         """Calculate solar geometry directly from ephemeris time ET."""
         if not self._manager.is_loaded:
@@ -152,11 +152,16 @@ class LocalSolarGeometryService:
         s_up = dot_up
 
         # Azimuth: clockwise from North (0 to 360 deg)
-        if math.sqrt(s_east * s_east + s_north * s_north) < 1e-12:
-            azimuth_deg = 0.0  # Degenerate at exact zenith/nadir
+        # When Sun is directly overhead (zenith) or directly below (nadir),
+        # horizontal projection is zero and azimuth is mathematically undefined.
+        horiz_mag = math.sqrt(s_east * s_east + s_north * s_north)
+        if horiz_mag < 1e-12:
+            azimuth_deg = None
+            azimuth_defined = False
         else:
             az_rad = math.atan2(s_east, s_north)
             azimuth_deg = math.degrees(az_rad) % 360.0
+            azimuth_defined = True
 
         # Subsolar point
         sub_res = self._sun_service.get_subsolar_point(et, frame=FRAME_MOON_ME, abcorr=abcorr)
@@ -187,8 +192,10 @@ class LocalSolarGeometryService:
             reference_frame=FRAME_MOON_ME,
             solar_elevation_deg=elevation_deg,
             solar_azimuth_deg=azimuth_deg,
+            azimuth_defined=azimuth_defined,
             solar_zenith_deg=zenith_deg,
             sun_direction_local=(s_east, s_north, s_up),
+            sun_direction_moon_me=s_hat,
             reference_body_normal=norm,
             is_above_reference_horizon=(elevation_deg > 0.0),
             subsolar_latitude_deg=sub_res.latitude_deg,
@@ -202,7 +209,7 @@ class LocalSolarGeometryService:
         coordinates: Sequence[tuple[float, float, float]],  # (lat, lon, elev)
         utc_time: str,
         *,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> list[SolarGeometryResult]:
         """Compute solar geometry for a collection of lunar coordinates at the same epoch."""
         et = self._time_conv.utc_to_et(utc_time)

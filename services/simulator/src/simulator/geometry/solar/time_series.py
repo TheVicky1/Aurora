@@ -6,8 +6,9 @@ import math
 
 from simulator.geodesy import normalize_longitude_east_deg
 from simulator.geometry.contracts import (
+    AberrationCorrection,
+    GeometricSolarRegime,
     GeometryError,
-    PolarIlluminationRegime,
     ScientificProvenance,
     SolarTimeSeriesResult,
     SolarTimeSeriesSample,
@@ -39,6 +40,7 @@ class SolarTimeSeriesService:
         *,
         step_seconds: float = 3600.0,
         elevation_datum_m: float = 0.0,
+        abcorr: AberrationCorrection = "NONE",
     ) -> SolarTimeSeriesResult:
         """Generate a sequential time-series of solar geometry samples."""
         if step_seconds <= 0.0:
@@ -77,6 +79,7 @@ class SolarTimeSeriesService:
                 longitude_deg,
                 curr_et,
                 elevation_datum_m=elevation_datum_m,
+                abcorr=abcorr,
             )
             samples.append(
                 SolarTimeSeriesSample(
@@ -84,6 +87,7 @@ class SolarTimeSeriesService:
                     ephemeris_time_et=curr_et,
                     solar_elevation_deg=res.solar_elevation_deg,
                     solar_azimuth_deg=res.solar_azimuth_deg,
+                    azimuth_defined=res.azimuth_defined,
                     solar_zenith_deg=res.solar_zenith_deg,
                     is_above_reference_horizon=res.is_above_reference_horizon,
                     sun_distance_km=res.sun_distance_km,
@@ -96,13 +100,13 @@ class SolarTimeSeriesService:
 
         mean_elev = elev_sum / len(samples) if samples else 0.0
 
-        # Classify polar illumination regime over the window
+        # Classify polar geometric solar regime over the window
         if min_elev > 0.0:
-            regime = PolarIlluminationRegime.CONTINUOUS_DAYLIGHT
+            regime = GeometricSolarRegime.CONTINUOUS_DAYLIGHT
         elif max_elev < 0.0:
-            regime = PolarIlluminationRegime.CONTINUOUS_DARKNESS
+            regime = GeometricSolarRegime.CONTINUOUS_DARKNESS
         else:
-            regime = PolarIlluminationRegime.DIURNAL_CROSSINGS
+            regime = GeometricSolarRegime.DIURNAL_CROSSINGS
 
         prov = ScientificProvenance(
             manifest_id=self._manager.manifest.manifest_id,
@@ -110,7 +114,7 @@ class SolarTimeSeriesService:
             calculation_epoch_utc=f"{start_utc} to {end_utc}",
             ephemeris_time_et=start_et,
             reference_frame=FRAME_MOON_ME,
-            aberration_correction="LT+S",
+            aberration_correction=abcorr,
             reference_body="MOON",
             reference_radius_m=LUNAR_REFERENCE_RADIUS_M,
             calculation_method="Uniform temporal stepping; reference-body normal geometry",
@@ -129,6 +133,7 @@ class SolarTimeSeriesService:
             min_solar_elevation_deg=min_elev,
             max_solar_elevation_deg=max_elev,
             mean_solar_elevation_deg=mean_elev,
+            solar_regime=regime,
             illumination_regime=regime,
             provenance=prov,
         )

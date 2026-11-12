@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from threading import RLock
 from typing import Self
 
 from simulator.geometry.contracts import (
@@ -14,6 +15,8 @@ from simulator.geometry.contracts import (
 from simulator.geometry.spice.client import SpiceClient
 from simulator.geometry.spice.registry import build_canonical_g4_manifest
 from simulator.geometry.spice.validator import validate_kernel_dependencies, validate_kernel_file
+
+_MANAGER_LOCK = RLock()
 
 
 def default_kernel_base_dir() -> Path:
@@ -66,37 +69,43 @@ class KernelManager:
         Stage 2: FK (frame kernel)
         Stage 3: Binary PCK (lunar physical librations)
         Stage 4: SPK (planetary ephemeris)
+
+        Rolls back partially loaded kernels if any failure occurs during loading.
         """
-        if self._is_loaded:
-            return
+        with _MANAGER_LOCK:
+            if self._is_loaded:
+                return
 
-        # Sort strictly by monotonic load_stage, then name
-        sorted_kernels = sorted(self._manifest.kernels, key=lambda k: (k.load_stage, k.name))
-        loaded_set: set[str] = set()
+            # Sort strictly by monotonic load_stage, then name
+            sorted_kernels = sorted(self._manifest.kernels, key=lambda k: (k.load_stage, k.name))
+            loaded_set: set[str] = set()
 
-        for k in sorted_kernels:
-            # 1. Verify dependencies before loading
-            validate_kernel_dependencies(k, loaded_set)
+            try:
+                for k in sorted_kernels:
+                    # 1. Verify dependencies before loading
+                    validate_kernel_dependencies(k, loaded_set)
 
-            # 2. Cryptographic and magic header validation
-            file_path = validate_kernel_file(k, self._base_dir)
+                    # 2. Cryptographic and magic header validation
+                    file_path = validate_kernel_file(k, self._base_dir)
 
-            # 3. Load into SPICE pool
-            self._client.furnsh(str(file_path))
-            self._loaded_kernels.append(k.name)
-            loaded_set.add(k.name)
+                    # 3. Load into SPICE pool
+                    self._client.furnsh(str(file_path))
+                    self._loaded_kernels.append(k.name)
+                    loaded_set.add(k.name)
 
-        self._is_loaded = True
+                self._is_loaded = True
+            except Exception:
+                # Rollback all loaded state to guarantee uncorrupted SPICE pool
+                self.unload_kernels()
+                raise
 
     def unload_kernels(self) -> None:
         """Unload all kernels and reset the SPICE pool."""
-        if not self._is_loaded:
-            return
-
-        self._client.kclear()
-        self._loaded_kernels.clear()
-        self._is_loaded = False
-        self._coverage_cache = None
+        with _MANAGER_LOCK:
+            self._client.kclear()
+            self._loaded_kernels.clear()
+            self._is_loaded = False
+            self._coverage_cache = None
 
     def __enter__(self) -> Self:
         self.load_kernels()
@@ -106,57 +115,77 @@ class KernelManager:
         self.unload_kernels()
 
     def get_coverage(self) -> EphemerisCoverage:
-        """Inspect and return the intersection of coverage across active ephemeris kernels."""
-        if self._coverage_cache is not None:
-            return self._coverage_cache
+        """Inspect and return the intersection of continuous coverage across ephemeris kernels."""
+        with _MANAGER_LOCK:
+            if self._coverage_cache is not None:
+                return self._coverage_cache
 
-        if not self._is_loaded:
-            self.load_kernels()
+            if not self._is_loaded:
+                self.load_kernels()
 
-        # Look up SPK and Binary PCK coverage
-        spk_meta = next((k for k in self._manifest.kernels if k.role == "SPK"), None)
-        bpck_meta = next(
-            (k for k in self._manifest.kernels if k.role == "PCK" and k.name.endswith(".bpc")), None
-        )
-
-        if not spk_meta or not bpck_meta:
-            raise KernelConfigurationError(
-                "Manifest lacks required SPK or binary PCK for coverage."
+            # Look up SPK and Binary PCK coverage
+            spk_meta = next((k for k in self._manifest.kernels if k.role == "SPK"), None)
+            bpck_meta = next(
+                (k for k in self._manifest.kernels if k.role == "PCK" and k.name.endswith(".bpc")),
+                None,
             )
 
-        spk_path = str(self._base_dir / spk_meta.relative_path)
-        bpck_path = str(self._base_dir / bpck_meta.relative_path)
+            if not spk_meta or not bpck_meta:
+                raise KernelConfigurationError(
+                    "Manifest lacks required SPK or binary PCK for coverage."
+                )
 
-        # Body 301 = Moon in SPK, Frame 31006 = MOON_PA_DE421 in binary PCK
-        spk_intervals = self._client.spk_coverage(spk_path, 301)
-        bpck_intervals = self._client.pck_coverage(bpck_path, 31006)
+            spk_path = str(self._base_dir / spk_meta.relative_path)
+            bpck_path = str(self._base_dir / bpck_meta.relative_path)
 
-        if not spk_intervals or not bpck_intervals:
-            raise EphemerisCoverageError("No valid coverage intervals found in SPK or binary PCK.")
+            # Body 301 = Moon, Body 10 = Sun, Frame 31006 = MOON_PA_DE421 in binary PCK
+            spk_moon_intervals = self._client.spk_coverage(spk_path, 301)
+            spk_sun_intervals = self._client.spk_coverage(spk_path, 10)
+            bpck_intervals = self._client.pck_coverage(bpck_path, 31006)
 
-        # Intersection of SPK and PCK coverage windows
-        start_et = max(spk_intervals[0][0], bpck_intervals[0][0])
-        end_et = min(spk_intervals[-1][1], bpck_intervals[-1][1])
+            if not spk_moon_intervals or not spk_sun_intervals or not bpck_intervals:
+                raise EphemerisCoverageError(
+                    "Missing coverage intervals for Moon (301), Sun (10), or PCK (31006)."
+                )
 
-        start_utc = self._client.et2utc(start_et, "ISOC", 3)
-        end_utc = self._client.et2utc(end_et, "ISOC", 3)
+            # Continuous coverage verification: reject configurations with internal gaps
+            coverage_checks = [
+                ("Moon ephemeris (SPK 301)", spk_moon_intervals),
+                ("Sun ephemeris (SPK 10)", spk_sun_intervals),
+                ("Lunar libration (PCK 31006)", bpck_intervals),
+            ]
+            for label, ivals in coverage_checks:
+                for idx in range(len(ivals) - 1):
+                    if ivals[idx][1] < ivals[idx + 1][0] - 1e-3:
+                        raise EphemerisCoverageError(
+                            f"Disjoint coverage gap detected in {label} between "
+                            f"{ivals[idx][1]} and {ivals[idx + 1][0]} ET."
+                        )
 
-        self._coverage_cache = EphemerisCoverage(
-            covered=True,
-            start_utc=start_utc,
-            end_utc=end_utc,
-            start_et=start_et,
-            end_et=end_et,
-            active_kernel_count=len(self._loaded_kernels),
-        )
-        return self._coverage_cache
+            # Intersection of continuous SPK Moon, SPK Sun, and binary PCK coverage windows
+            start_et = max(spk_moon_intervals[0][0], spk_sun_intervals[0][0], bpck_intervals[0][0])
+            end_et = min(spk_moon_intervals[-1][1], spk_sun_intervals[-1][1], bpck_intervals[-1][1])
+
+            start_utc = self._client.et2utc(start_et, "ISOC", 3)
+            end_utc = self._client.et2utc(end_et, "ISOC", 3)
+
+            self._coverage_cache = EphemerisCoverage(
+                covered=True,
+                start_utc=start_utc,
+                end_utc=end_utc,
+                start_et=start_et,
+                end_et=end_et,
+                active_kernel_count=len(self._loaded_kernels),
+            )
+            return self._coverage_cache
 
     def validate_epoch_coverage(self, et: float) -> None:
         """Verify that an ephemeris epoch falls strictly within active kernel coverage."""
-        cov = self.get_coverage()
-        if et < cov.start_et or et > cov.end_et:
-            req_utc = self._client.et2utc(et, "ISOC", 3)
-            raise EphemerisCoverageError(
-                f"Requested epoch {req_utc} (ET={et:.3f}) falls outside supported "
-                f"ephemeris coverage [{cov.start_utc} to {cov.end_utc}]."
-            )
+        with _MANAGER_LOCK:
+            cov = self.get_coverage()
+            if et < cov.start_et or et > cov.end_et:
+                req_utc = self._client.et2utc(et, "ISOC", 3)
+                raise EphemerisCoverageError(
+                    f"Requested epoch {req_utc} (ET={et:.3f}) falls outside supported "
+                    f"ephemeris coverage [{cov.start_utc} to {cov.end_utc}]."
+                )

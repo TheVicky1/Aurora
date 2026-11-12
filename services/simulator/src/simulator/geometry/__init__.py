@@ -5,6 +5,7 @@ from simulator.geometry.contracts import (
     CoordinateTransformError,
     EphemerisCoverage,
     EphemerisCoverageError,
+    GeometricSolarRegime,
     GeometryError,
     KernelConfigurationError,
     KernelDependencyError,
@@ -23,6 +24,7 @@ from simulator.geometry.contracts import (
     SpiceExecutionError,
     SubsolarPointResult,
     SunPositionResult,
+    SunTerrainVectorResult,
 )
 from simulator.geometry.frames.registry import (
     FRAME_IAU_MOON,
@@ -46,6 +48,7 @@ __all__ = [
     "FRAME_J2000",
     "FRAME_MOON_ME",
     "FRAME_MOON_PA",
+    "GeometricSolarRegime",
     "GeometryError",
     "KernelConfigurationError",
     "KernelDependencyError",
@@ -69,5 +72,6 @@ __all__ = [
     "SpiceExecutionError",
     "SubsolarPointResult",
     "SunPositionResult",
+    "SunTerrainVectorResult",
     "TimeConverter",
 ]

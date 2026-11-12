@@ -17,12 +17,16 @@ LunarBodyFixedFrame = Literal["MOON_ME", "MOON_PA", "IAU_MOON"]
 AberrationCorrection = Literal["NONE", "LT", "LT+S", "CN", "CN+S"]
 
 
-class PolarIlluminationRegime(str, Enum):
-    """Polar geometric illumination regime over a temporal evaluation interval."""
+class GeometricSolarRegime(str, Enum):
+    """Polar geometric solar regime relative to the reference-body horizon."""
 
     CONTINUOUS_DAYLIGHT = "CONTINUOUS_DAYLIGHT"
     CONTINUOUS_DARKNESS = "CONTINUOUS_DARKNESS"
     DIURNAL_CROSSINGS = "DIURNAL_CROSSINGS"
+
+
+# Backward-compatibility alias
+PolarIlluminationRegime = GeometricSolarRegime
 
 
 class SolarEventType(str, Enum):
@@ -192,14 +196,33 @@ class SolarGeometryResult(StrictGeometryModel):
     ephemeris_time_et: float
     reference_frame: str
     solar_elevation_deg: float  # Angle relative to reference-body horizon (-90 to +90)
-    solar_azimuth_deg: float  # Clockwise from North (0 to 360)
+    solar_azimuth_deg: float | None  # Clockwise from North, None if zenith/nadir
+    azimuth_defined: bool = True  # False when Sun is at exact zenith or nadir
     solar_zenith_deg: float  # 90.0 - solar_elevation_deg (0 to 180)
     sun_direction_local: tuple[float, float, float]  # Topocentric (East, North, Up) unit vector
+    sun_direction_moon_me: tuple[float, float, float]  # Unit vector in MOON_ME Cartesian frame
     reference_body_normal: tuple[float, float, float]  # Outward normal of reference body in MOON_ME
     is_above_reference_horizon: bool  # True if solar_elevation_deg > 0.0
     subsolar_latitude_deg: float
     subsolar_longitude_deg: float
     sun_distance_km: float
+    provenance: ScientificProvenance
+
+
+class SunTerrainVectorResult(StrictGeometryModel):
+    """Structured solar vector contract for G5 terrain raycasting and physical shadows."""
+
+    sun_direction_moon_me: tuple[float, float, float]  # Unit vector in MOON_ME Cartesian frame
+    sun_direction_local_enu: tuple[float, float, float]  # Topocentric (East, North, Up) unit vector
+    solar_elevation_deg: float  # Angle relative to reference-body horizon
+    solar_azimuth_deg: float | None  # Clockwise from North, None if undefined
+    azimuth_defined: bool  # False if undefined at zenith/nadir
+    reference_frame: str = "MOON_ME"
+    epoch_utc: str
+    epoch_et: float
+    sun_distance_km: float
+    kernel_manifest_id: str
+    aberration_correction: str
     provenance: ScientificProvenance
 
 
@@ -226,7 +249,8 @@ class SolarTimeSeriesSample(StrictGeometryModel):
     epoch_utc: str
     ephemeris_time_et: float
     solar_elevation_deg: float
-    solar_azimuth_deg: float
+    solar_azimuth_deg: float | None
+    azimuth_defined: bool = True
     solar_zenith_deg: float
     is_above_reference_horizon: bool
     sun_distance_km: float
@@ -246,5 +270,6 @@ class SolarTimeSeriesResult(StrictGeometryModel):
     min_solar_elevation_deg: float
     max_solar_elevation_deg: float
     mean_solar_elevation_deg: float
-    illumination_regime: PolarIlluminationRegime
+    solar_regime: GeometricSolarRegime
+    illumination_regime: GeometricSolarRegime
     provenance: ScientificProvenance

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from threading import Lock
+from threading import RLock
 
 import spiceypy
 
 from simulator.geometry.contracts import SpiceExecutionError
 
-_SPICE_LOCK = Lock()
+_SPICE_LOCK = RLock()
 
 
 class SpiceClient:
@@ -16,6 +16,11 @@ class SpiceClient:
 
     def __init__(self) -> None:
         self._lock = _SPICE_LOCK
+
+    @property
+    def lock(self) -> RLock:
+        """Global re-entrant lock protecting CSPICE shared memory state."""
+        return self._lock
 
     def furnsh(self, path: str) -> None:
         """Load a single SPICE kernel into the kernel pool."""

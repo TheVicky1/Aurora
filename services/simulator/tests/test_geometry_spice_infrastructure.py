@@ -189,3 +189,88 @@ def test_validate_kernel_dependencies() -> None:
 
     # All dependencies satisfied
     validate_kernel_dependencies(meta, {"naif0012.tls", "pck00010.tpc"})
+
+
+def test_kernel_loading_failure_rollback(tmp_path: Path) -> None:
+    """Verify that if a kernel load fails midway, already-loaded kernels are rolled back cleanly."""
+    from simulator.geometry.contracts import KernelManifest, KernelMetadata
+    from simulator.geometry.spice.manager import default_kernel_base_dir
+
+    real_base = default_kernel_base_dir()
+    real_manifest = build_canonical_g4_manifest()
+
+    # Create a corrupted manifest where stage 0 is valid, but stage 1 is a corrupted file
+    corrupt_meta = KernelMetadata(
+        name="corrupt.tpc",
+        role="PCK",
+        relative_path="data/kernels/pck/corrupt.tpc",
+        sha256="0" * 64,
+        file_bytes=10,
+        source_url="https://example.com/corrupt.tpc",
+        description="Corrupt stage 1",
+        load_stage=1,
+    )
+    bad_manifest = KernelManifest(
+        manifest_id="TEST-ROLLBACK",
+        manifest_version="1.0",
+        manifest_sha256="0" * 64,
+        description="Rollback test",
+        kernels=(real_manifest.kernels[0], corrupt_meta),
+        supported_start_utc="1900-01-01T00:00:00Z",
+        supported_end_utc="2050-12-31T00:00:00Z",
+        created_at_utc="2026-11-12T00:00:00Z",
+    )
+
+    client = SpiceClient()
+    manager = KernelManager(manifest=bad_manifest, base_dir=real_base, client=client)
+
+    with pytest.raises(KernelConfigurationError):
+        manager.load_kernels()
+
+    # Assert that rollback cleared any kernels loaded in stage 0
+    assert not manager.is_loaded
+    assert manager.loaded_kernel_names == ()
+
+
+def test_concurrent_multithreaded_geometry_requests() -> None:
+    """Verify thread-safety and deterministic outcomes under concurrent multithreaded requests."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from simulator.geometry.service import LunarGeometryService
+
+    service = LunarGeometryService()
+    service.load_kernels()
+
+    epochs = [
+        "2027-01-01T00:00:00Z",
+        "2027-01-01T06:00:00Z",
+        "2027-01-01T12:00:00Z",
+        "2027-01-01T18:00:00Z",
+        "2027-01-02T00:00:00Z",
+    ]
+
+    def query_worker(epoch: str) -> tuple[float, float | None]:
+        res = service.get_solar_geometry(-89.46, -137.48, epoch)
+        return (res.solar_elevation_deg, res.solar_azimuth_deg)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        futures = [executor.submit(query_worker, ep) for ep in epochs * 4]
+        results = [f.result() for f in futures]
+
+    assert len(results) == 20
+    # Results for identical epochs must match exactly across threads
+    epoch_results = {epochs[i % 5]: [] for i in range(20)}
+    for i, res in enumerate(results):
+        epoch_results[epochs[i % 5]].append(res)
+
+    for ep, list_res in epoch_results.items():
+        assert len(list_res) == 4
+        first = list_res[0]
+        for item in list_res[1:]:
+            assert item[0] == pytest.approx(first[0], abs=1e-12)
+            if first[1] is not None:
+                assert item[1] == pytest.approx(first[1], abs=1e-12)
+            else:
+                assert item[1] is None
+
+    service.unload_kernels()

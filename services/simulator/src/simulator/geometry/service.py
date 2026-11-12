@@ -13,6 +13,7 @@ from simulator.geometry.contracts import (
     SolarTimeSeriesResult,
     SubsolarPointResult,
     SunPositionResult,
+    SunTerrainVectorResult,
 )
 from simulator.geometry.ephemeris.orientation import LunarOrientationResult, LunarOrientationService
 from simulator.geometry.ephemeris.sun import SolarEphemerisService
@@ -114,7 +115,7 @@ class LunarGeometryService:
         utc_or_et: str | float,
         *,
         frame: str = FRAME_MOON_ME,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> SunPositionResult:
         """Compute Sun position vector and distance relative to the Moon."""
         et = self._resolve_et(utc_or_et)
@@ -125,7 +126,7 @@ class LunarGeometryService:
         utc_or_et: str | float,
         *,
         frame: str = FRAME_MOON_ME,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> SubsolarPointResult:
         """Compute the lunar subsolar point on the reference surface."""
         et = self._resolve_et(utc_or_et)
@@ -140,7 +141,7 @@ class LunarGeometryService:
         utc_time: str,
         *,
         elevation_datum_m: float = 0.0,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> SolarGeometryResult:
         """Calculate local solar elevation, azimuth, and zenith at a single lunar location."""
         return self._solar_geom_svc.calculate_solar_geometry(
@@ -156,7 +157,7 @@ class LunarGeometryService:
         coordinates: Sequence[tuple[float, float, float]],  # (lat, lon, elev)
         utc_time: str,
         *,
-        abcorr: AberrationCorrection = "LT+S",
+        abcorr: AberrationCorrection = "NONE",
     ) -> list[SolarGeometryResult]:
         """Compute solar geometry for multiple lunar locations at the same epoch."""
         return self._solar_geom_svc.calculate_batch_solar_geometry(
@@ -174,6 +175,7 @@ class LunarGeometryService:
         *,
         step_seconds: float = 3600.0,
         elevation_datum_m: float = 0.0,
+        abcorr: AberrationCorrection = "NONE",
     ) -> SolarTimeSeriesResult:
         """Generate a sequential time-series of solar geometry across an interval."""
         return self._time_series_svc.generate_time_series(
@@ -183,6 +185,7 @@ class LunarGeometryService:
             end_utc,
             step_seconds=step_seconds,
             elevation_datum_m=elevation_datum_m,
+            abcorr=abcorr,
         )
 
     def get_solar_events(
@@ -195,6 +198,7 @@ class LunarGeometryService:
         elevation_datum_m: float = 0.0,
         target_precision_seconds: float = 1.0,
         coarse_step_seconds: float = 1800.0,
+        abcorr: AberrationCorrection = "NONE",
     ) -> list[SolarEventResult]:
         """Detect geometric sunrise, sunset, and grazing events with bisection root refinement."""
         return self._events_svc.detect_events(
@@ -205,6 +209,7 @@ class LunarGeometryService:
             elevation_datum_m=elevation_datum_m,
             target_precision_seconds=target_precision_seconds,
             coarse_step_seconds=coarse_step_seconds,
+            abcorr=abcorr,
         )
 
     # --- G5 Simulation Handoff Interface ---
@@ -216,16 +221,35 @@ class LunarGeometryService:
         utc_time: str,
         *,
         elevation_datum_m: float = 0.0,
-    ) -> tuple[tuple[float, float, float], float, float]:
-        """Primary G5 handoff method: returns (sun_direction_local_enu, elevation_deg, azimuth_deg).
+        abcorr: AberrationCorrection = "NONE",
+    ) -> SunTerrainVectorResult:
+        """Primary G5 handoff method: returns structured SunTerrainVectorResult.
 
-        Allows G5 scientific simulation to execute terrain horizon raycasting and shadow
-        computations without directly importing or invoking any low-level SPICE APIs.
+        Provides G5 scientific simulation with Sun direction vectors in MOON_ME Cartesian frame
+        (for raycasting through terrain DEMs) as well as local ENU, elevation, azimuth, distance,
+        and provenance without requiring G5 to directly import or invoke CSPICE.
         """
         geom = self.get_solar_geometry(
-            latitude_deg, longitude_deg, utc_time, elevation_datum_m=elevation_datum_m
+            latitude_deg,
+            longitude_deg,
+            utc_time,
+            elevation_datum_m=elevation_datum_m,
+            abcorr=abcorr,
         )
-        return (geom.sun_direction_local, geom.solar_elevation_deg, geom.solar_azimuth_deg)
+        return SunTerrainVectorResult(
+            sun_direction_moon_me=geom.sun_direction_moon_me,
+            sun_direction_local_enu=geom.sun_direction_local,
+            solar_elevation_deg=geom.solar_elevation_deg,
+            solar_azimuth_deg=geom.solar_azimuth_deg,
+            azimuth_defined=geom.azimuth_defined,
+            reference_frame=geom.reference_frame,
+            epoch_utc=geom.epoch_utc,
+            epoch_et=geom.ephemeris_time_et,
+            sun_distance_km=geom.sun_distance_km,
+            kernel_manifest_id=geom.provenance.manifest_id,
+            aberration_correction=geom.provenance.aberration_correction,
+            provenance=geom.provenance,
+        )
 
     # --- Coordinate Transformations ---
 
