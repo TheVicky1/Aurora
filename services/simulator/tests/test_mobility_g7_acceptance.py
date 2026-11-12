@@ -647,6 +647,7 @@ def test_plan_from_g6_handoff() -> None:
         ineligible_count=0,
         handoff_timestamp_utc="2026-11-13T00:00:00Z",
         provenance=prov,
+        metadata={"candidate_coordinates": {"SHACKLETON_RIDGE_01": {"x_m": 400.0, "y_m": 400.0}}},
     )
 
     science_targets = [
@@ -670,6 +671,116 @@ def test_plan_from_g6_handoff() -> None:
     assert plan.provenance.g6_handoff_fingerprint == "a1b2c3d4e5f600001111222233334444"
     # Should contain 3 legs: Lander -> Ridge Crest -> Volatile Trench -> Return to Lander
     assert len(plan.mission_schedule.legs) == 3
+
+
+def test_mobility_provenance_deterministic_hash_independent_of_timestamp() -> None:
+    """Verify MobilityProvenance content digest is unaffected by runtime timestamp."""
+    service = SurfaceMobilityService()
+    elev = np.zeros((20, 20), dtype=float)
+    res = 10.0
+    wp0 = create_waypoint("WP_0", row=2, col=2, resolution_m=res)
+    wp1 = create_waypoint("WP_1", row=15, col=15, resolution_m=res)
+
+    plan_a = service.plan_mission(
+        mission_id="DETERMINISTIC_TEST",
+        waypoints=[wp0, wp1],
+        elevation_grid=elev,
+        resolution_m=res,
+        rover=STANDARD_POLAR_ROVER,
+        computation_timestamp_utc="2026-01-01T00:00:00Z",
+    )
+    plan_b = service.plan_mission(
+        mission_id="DETERMINISTIC_TEST",
+        waypoints=[wp0, wp1],
+        elevation_grid=elev,
+        resolution_m=res,
+        rover=STANDARD_POLAR_ROVER,
+        computation_timestamp_utc="2026-12-31T23:59:59Z",
+    )
+
+    # Content digest must be identical despite disparate timestamps
+    assert plan_a.provenance.sha256_digest == plan_b.provenance.sha256_digest
+    assert (
+        plan_a.provenance.computation_timestamp_utc != plan_b.provenance.computation_timestamp_utc
+    )
+
+
+def test_plan_from_g6_handoff_rejects_missing_coordinates() -> None:
+    """Verify plan_from_g6_handoff strictly rejects handoffs without explicit coordinates."""
+    service = SurfaceMobilityService()
+    res = 20.0
+    elev = np.zeros((40, 40), dtype=float)
+
+    terrain_stats = FootprintTerrainStatistics(
+        mean_slope_deg=5.0,
+        max_slope_deg=9.0,
+        p95_slope_deg=8.0,
+        p50_slope_deg=4.5,
+        fraction_below_slope_threshold=1.0,
+        mean_roughness_m=0.10,
+        max_roughness_m=0.20,
+        total_footprint_cells=100,
+        valid_terrain_cells=100,
+        missing_terrain_cells=0,
+        terrain_coverage_fraction=1.0,
+    )
+    prov = AssessmentProvenance(
+        candidate_id="SHACKLETON_RIDGE_01",
+        candidate_version=1,
+        mission_profile_id="CREWED_OUTPOST_PROFILE",
+        mission_profile_version=1,
+        terrain_dataset_id="DEM_LOLA_20M",
+        terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREO",
+        evaluation_timestamp_utc="2026-11-13T00:00:00Z",
+    )
+    assessment = CandidateAssessmentResult(
+        candidate_id="SHACKLETON_RIDGE_01",
+        candidate_name="Shackleton Ridge Site A",
+        profile_id="CREWED_OUTPOST_PROFILE",
+        profile_name="Crewed Polar Outpost",
+        outcome=AssessmentOutcome.SUITABLE,
+        suitability_score=87.5,
+        is_evaluable=True,
+        hard_constraints_passed=True,
+        terrain_statistics=terrain_stats,
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Nominal crewed site.",
+        provenance=prov,
+    )
+    handoff_no_coords = G7HandoffBundle(
+        mission_profile_id="CREWED_OUTPOST_PROFILE",
+        mission_profile_name="Crewed Polar Outpost",
+        profile_version="1.0.0",
+        candidate_assessments=(assessment,),
+        ranked_candidate_ids=("SHACKLETON_RIDGE_01",),
+        candidate_fingerprints={"SHACKLETON_RIDGE_01": "a1b2c3d4e5f600001111222233334444"},
+        candidate_versions={"SHACKLETON_RIDGE_01": {"scientific_version": 1, "record_version": 1}},
+        total_evaluated=1,
+        evaluable_count=1,
+        ineligible_count=0,
+        handoff_timestamp_utc="2026-11-13T00:00:00Z",
+        provenance=prov,
+        metadata={},  # Missing candidate_coordinates
+    )
+
+    science_targets = [
+        create_waypoint("WP_1", row=10, col=10, dwell_time_sec=1800.0, resolution_m=res),
+    ]
+
+    import pytest
+
+    with pytest.raises(
+        ValueError, match="Deriving landing cell by assuming raster center is prohibited"
+    ):
+        service.plan_from_g6_handoff(
+            g6_handoff=handoff_no_coords,
+            candidate_id="SHACKLETON_RIDGE_01",
+            science_targets=science_targets,
+            elevation_grid=elev,
+            resolution_m=res,
+            rover=STANDARD_POLAR_ROVER,
+        )
 
 
 # ---------------------------------------------------------------------------

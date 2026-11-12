@@ -187,21 +187,31 @@ export function RightInspector() {
                 </div>
               </div>
 
-              {/* Evidential Certainty Tile */}
+              {/* Evidential Spatial Coverage Tile (Replaces unsupported hardcoded certainty) */}
               <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2.5">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  Scientific Certainty
+                  Spatial Coverage
                 </div>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span className="text-2xl font-bold font-mono text-cyan-300">
-                    98.4%
+                    {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(0)}%
                   </span>
-                  <span className="text-xs text-cyan-500 font-mono">CONF</span>
+                  <span className="text-xs text-cyan-500 font-mono">VALID</span>
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
-                  LOLA 20m + SPICE Ephemeris
+                  LOLA 20m DEM · 0% NoData
                 </div>
               </div>
+            </div>
+
+            {/* Reference Benchmark Dataset Banner */}
+            <div className="mt-3 flex items-center justify-between rounded border border-cyan-900/60 bg-cyan-950/30 px-2.5 py-1 text-[10px] font-mono">
+              <span className="text-cyan-300 font-semibold">
+                ● REFERENCE BENCHMARK
+              </span>
+              <span className="text-slate-400">
+                LOLA 20M / SPICE DE421
+              </span>
             </div>
           </div>
 

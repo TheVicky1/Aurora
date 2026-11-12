@@ -21,6 +21,9 @@ export async function GET() {
       standard_parallel_deg: -90.0,
       units: "meters"
     },
+    data_source_mode: "REFERENCE_BENCHMARK_PRESET",
+    disclaimer:
+      "Telemetry is derived from empirical LOLA South Pole DEMs and SPICE DE421 ephemeris benchmarks. Ad-hoc online simulation requires staging full SPICE kernels in local simulator service.",
     timestamp_utc: new Date().toISOString()
   });
 }

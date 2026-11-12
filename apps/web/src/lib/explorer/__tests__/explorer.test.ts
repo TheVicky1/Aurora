@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { evaluateCandidateUnderConstraints } from "@/lib/explorer/context";
 import {
   DEFAULT_CONSTRAINTS,
   LANDING_CANDIDATES,
@@ -123,5 +124,32 @@ describe("Gate G8: Lunar Mission Explorer Data Integrity & Contracts", () => {
       expect(preset.recommendedConstraints.minIlluminationFraction).toBeGreaterThan(0);
       expect(preset.recommendedConstraints.maxContinuousDarknessHours).toBeGreaterThan(0);
     }
+  });
+
+  it("dynamically re-evaluates candidate suitability and withholds score when constraints are tightened", () => {
+    const candidate = LANDING_CANDIDATES[0]; // Shackleton Ridge Peak Alpha (maxSlope = 14.8)
+    expect(candidate.hardConstraintsPassed).toBe(true);
+
+    // Tighten slope constraint to 5 degrees: candidate must fail Stage 1
+    const tightened = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      maxSlopeDeg: 5.0
+    });
+
+    expect(tightened.hardConstraintsPassed).toBe(false);
+    expect(tightened.outcome).toBe("UNSUITABLE");
+    expect(tightened.suitabilityScore).toBeNull(); // Score strictly withheld!
+    expect(tightened.failedConstraints.length).toBeGreaterThan(0);
+    expect(tightened.failedConstraints[0]).toContain("slope");
+
+    // Relax slope constraint to 20 degrees: candidate must pass and produce score
+    const relaxed = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      maxSlopeDeg: 20.0
+    });
+
+    expect(relaxed.hardConstraintsPassed).toBe(true);
+    expect(relaxed.suitabilityScore).toBeTypeOf("number");
+    expect(relaxed.suitabilityScore!).toBeGreaterThan(0);
   });
 });

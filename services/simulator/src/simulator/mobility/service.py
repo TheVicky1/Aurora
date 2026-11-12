@@ -127,6 +127,7 @@ class SurfaceMobilityService:
         candidate_version_info: dict[str, int] | None = None,
         g6_handoff_fingerprint: str | None = None,
         max_leg_search_sec: float = 5.0,
+        computation_timestamp_utc: str | None = None,
     ) -> MobilityPlanResult:
         """Synthesize complete multi-waypoint mission plan with primary and alternative routes."""
         if resolution_m <= 0.0:
@@ -215,7 +216,7 @@ class SurfaceMobilityService:
 
         # 4. Deterministic Provenance (independent of execution wall-clock time)
         rover_hash = compute_rover_profile_hash(rover)
-        timestamp_utc = datetime.datetime.now(datetime.UTC).isoformat()
+        timestamp_utc = computation_timestamp_utc or datetime.datetime.now(datetime.UTC).isoformat()
 
         serialized_waypoints = [
             (
@@ -247,6 +248,8 @@ class SurfaceMobilityService:
             "primary_duration_s": round(primary_route.total_duration_sec, 3),
             "primary_energy_wh": round(primary_route.total_energy_consumed_wh, 3),
             "mission_schedule_feasible": mission_schedule.schedule_feasible,
+            "algorithm_version": "AURORA-G7-MOBILITY-V1.0.0",
+            "energy_model_version": "SIMPLIFIED_MECHANISTIC_V1.0",
         }
         digest_bytes = json.dumps(digest_payload, sort_keys=True).encode("utf-8")
         sha256_digest = hashlib.sha256(digest_bytes).hexdigest()
@@ -300,6 +303,7 @@ class SurfaceMobilityService:
         apply_dilation: bool = False,
         psr_mask: np.ndarray | None = None,
         max_leg_search_sec: float = 5.0,
+        computation_timestamp_utc: str | None = None,
     ) -> MobilityPlanResult:
         """Create mobility exploration plan originating at a G6 selected landing candidate."""
         if resolution_m <= 0.0:
@@ -340,23 +344,32 @@ class SurfaceMobilityService:
                 coord_meta = g6_handoff.metadata.get("candidate_coordinates", {}).get(
                     candidate_id, {}
                 )
-                lat = coord_meta.get("latitude_deg") or coord_meta.get("center_latitude_deg")
-                lon = coord_meta.get("longitude_deg") or coord_meta.get("center_longitude_deg")
+                if coord_meta:
+                    calc_x_m = coord_meta.get("x_m")
+                    calc_y_m = coord_meta.get("y_m")
+                    if calc_x_m is None or calc_y_m is None:
+                        lat = coord_meta.get("latitude_deg") or coord_meta.get(
+                            "center_latitude_deg"
+                        )
+                        lon = coord_meta.get("longitude_deg") or coord_meta.get(
+                            "center_longitude_deg"
+                        )
 
-            if lat is not None and lon is not None:
+            if (calc_x_m is None or calc_y_m is None) and lat is not None and lon is not None:
                 calc_x_m, calc_y_m = forward_polar_stereographic(
                     latitude_deg=float(lat),
                     longitude_deg=float(lon),
                 )
 
-        if calc_x_m is not None and calc_y_m is not None:
-            landing_c = int(round((calc_x_m - grid_origin_x_m) / resolution_m))
-            landing_r = int(round((calc_y_m - grid_origin_y_m) / resolution_m))
-        else:
-            landing_r = height // 2
-            landing_c = width // 2
-            calc_x_m = grid_origin_x_m + float(landing_c) * resolution_m
-            calc_y_m = grid_origin_y_m + float(landing_r) * resolution_m
+        if calc_x_m is None or calc_y_m is None:
+            raise ValueError(
+                f"Candidate '{candidate_id}' spatial coordinates are missing from G6 handoff "
+                "bundle and parameters. "
+                "Deriving landing cell by assuming raster center is prohibited."
+            )
+
+        landing_c = int(round((calc_x_m - grid_origin_x_m) / resolution_m))
+        landing_r = int(round((calc_y_m - grid_origin_y_m) / resolution_m))
 
         # Validate landing cell within raster bounds
         if not (0 <= landing_r < height and 0 <= landing_c < width):
@@ -418,4 +431,5 @@ class SurfaceMobilityService:
             candidate_version_info=candidate_versions,
             g6_handoff_fingerprint=handoff_fingerprint,
             max_leg_search_sec=max_leg_search_sec,
+            computation_timestamp_utc=computation_timestamp_utc,
         )

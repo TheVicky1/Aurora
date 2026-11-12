@@ -53,6 +53,126 @@ interface ExplorerContextValue {
 
 const ExplorerContext = createContext<ExplorerContextValue | null>(null);
 
+/**
+ * Dynamically evaluates candidate landing sites against active mission constraints.
+ * Enforces strict G6 two-stage gate: suitability scores are strictly null upon failure.
+ */
+export function evaluateCandidateUnderConstraints(
+  baseCandidate: LandingCandidate,
+  constraints: MissionConstraints
+): LandingCandidate {
+  const { maxSlopeDeg, maxRoughnessM, minIlluminationFraction, maxContinuousDarknessHours } =
+    constraints;
+
+  const failedConstraints: string[] = [];
+  const constraintResults = baseCandidate.constraintResults.map((c) => {
+    let observed = c.observedValue;
+    let threshold = c.thresholdValue;
+    let passed = true;
+
+    if (c.constraintId === "CONSTRAINT_MAX_SLOPE" || c.name.toLowerCase().includes("slope")) {
+      threshold = maxSlopeDeg;
+      observed = baseCandidate.terrainStats.maxSlopeDeg;
+      passed = observed <= threshold;
+      if (!passed) {
+        failedConstraints.push(
+          `Observed max slope ${observed.toFixed(1)}° exceeds limit ${threshold.toFixed(1)}°`
+        );
+      }
+    } else if (
+      c.constraintId === "CONSTRAINT_MAX_ROUGHNESS" ||
+      c.name.toLowerCase().includes("roughness")
+    ) {
+      threshold = maxRoughnessM;
+      observed = baseCandidate.terrainStats.rmsRoughnessM;
+      passed = observed <= threshold;
+      if (!passed) {
+        failedConstraints.push(
+          `Observed RMS roughness ${observed.toFixed(2)}m exceeds limit ${threshold.toFixed(2)}m`
+        );
+      }
+    } else if (
+      c.constraintId === "CONSTRAINT_MIN_ILLUMINATION" ||
+      c.name.toLowerCase().includes("illumination")
+    ) {
+      threshold = minIlluminationFraction;
+      observed = baseCandidate.illuminationStats.sunVisibilityFraction;
+      passed = observed >= threshold;
+      if (!passed) {
+        failedConstraints.push(
+          `Sun visibility ${(observed * 100).toFixed(0)}% below required threshold ${(threshold * 100).toFixed(0)}%`
+        );
+      }
+    } else if (
+      c.constraintId === "CONSTRAINT_MAX_DARKNESS" ||
+      c.name.toLowerCase().includes("darkness")
+    ) {
+      threshold = maxContinuousDarknessHours;
+      observed = baseCandidate.illuminationStats.maxContinuousDarknessHours;
+      passed = observed <= threshold;
+      if (!passed) {
+        failedConstraints.push(
+          `Continuous darkness ${observed}h exceeds maximum allowance ${threshold}h`
+        );
+      }
+    }
+
+    return {
+      ...c,
+      thresholdValue: threshold,
+      observedValue: observed,
+      status: (passed ? "PASSED" : "FAILED") as "PASSED" | "FAILED"
+    };
+  });
+
+  const hardConstraintsPassed = failedConstraints.length === 0;
+
+  // STRICT G6 INVARIANT: If hard constraints fail, suitability score MUST BE NULL!
+  let suitabilityScore: number | null;
+  let outcome: CandidateAssessmentOutcome;
+
+  if (!hardConstraintsPassed) {
+    outcome = "UNSUITABLE";
+    suitabilityScore = null;
+  } else {
+    // Stage 2: Weighted Preference Scoring (0.0 to 1.0)
+    const sSlope = Math.max(
+      0,
+      1.0 - baseCandidate.terrainStats.meanSlopeDeg / Math.max(maxSlopeDeg, 1.0)
+    );
+    const sRough = Math.max(
+      0,
+      1.0 - baseCandidate.terrainStats.rmsRoughnessM / Math.max(maxRoughnessM, 0.1)
+    );
+    const sIllum = Math.min(1.0, baseCandidate.illuminationStats.sunVisibilityFraction);
+    const sDark = Math.max(
+      0,
+      1.0 -
+        baseCandidate.illuminationStats.maxContinuousDarknessHours /
+          Math.max(maxContinuousDarknessHours, 1.0)
+    );
+
+    // G6 Weights: 35% slope, 35% illumination, 15% roughness, 15% darkness
+    suitabilityScore =
+      Math.round((0.35 * sSlope + 0.35 * sIllum + 0.15 * sRough + 0.15 * sDark) * 1000) / 1000;
+
+    if (baseCandidate.illuminationStats.persistentShadowFraction > 0.05) {
+      outcome = "CONDITIONALLY_SUITABLE";
+    } else {
+      outcome = "SUITABLE";
+    }
+  }
+
+  return {
+    ...baseCandidate,
+    hardConstraintsPassed,
+    failedConstraints,
+    constraintResults,
+    outcome,
+    suitabilityScore
+  };
+}
+
 const DEFAULT_LAYERS: Record<ScientificLayerId, boolean> = {
   elevation: true,
   slope: false,
@@ -100,29 +220,36 @@ export function ExplorerProvider({
     );
   }, [selectedRegionId]);
 
+  const allEvaluatedCandidates = useMemo(() => {
+    return LANDING_CANDIDATES.map((c) => evaluateCandidateUnderConstraints(c, constraints));
+  }, [constraints]);
+
   const selectedCandidate = useMemo(() => {
     if (!selectedCandidateId) return null;
-    return LANDING_CANDIDATES.find((c) => c.id === selectedCandidateId) ?? null;
-  }, [selectedCandidateId]);
+    return allEvaluatedCandidates.find((c) => c.id === selectedCandidateId) ?? null;
+  }, [selectedCandidateId, allEvaluatedCandidates]);
 
   const candidatesInRegion = useMemo(() => {
-    return LANDING_CANDIDATES.filter((c) => c.regionId === selectedRegionId);
-  }, [selectedRegionId]);
+    return allEvaluatedCandidates.filter((c) => c.regionId === selectedRegionId);
+  }, [selectedRegionId, allEvaluatedCandidates]);
 
   const comparisonCandidates = useMemo(() => {
-    return LANDING_CANDIDATES.filter((c) => comparisonCandidateIds.includes(c.id));
-  }, [comparisonCandidateIds]);
+    return allEvaluatedCandidates.filter((c) => comparisonCandidateIds.includes(c.id));
+  }, [comparisonCandidateIds, allEvaluatedCandidates]);
 
-  const selectRegion = useCallback((regionId: string) => {
-    setSelectedRegionId(regionId);
-    const inRegion = LANDING_CANDIDATES.filter((c) => c.regionId === regionId);
-    if (inRegion.length > 0) {
-      setSelectedCandidateId(inRegion[0].id);
-    } else {
-      setSelectedCandidateId(null);
-    }
-    setStatusMessage(`Loaded Lunar Region: ${regionId}`);
-  }, []);
+  const selectRegion = useCallback(
+    (regionId: string) => {
+      setSelectedRegionId(regionId);
+      const inRegion = allEvaluatedCandidates.filter((c) => c.regionId === regionId);
+      if (inRegion.length > 0) {
+        setSelectedCandidateId(inRegion[0].id);
+      } else {
+        setSelectedCandidateId(null);
+      }
+      setStatusMessage(`Loaded Lunar Region: ${regionId}`);
+    },
+    [allEvaluatedCandidates]
+  );
 
   const updateConstraints = useCallback((newConstraints: Partial<MissionConstraints>) => {
     setConstraints((prev) => ({ ...prev, ...newConstraints }));

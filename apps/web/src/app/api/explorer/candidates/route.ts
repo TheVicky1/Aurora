@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     candidates,
     count: candidates.length,
+    data_source_mode: "REFERENCE_BENCHMARK_PRESET",
     hard_constraint_rule: "Scores strictly withheld (null) when mandatory constraints fail",
     timestamp_utc: new Date().toISOString()
   });
