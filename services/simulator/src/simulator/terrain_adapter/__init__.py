@@ -8,6 +8,7 @@ from simulator.terrain_adapter.binding import (
 from simulator.terrain_adapter.multiscale import (
     EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS,
     NASA_LUNAR_PRODUCT_CATALOG,
+    AdaptiveRaySamplingPolicy,
     LdecSupportPolicy,
     MultiScaleHorizonApplicationService,
     MultiScaleLayerConfig,
@@ -17,6 +18,7 @@ from simulator.terrain_adapter.multiscale import (
     SeamBlendMode,
     SeamTransitionRecord,
     TerrainTier,
+    generate_adaptive_sample_distances,
     validate_product_governance,
 )
 from simulator.terrain_adapter.provider import (
@@ -67,6 +69,8 @@ from simulator.terrain_adapter.service import (
 __all__ = [
     "BindingState",
     "BoundaryEdgePolicy",
+    "AdaptiveRaySamplingPolicy",
+    "generate_adaptive_sample_distances",
     "EXCLUDED_NON_NASA_OR_BLOCKED_PRODUCTS",
     "LdecSupportPolicy",
     "MultiScaleHorizonApplicationService",
