@@ -295,7 +295,10 @@ class SuitabilityScoringEngine:
 
         provenance = AssessmentProvenance(
             candidate_id=candidate.candidate_id,
-            candidate_version=candidate.version,
+            candidate_version=candidate.scientific_version,
+            candidate_scientific_version=candidate.scientific_version,
+            candidate_record_version=candidate.record_version,
+            candidate_fingerprint=candidate.scientific_fingerprint,
             mission_profile_id=mission_profile.profile_id,
             mission_profile_version=mission_profile.version,
             terrain_dataset_id=candidate.terrain_dataset_id,

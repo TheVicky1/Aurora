@@ -153,12 +153,24 @@ class LandingSiteAssessmentService:
             },
         )
 
+        fps: dict[str, str] = {}
+        vers: dict[str, dict[str, int]] = {}
+        for a in assessments:
+            if a.provenance.candidate_fingerprint:
+                fps[a.candidate_id] = a.provenance.candidate_fingerprint
+            vers[a.candidate_id] = {
+                "scientific_version": a.provenance.candidate_scientific_version,
+                "record_version": a.provenance.candidate_record_version,
+            }
+
         return G7HandoffBundle(
             mission_profile_id=mission_profile.profile_id,
             mission_profile_name=mission_profile.name,
             profile_version=mission_profile.version,
             candidate_assessments=tuple(assessments),
             ranked_candidate_ids=ranked_ids,
+            candidate_fingerprints=fps,
+            candidate_versions=vers,
             total_evaluated=len(assessments),
             evaluable_count=evaluable_count,
             ineligible_count=ineligible_count,

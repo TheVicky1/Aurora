@@ -128,14 +128,70 @@ class FootprintIlluminationEvaluator:
             notes_list: list[str] = ["Spatial shadow map evaluated across footprint."]
 
             if footprint is not None and hasattr(footprint, "shape"):
+                # 1. Georeferencing and CRS alignment verification
+                map_crs = spatial_shadow_map.provenance.terrain_crs
+                if hasattr(footprint, "crs") and footprint.crs and map_crs != footprint.crs:
+                    is_spatial_resolved = False
+                    notes_list.append(
+                        f"CRS alignment mismatch: shadow map has '{map_crs}' vs footprint "
+                        f"'{footprint.crs}'. Footprint spatial resolution rejected."
+                    )
+
+                min_x, min_y, max_x, max_y = spatial_shadow_map.bounds_m
                 height = spatial_shadow_map.height
                 width = spatial_shadow_map.width
-                res = spatial_shadow_map.resolution_m
+
+                # Establish candidate origin in planar metric coordinates
+                if min_x <= 0.0 <= max_x and min_y <= 0.0 <= max_y:
+                    x0 = 0.0
+                    y0 = 0.0
+                else:
+                    x0 = (min_x + max_x) / 2.0
+                    y0 = (min_y + max_y) / 2.0
+
+                # 2. Footprint boundary bounds encompassment check
+                if footprint.shape == FootprintShape.CIRCULAR and footprint.radius_m is not None:
+                    reach_m = footprint.radius_m
+                elif (
+                    footprint.shape == FootprintShape.RECTANGULAR
+                    and footprint.width_m is not None
+                    and footprint.length_m is not None
+                ):
+                    reach_m = float(
+                        np.sqrt((footprint.width_m / 2.0) ** 2 + (footprint.length_m / 2.0) ** 2)
+                    )
+                else:
+                    reach_m = 0.0
+
                 cy = (height - 1) / 2.0
                 cx = (width - 1) / 2.0
-                y_idx, x_idx = np.indices((height, width))
-                dy_m = (y_idx - cy) * res
-                dx_m = (x_idx - cx) * res
+
+                if (
+                    (x0 - reach_m) < (min_x - 1e-3)
+                    or (x0 + reach_m) > (max_x + 1e-3)
+                    or (y0 - reach_m) < (min_y - 1e-3)
+                    or (y0 + reach_m) > (max_y + 1e-3)
+                ):
+                    is_spatial_resolved = False
+                    notes_list.append(
+                        f"Alignment incomplete: shadow map bounds {spatial_shadow_map.bounds_m} "
+                        f"do not contain footprint boundary (reach: {reach_m:.1f}m)."
+                    )
+
+                # 3. Explicit georeferenced coordinate grids
+                col_coords_x = np.linspace(
+                    min_x + 0.5 * (max_x - min_x) / width,
+                    max_x - 0.5 * (max_x - min_x) / width,
+                    width,
+                )
+                row_coords_y = np.linspace(
+                    max_y - 0.5 * (max_y - min_y) / height,
+                    min_y + 0.5 * (max_y - min_y) / height,
+                    height,
+                )
+                x_grid, y_grid = np.meshgrid(col_coords_x, row_coords_y)
+                dx_m = x_grid - x0
+                dy_m = y_grid - y0
 
                 if footprint.shape == FootprintShape.CIRCULAR and footprint.radius_m is not None:
                     fp_mask = np.sqrt(dx_m**2 + dy_m**2) <= footprint.radius_m
@@ -144,9 +200,14 @@ class FootprintIlluminationEvaluator:
                     and footprint.width_m is not None
                     and footprint.length_m is not None
                 ):
-                    fp_mask = (np.abs(dx_m) <= footprint.width_m / 2.0) & (
-                        np.abs(dy_m) <= footprint.length_m / 2.0
-                    )
+                    half_w = footprint.width_m / 2.0
+                    half_l = footprint.length_m / 2.0
+                    az_rad = np.radians(footprint.orientation_azimuth_deg)
+                    cos_az = np.cos(az_rad)
+                    sin_az = np.sin(az_rad)
+                    x_prime = dx_m * cos_az - dy_m * sin_az
+                    y_prime = dx_m * sin_az + dy_m * cos_az
+                    fp_mask = (np.abs(x_prime) <= half_w) & (np.abs(y_prime) <= half_l)
                 else:
                     fp_mask = np.ones((height, width), dtype=bool)
 

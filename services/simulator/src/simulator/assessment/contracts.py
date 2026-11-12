@@ -83,6 +83,11 @@ class AssessmentProvenance(StrictAssessmentModel):
 
     candidate_id: str
     candidate_version: int = Field(ge=1)
+    candidate_scientific_version: int = Field(default=1, ge=1)
+    candidate_record_version: int = Field(default=1, ge=1)
+    candidate_fingerprint: str = Field(
+        default="", description="Deterministic SHA-256 scientific fingerprint."
+    )
     mission_profile_id: str
     mission_profile_version: int = Field(ge=1)
     terrain_dataset_id: str
@@ -106,9 +111,14 @@ class FootprintTerrainStatistics(StrictAssessmentModel):
     p95_slope_deg: float = Field(ge=0.0, le=90.0)
     p50_slope_deg: float = Field(ge=0.0, le=90.0)
     fraction_below_slope_threshold: float = Field(ge=0.0, le=1.0)
-    mean_roughness_m: float = Field(ge=0.0, description="Residual RMS roughness in meters")
+    mean_roughness_m: float = Field(
+        ge=0.0,
+        description="Median-referenced RMS elevation dispersion: sqrt(mean((Z - Z_median)^2))",
+    )
     mad_roughness_m: float = Field(
-        default=0.0, ge=0.0, description="Mean absolute deviation roughness in meters"
+        default=0.0,
+        ge=0.0,
+        description="Median-referenced Mean Absolute Deviation (MAD): mean(|Z - Z_median|)",
     )
     max_roughness_m: float = Field(ge=0.0)
     total_footprint_cells: int = Field(gt=0)
@@ -222,6 +232,14 @@ class G7HandoffBundle(StrictAssessmentModel):
     )
     ranked_candidate_ids: tuple[str, ...] = Field(
         description="Candidate IDs in ranked preference order."
+    )
+    candidate_fingerprints: dict[str, str] = Field(
+        default_factory=dict,
+        description="Candidate ID -> deterministic scientific fingerprint (SHA-256).",
+    )
+    candidate_versions: dict[str, dict[str, int]] = Field(
+        default_factory=dict,
+        description="Candidate ID -> {scientific_version, record_version}.",
     )
     total_evaluated: int = Field(ge=0, description="Total candidates evaluated.")
     evaluable_count: int = Field(ge=0, description="Count of evaluable candidates.")

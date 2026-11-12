@@ -80,10 +80,16 @@ class MultiCandidateComparisonEngine:
                     f"'{first_prov.scoring_model_version}'."
                 )
             if a.provenance.terrain_crs != first_prov.terrain_crs:
-                notes.append(
-                    f"Caution: Candidate '{a.candidate_id}' uses terrain CRS "
-                    f"'{a.provenance.terrain_crs}' differing from baseline "
-                    f"'{first_prov.terrain_crs}'."
+                raise ValueError(
+                    f"Terrain CRS mismatch: '{a.candidate_id}' evaluated under "
+                    f"'{a.provenance.terrain_crs}' vs baseline '{first_prov.terrain_crs}'. "
+                    f"Cross-CRS comparison is strictly prohibited without reprojection."
+                )
+            if a.provenance.terrain_dataset_id != first_prov.terrain_dataset_id:
+                raise ValueError(
+                    f"Terrain dataset mismatch: '{a.candidate_id}' evaluated under "
+                    f"'{a.provenance.terrain_dataset_id}' vs baseline "
+                    f"'{first_prov.terrain_dataset_id}'. Multi-dataset comparison is prohibited."
                 )
 
         # Segment candidates into evaluable vs ineligible

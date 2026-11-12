@@ -1020,3 +1020,374 @@ def test_comparison_profile_compatibility_and_segregated_groups(
             assessments=[bad_assessment],
             mission_profile=standard_profile,
         )
+
+
+def test_shadow_map_georeferencing_and_footprint_alignment(
+    circular_footprint: LandingFootprint,
+    mock_temporal_illumination: TemporalIlluminationResult,
+):
+    """Verify shadow map georeferencing, bounds encompassment, and CRS alignment checks."""
+    from simulator.simulation.contracts import (
+        RaycastBoundaryPolicy,
+        RaycastNoDataPolicy,
+        ShadowComputationMethod,
+        SimulationProvenance,
+        SpatialShadowMapResult,
+    )
+
+    evaluator = FootprintIlluminationEvaluator()
+    height, width = 10, 10
+    mask_10x10 = tuple(tuple(True for _ in range(width)) for _ in range(height))
+
+    # 1. Shadow map bounds too small to encompass footprint (radius 100m vs bounds [-20, 20])
+    small_map = SpatialShadowMapResult(
+        epoch_utc="2026-07-01T12:00:00Z",
+        bounds_m=(-20.0, -20.0, 20.0, 20.0),
+        width=width,
+        height=height,
+        resolution_m=4.0,
+        solar_elevation_deg=2.5,
+        solar_azimuth_deg=45.0,
+        azimuth_defined=True,
+        illumination_mask=mask_10x10,
+        shadow_mask=tuple(tuple(False for _ in range(width)) for _ in range(height)),
+        unknown_mask=tuple(tuple(False for _ in range(width)) for _ in range(height)),
+        illuminated_cell_count=100,
+        shadowed_cell_count=0,
+        unknown_cell_count=0,
+        partial_coverage_cell_count=0,
+        boundary_policy=RaycastBoundaryPolicy.FAIL_CLOSED_UNKNOWN,
+        nodata_policy=RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN,
+        method=ShadowComputationMethod.HORIZON_PROFILE,
+        provenance=SimulationProvenance(
+            terrain_dataset_id="LOLA-DEM-20M",
+            terrain_crs=circular_footprint.crs,
+            calculation_method="RAYCAST",
+        ),
+    )
+
+    stats_small = evaluator.evaluate_temporal(
+        temporal_result=mock_temporal_illumination,
+        footprint=circular_footprint,
+        spatial_shadow_map=small_map,
+    )
+    assert not stats_small.is_spatial_footprint_resolved
+    assert any(
+        "alignment incomplete" in n.lower() for n in stats_small.spatial_correspondence_notes
+    )
+
+    # 2. CRS mismatch
+    mismatched_crs_map = small_map.model_copy(
+        update={
+            "bounds_m": (-150.0, -150.0, 150.0, 150.0),
+            "provenance": SimulationProvenance(
+                terrain_dataset_id="LOLA-DEM-20M",
+                terrain_crs="MISMATCHED_CRS",
+                calculation_method="RAYCAST",
+            ),
+        }
+    )
+    stats_crs = evaluator.evaluate_temporal(
+        temporal_result=mock_temporal_illumination,
+        footprint=circular_footprint,
+        spatial_shadow_map=mismatched_crs_map,
+    )
+    assert not stats_crs.is_spatial_footprint_resolved
+    assert any("crs" in n.lower() for n in stats_crs.spatial_correspondence_notes)
+
+
+def test_rectangular_footprint_orientation_in_spatial_masking(
+    mock_temporal_illumination: TemporalIlluminationResult,
+):
+    """Verify rectangular footprint orientation azimuth rotates spatial footprint body axes."""
+    from simulator.assessment.terrain.evaluator import FootprintTerrainEvaluator
+    from simulator.simulation.contracts import (
+        RaycastBoundaryPolicy,
+        RaycastNoDataPolicy,
+        ShadowComputationMethod,
+        SimulationProvenance,
+        SpatialShadowMapResult,
+    )
+
+    # 20m width x 100m length
+    fp_north = LandingFootprint(
+        footprint_id="FP-RECT-N",
+        center_latitude_deg=-89.8,
+        center_longitude_deg=100.0,
+        shape=FootprintShape.RECTANGULAR,
+        width_m=20.0,
+        length_m=100.0,
+        orientation_azimuth_deg=0.0,  # Length along North/Y, Width along East/X
+        crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+    )
+
+    fp_east = LandingFootprint(
+        footprint_id="FP-RECT-E",
+        center_latitude_deg=-89.8,
+        center_longitude_deg=100.0,
+        shape=FootprintShape.RECTANGULAR,
+        width_m=20.0,
+        length_m=100.0,
+        orientation_azimuth_deg=90.0,  # Rotated 90 deg: Length along East/X, Width along North/Y
+        crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+    )
+
+    # In terrain evaluator:
+    terrain_eval = FootprintTerrainEvaluator()
+    # 21x21 grid at 5m resolution (-50m to +50m)
+    # Put a distinct bump at x = +30m, y = 0m (dx = +30, dy = 0)
+    # For fp_north (width 20m, half_w 10m): x=+30m is OUTSIDE footprint
+    # For fp_east (length 100m, half_l 50m): x=+30m is INSIDE footprint
+    grid = np.zeros((21, 21), dtype=np.float64)
+    # Center is index (10, 10). Cell at dx=+30m is col 10 + 6 = 16, row 10
+    grid[10, 16] = 20.0
+
+    stats_north = terrain_eval.evaluate(grid, pixel_size_m=5.0, footprint=fp_north)
+    stats_east = terrain_eval.evaluate(grid, pixel_size_m=5.0, footprint=fp_east)
+
+    # fp_east includes the bump, yielding higher roughness and slope
+    assert stats_east.max_slope_deg > stats_north.max_slope_deg
+    assert stats_east.mean_roughness_m > stats_north.mean_roughness_m
+
+    # In illumination evaluator:
+    illum_eval = FootprintIlluminationEvaluator()
+    width_map, height_map = 21, 21
+    # Shadow cell exclusively at dx = +30m (col 16, row 10)
+    illum_mask = [[True for _ in range(width_map)] for _ in range(height_map)]
+    shadow_mask = [[False for _ in range(width_map)] for _ in range(height_map)]
+    illum_mask[10][16] = False
+    shadow_mask[10][16] = True
+
+    spatial_map = SpatialShadowMapResult(
+        epoch_utc="2026-07-01T12:00:00Z",
+        bounds_m=(-52.5, -52.5, 52.5, 52.5),
+        width=width_map,
+        height=height_map,
+        resolution_m=5.0,
+        solar_elevation_deg=2.5,
+        solar_azimuth_deg=45.0,
+        azimuth_defined=True,
+        illumination_mask=tuple(tuple(r) for r in illum_mask),
+        shadow_mask=tuple(tuple(r) for r in shadow_mask),
+        unknown_mask=tuple(tuple(False for _ in range(width_map)) for _ in range(height_map)),
+        illuminated_cell_count=440,
+        shadowed_cell_count=1,
+        unknown_cell_count=0,
+        partial_coverage_cell_count=0,
+        boundary_policy=RaycastBoundaryPolicy.FAIL_CLOSED_UNKNOWN,
+        nodata_policy=RaycastNoDataPolicy.FAIL_CLOSED_ON_UNKNOWN_TERRAIN,
+        method=ShadowComputationMethod.HORIZON_PROFILE,
+        provenance=SimulationProvenance(
+            terrain_dataset_id="LOLA-DEM-20M",
+            terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+            calculation_method="RAYCAST",
+        ),
+    )
+
+    stats_illum_n = illum_eval.evaluate_temporal(
+        temporal_result=mock_temporal_illumination,
+        footprint=fp_north,
+        spatial_shadow_map=spatial_map,
+    )
+    stats_illum_e = illum_eval.evaluate_temporal(
+        temporal_result=mock_temporal_illumination,
+        footprint=fp_east,
+        spatial_shadow_map=spatial_map,
+    )
+
+    # fp_north excludes the shadow cell at x=+30m
+    assert stats_illum_n.persistent_shadow_cell_fraction == 0.0
+    # fp_east includes the shadow cell at x=+30m
+    assert stats_illum_e.persistent_shadow_cell_fraction > 0.0
+
+
+def test_comparison_engine_rejects_crs_and_terrain_dataset_differences(
+    standard_profile: MissionProfile,
+):
+    """Verify comparison engine strictly rejects cross-CRS and cross-dataset evaluations."""
+    engine = MultiCandidateComparisonEngine()
+
+    prov_base = AssessmentProvenance(
+        candidate_id="SITE-01",
+        candidate_version=1,
+        mission_profile_id=standard_profile.profile_id,
+        mission_profile_version=standard_profile.version,
+        terrain_dataset_id="LOLA-DEM",
+        terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+        evaluation_timestamp_utc="2026-07-01T12:00:00Z",
+    )
+
+    res_1 = CandidateAssessmentResult(
+        candidate_id="SITE-01",
+        candidate_name="Site 1",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.SUITABLE,
+        suitability_score=85.0,
+        is_evaluable=True,
+        hard_constraints_passed=True,
+        conditions_and_caveats=(),
+        failed_constraints=(),
+        constraint_evaluations=(),
+        criterion_scores=(),
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Suitable site.",
+        provenance=prov_base,
+    )
+
+    # 1. CRS Mismatch
+    prov_crs_diff = prov_base.model_copy(
+        update={"candidate_id": "SITE-02", "terrain_crs": "DIFFERENT_CRS"}
+    )
+    res_crs_diff = res_1.model_copy(update={"candidate_id": "SITE-02", "provenance": prov_crs_diff})
+    with pytest.raises(ValueError, match="Terrain CRS mismatch"):
+        engine.compare(assessments=[res_1, res_crs_diff], mission_profile=standard_profile)
+
+    # 2. Terrain Dataset Mismatch
+    prov_dataset_diff = prov_base.model_copy(
+        update={"candidate_id": "SITE-03", "terrain_dataset_id": "OTHER_DEM_50M"}
+    )
+    res_dataset_diff = res_1.model_copy(
+        update={"candidate_id": "SITE-03", "provenance": prov_dataset_diff}
+    )
+    with pytest.raises(ValueError, match="Terrain dataset mismatch"):
+        engine.compare(assessments=[res_1, res_dataset_diff], mission_profile=standard_profile)
+
+
+def test_sensitivity_invariance_across_all_canonical_scenarios(
+    standard_profile: MissionProfile,
+):
+    """Verify hard-constraint invariance: ineligible candidates are NEVER scored in any scenario."""
+    engine = MultiCandidateComparisonEngine()
+
+    prov = AssessmentProvenance(
+        candidate_id="SITE-A",
+        candidate_version=1,
+        mission_profile_id=standard_profile.profile_id,
+        mission_profile_version=standard_profile.version,
+        terrain_dataset_id="LOLA-DEM",
+        terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREOGRAPHIC",
+        evaluation_timestamp_utc="2026-07-01T12:00:00Z",
+    )
+
+    res_a = CandidateAssessmentResult(
+        candidate_id="SITE-A",
+        candidate_name="Site A",
+        profile_id=standard_profile.profile_id,
+        profile_name=standard_profile.name,
+        outcome=AssessmentOutcome.SUITABLE,
+        suitability_score=90.0,
+        is_evaluable=True,
+        hard_constraints_passed=True,
+        conditions_and_caveats=(),
+        failed_constraints=(),
+        constraint_evaluations=(),
+        criterion_scores=(),
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Site A",
+        provenance=prov,
+    )
+
+    res_b = res_a.model_copy(
+        update={
+            "candidate_id": "SITE-B",
+            "candidate_name": "Site B",
+            "suitability_score": 80.0,
+            "provenance": prov.model_copy(update={"candidate_id": "SITE-B"}),
+        }
+    )
+
+    res_unsuitable = res_a.model_copy(
+        update={
+            "candidate_id": "SITE-UNSUITABLE",
+            "candidate_name": "Site Unsuitable",
+            "outcome": AssessmentOutcome.UNSUITABLE,
+            "suitability_score": None,
+            "is_evaluable": False,
+            "hard_constraints_passed": False,
+            "failed_constraints": ("MAX_SLOPE",),
+            "provenance": prov.model_copy(update={"candidate_id": "SITE-UNSUITABLE"}),
+        }
+    )
+
+    res_insufficient = res_a.model_copy(
+        update={
+            "candidate_id": "SITE-INSUFFICIENT",
+            "candidate_name": "Site Insufficient",
+            "outcome": AssessmentOutcome.INSUFFICIENT_DATA,
+            "suitability_score": None,
+            "is_evaluable": False,
+            "hard_constraints_passed": False,
+            "provenance": prov.model_copy(update={"candidate_id": "SITE-INSUFFICIENT"}),
+        }
+    )
+
+    comparison = engine.compare(
+        assessments=[res_a, res_b, res_unsuitable, res_insufficient],
+        mission_profile=standard_profile,
+        enable_sensitivity=True,
+    )
+
+    assert comparison.sensitivity_analysis is not None
+    scenarios = comparison.sensitivity_analysis.scenarios
+    assert len(scenarios) == 5, f"Expected 5 canonical scenarios, got {len(scenarios)}"
+
+    for sc in scenarios:
+        # Ineligible candidates must NEVER be ranked
+        assert "SITE-UNSUITABLE" not in sc.rankings, (
+            f"Hard constraint violation: SITE-UNSUITABLE ranked in '{sc.scenario_name}'"
+        )
+        assert "SITE-INSUFFICIENT" not in sc.rankings, (
+            f"Hard constraint violation: SITE-INSUFFICIENT ranked in '{sc.scenario_name}'"
+        )
+        # Ineligible candidates must NEVER have scores
+        assert "SITE-UNSUITABLE" not in sc.scores
+        assert "SITE-INSUFFICIENT" not in sc.scores
+        # Only evaluable sites are scored and ranked
+        assert sc.rankings == ["SITE-A", "SITE-B"] or sc.rankings == ["SITE-B", "SITE-A"]
+
+
+def test_g7_handoff_records_full_fingerprints_and_versions(
+    standard_profile: MissionProfile,
+    circular_footprint: LandingFootprint,
+    flat_elevation_raster: np.ndarray,
+    mock_temporal_illumination: TemporalIlluminationResult,
+):
+    """Verify G7HandoffBundle records candidate scientific fingerprints and versions."""
+    service = LandingSiteAssessmentService()
+    site = service.candidate_manager.create(
+        candidate_id="SITE-G7-FP",
+        name="G7 Provenance Site",
+        latitude_deg=-89.8,
+        longitude_deg=100.0,
+        footprint=circular_footprint,
+        terrain_dataset_id="LOLA-DEM",
+    )
+
+    assessment = service.evaluate_candidate(
+        candidate=site,
+        mission_profile=standard_profile,
+        elevation_raster=flat_elevation_raster,
+        pixel_size_m=20.0,
+        illumination_input=mock_temporal_illumination,
+    )
+
+    comparison = service.compare_candidates(
+        assessments=[assessment],
+        mission_profile=standard_profile,
+        enable_sensitivity=False,
+    )
+
+    g7_bundle = service.create_g7_handoff(
+        assessments=[assessment],
+        comparison=comparison,
+        mission_profile=standard_profile,
+    )
+
+    assert "SITE-G7-FP" in g7_bundle.candidate_fingerprints
+    fp = g7_bundle.candidate_fingerprints["SITE-G7-FP"]
+    assert fp.startswith("SCI-")
+    assert g7_bundle.candidate_versions["SITE-G7-FP"]["scientific_version"] == 1
+    assert g7_bundle.candidate_versions["SITE-G7-FP"]["record_version"] == 1

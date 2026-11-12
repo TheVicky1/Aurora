@@ -61,7 +61,13 @@ class FootprintTerrainEvaluator:
             assert footprint.width_m is not None and footprint.length_m is not None
             half_w = footprint.width_m / 2.0
             half_l = footprint.length_m / 2.0
-            footprint_mask = (np.abs(dx_m) <= half_w) & (np.abs(dy_m) <= half_l)
+            az_rad = np.radians(footprint.orientation_azimuth_deg)
+            cos_az = np.cos(az_rad)
+            sin_az = np.sin(az_rad)
+            # Rotate planar metric offsets into footprint body coordinate frame
+            x_prime = dx_m * cos_az - dy_m * sin_az
+            y_prime = dx_m * sin_az + dy_m * cos_az
+            footprint_mask = (np.abs(x_prime) <= half_w) & (np.abs(y_prime) <= half_l)
 
         total_cells = int(np.sum(footprint_mask))
         if total_cells == 0:
