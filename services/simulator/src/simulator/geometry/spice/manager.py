@@ -29,6 +29,13 @@ def default_kernel_base_dir() -> Path:
     return cwd
 
 
+def are_canonical_kernels_staged(base_dir: Path | None = None) -> bool:
+    """Check whether all canonical G4 SPICE kernels are staged on disk."""
+    resolved_base = (base_dir or default_kernel_base_dir()).resolve()
+    manifest = build_canonical_g4_manifest()
+    return all((resolved_base / k.relative_path).is_file() for k in manifest.kernels)
+
+
 class KernelManager:
     """Manages deterministic kernel loading, validation, and coverage inspection."""
 
@@ -44,6 +51,11 @@ class KernelManager:
         self._loaded_kernels: list[str] = []
         self._is_loaded = False
         self._coverage_cache: EphemerisCoverage | None = None
+
+    @property
+    def are_kernels_staged(self) -> bool:
+        """Check whether all canonical kernels defined in the manifest are present on disk."""
+        return all((self._base_dir / k.relative_path).is_file() for k in self._manifest.kernels)
 
     @property
     def manifest(self) -> KernelManifest:

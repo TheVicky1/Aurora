@@ -16,6 +16,7 @@ from simulator.geometry.contracts import (
 from simulator.geometry.spice import (
     KernelManager,
     SpiceClient,
+    are_canonical_kernels_staged,
     build_canonical_g4_manifest,
     compute_manifest_sha256,
     validate_kernel_dependencies,
@@ -40,6 +41,11 @@ def test_canonical_manifest_integrity() -> None:
 
 def test_kernel_manager_lifecycle_and_coverage() -> None:
     """Verify deterministic loading, SPICE pool state, coverage window, and unloading."""
+    if not are_canonical_kernels_staged():
+        pytest.skip(
+            "SPICE kernels are not staged in data/kernels (synthetic-only CI / un-staged checkout)."
+        )
+
     client = SpiceClient()
     manager = KernelManager(client=client)
 
@@ -193,6 +199,11 @@ def test_validate_kernel_dependencies() -> None:
 
 def test_kernel_loading_failure_rollback(tmp_path: Path) -> None:
     """Verify that if a kernel load fails midway, already-loaded kernels are rolled back cleanly."""
+    if not are_canonical_kernels_staged():
+        pytest.skip(
+            "SPICE kernels are not staged in data/kernels (synthetic-only CI / un-staged checkout)."
+        )
+
     from simulator.geometry.contracts import KernelManifest, KernelMetadata
     from simulator.geometry.spice.manager import default_kernel_base_dir
 
@@ -234,6 +245,11 @@ def test_kernel_loading_failure_rollback(tmp_path: Path) -> None:
 
 def test_concurrent_multithreaded_geometry_requests() -> None:
     """Verify thread-safety and deterministic outcomes under concurrent multithreaded requests."""
+    if not are_canonical_kernels_staged():
+        pytest.skip(
+            "SPICE kernels are not staged in data/kernels (synthetic-only CI / un-staged checkout)."
+        )
+
     from concurrent.futures import ThreadPoolExecutor
 
     from simulator.geometry.service import LunarGeometryService

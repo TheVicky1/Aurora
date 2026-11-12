@@ -28,6 +28,13 @@ from simulator.geometry.frames.registry import (
 @pytest.fixture(scope="module")
 def geom_service() -> LunarGeometryService:
     """Fixture providing initialized and loaded LunarGeometryService."""
+    from simulator.geometry.spice import are_canonical_kernels_staged
+
+    if not are_canonical_kernels_staged():
+        pytest.skip(
+            "SPICE kernels are not staged in data/kernels (synthetic-only CI / un-staged checkout)."
+        )
+
     service = LunarGeometryService()
     service.load_kernels()
     yield service
