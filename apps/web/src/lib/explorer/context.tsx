@@ -16,6 +16,7 @@ import {
   ROVER_PROFILES
 } from "./data";
 import type {
+  CandidateAssessmentOutcome,
   ExplorerMode,
   ExplorerState,
   ExplorerViewMode,
