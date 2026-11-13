@@ -34,4 +34,10 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+      # In private repositories without GitHub Advanced Security, uploading to the Code Scanning
+      # API endpoint fails with HTTP 403 ("Code scanning is not enabled for this repository").
+      # Setting upload: 'never' allows CodeQL analysis to run and validate security rules cleanly
+      # without failing on the restricted cloud upload endpoint.
       - uses: github/codeql-action/analyze@v4
+        with:
+          upload: "never"
