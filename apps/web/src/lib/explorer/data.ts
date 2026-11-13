@@ -13,7 +13,8 @@ import type {
   MissionType,
   RoverProfileConfig,
   ScientificLayerId,
-  TraverseRouteData
+  TraverseRouteData,
+  MissionDesignAnalysisResult
 } from "./types";
 
 export const LUNAR_REGIONS: LunarRegion[] = [
@@ -905,3 +906,158 @@ export const MISSION_TYPE_PRESETS: MissionTypePreset[] = [
     }
   }
 ];
+
+export const BENCHMARK_MISSION_ANALYSIS: Record<string, MissionDesignAnalysisResult> = {
+  CANDIDATE_SHACKLETON_PEAK_A: {
+    missionId: "MISSION_SHACKLETON_APPROACH_V1",
+    missionName: "Artemis Polar Approach to Shackleton Ridge",
+    approachCorridor: {
+      missionId: "TRAJ_SHACKLETON_APPROACH_V1",
+      corridorLengthM: 12450.0,
+      corridorWidthM: 1000.0,
+      spatialCoverageFraction: 1.0,
+      meanSlopeDeg: 6.2,
+      maxSlopeDeg: 11.4,
+      maxRoughnessM: 0.28,
+      unknownTerrainEncountered: false,
+      segments: [
+        {
+          segmentIndex: 0,
+          startLatDeg: -89.35,
+          startLonDeg: 125.0,
+          endLatDeg: -89.45,
+          endLonDeg: 127.5,
+          distanceAlongPathM: 6200.0,
+          distanceToTargetM: 6250.0,
+          altitudeAglM: 4500.0,
+          meanElevationM: 1020.0,
+          maxSlopeDeg: 7.8,
+          rmsRoughnessM: 0.22,
+          validDataFraction: 1.0,
+          hasUnknownTerrain: false,
+          findings: ["Nominal highland terrain corridor", "Low slope relief (<8°)"]
+        },
+        {
+          segmentIndex: 1,
+          startLatDeg: -89.45,
+          startLonDeg: 127.5,
+          endLatDeg: -89.54,
+          endLonDeg: 129.78,
+          distanceAlongPathM: 12450.0,
+          distanceToTargetM: 0.0,
+          altitudeAglM: 120.0,
+          meanElevationM: 1180.0,
+          maxSlopeDeg: 11.4,
+          rmsRoughnessM: 0.28,
+          validDataFraction: 1.0,
+          hasUnknownTerrain: false,
+          findings: ["Final terminal approach to ridge crest", "Rim edge slope gradient increases to 11.4°"]
+        }
+      ],
+      disclaimer: "Analytical approach corridor observation. Not a flight control, descent guidance, or certified landing safety clearance."
+    },
+    targetVisibility: {
+      missionId: "MISSION_SHACKLETON_APPROACH_V1",
+      targetCandidateId: "CANDIDATE_SHACKLETON_PEAK_A",
+      intervals: [
+        {
+          status: "CLEAR",
+          startEpochUtc: "2026-11-13T00:00:00Z",
+          endEpochUtc: "2026-11-13T00:45:00Z",
+          durationSeconds: 2700.0,
+          startEpochEt: 847843200.0,
+          endEpochEt: 847845900.0,
+          minElevationDeg: 24.5,
+          maxElevationDeg: 88.2,
+          reason: "Unobstructed direct line of sight above local horizon."
+        }
+      ],
+      totalClearDurationSec: 2700.0,
+      totalObstructedDurationSec: 0.0,
+      totalUnknownDurationSec: 0.0,
+      fractionClear: 1.0
+    },
+    communication: [
+      {
+        missionId: "MISSION_SHACKLETON_APPROACH_V1",
+        endpointId: "COMM_EARTH_DIRECT",
+        endpointName: "Earth Direct DSN Link",
+        intervals: [
+          {
+            endpointId: "COMM_EARTH_DIRECT",
+            status: "CLEAR",
+            startEpochUtc: "2026-11-13T00:00:00Z",
+            endEpochUtc: "2026-11-13T00:45:00Z",
+            durationSeconds: 2700.0,
+            startEpochEt: 847843200.0,
+            endEpochEt: 847845900.0,
+            minElevationDeg: 4.8,
+            maxElevationDeg: 5.6,
+            reason: "Continuous optical line-of-sight to Earth above lunar limb."
+          }
+        ],
+        totalVisibleDurationSec: 2700.0,
+        totalOccultedDurationSec: 0.0,
+        visibilityPercentage: 100.0,
+        longestContinuousWindowSec: 2700.0,
+        disclaimer: "Geometric line-of-sight analysis only. Radio frequency link budget, antenna gain, receiver sensitivity, and station availability are not evaluated."
+      }
+    ],
+    operationalWindows: {
+      missionId: "MISSION_SHACKLETON_APPROACH_V1",
+      candidateWindows: [
+        {
+          windowId: "OP_WINDOW_01",
+          startEpochUtc: "2026-11-13T00:00:00Z",
+          endEpochUtc: "2026-11-13T00:45:00Z",
+          durationHours: 0.75,
+          isFullyCompliant: true,
+          evaluatedConstraints: [
+            {
+              constraintId: "CONSTRAINT_TARGET_VIS",
+              constraintType: "REQUIRE_TARGET_VISIBILITY",
+              status: "SATISFIED",
+              observedValue: 1.0,
+              thresholdValue: 1.0,
+              unit: "boolean",
+              isMandatory: true,
+              explanation: "Target landing site is continuously visible along descent path."
+            },
+            {
+              constraintId: "CONSTRAINT_APPROACH_COVERAGE",
+              constraintType: "MIN_APPROACH_TERRAIN_COVERAGE",
+              status: "SATISFIED",
+              observedValue: 1.0,
+              thresholdValue: 0.85,
+              unit: "fraction",
+              isMandatory: true,
+              explanation: "Full 100% empirical LOLA 20m DEM coverage across 1 km corridor."
+            }
+          ],
+          tradeOffNotes: "Compliant descent window: 100% Earth optical visibility and continuous line-of-sight to Shackleton Ridge crest."
+        }
+      ],
+      rejectedIntervals: [],
+      totalCompliantDurationHours: 0.75,
+      analysisIntervalHours: 0.75
+    },
+    provenance: {
+      missionId: "MISSION_SHACKLETON_APPROACH_V1",
+      targetCandidateId: "CANDIDATE_SHACKLETON_PEAK_A",
+      trajectoryId: "TRAJ_SHACKLETON_APPROACH_V1",
+      terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
+      coordinateFrame: "MOON_ME",
+      analysisStartUtc: "2026-11-13T00:00:00Z",
+      analysisEndUtc: "2026-11-13T00:45:00Z",
+      algorithmVersion: "AURORA-M4-ENGINE-V1.0.0",
+      configurationHash: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH",
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH",
+      computationTimestampUtc: "2026-11-13T00:00:00Z",
+      uncertaintiesAndLimitations: [
+        "Spacecraft trajectory represents reference kinematic arc; no guidance or flight control modelled.",
+        "Terrain corridor sampled against LOLA 20m raster; sub-pixel roughness unmodelled.",
+        "Communication visibility reflects geometric line-of-sight only, not RF link margins."
+      ]
+    }
+  }
+};

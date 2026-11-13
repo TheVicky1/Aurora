@@ -267,3 +267,159 @@ export interface ExplorerState {
   rightInspectorOpen: boolean;
   statusMessage: string;
 }
+
+// ---------------------------------------------------------------------------
+// M4: Mission Design & Approach Analysis Contracts
+// ---------------------------------------------------------------------------
+export type VisibilityState = "CLEAR" | "OBSTRUCTED" | "UNKNOWN";
+
+export interface SpacecraftStateVector {
+  epochUtc: string;
+  epochEt: number;
+  positionM: [number, number, number];
+  velocityMps: [number, number, number];
+  frame: string;
+}
+
+export interface SpacecraftTrajectory {
+  trajectoryId: string;
+  sourceDescription: string;
+  frame: string;
+  states: SpacecraftStateVector[];
+  interpolationMethod: string;
+  startEpochUtc: string;
+  endEpochUtc: string;
+  startEpochEt: number;
+  endEpochEt: number;
+}
+
+export interface CorridorSegmentAnalysis {
+  segmentIndex: number;
+  startLatDeg: number;
+  startLonDeg: number;
+  endLatDeg: number;
+  endLonDeg: number;
+  distanceAlongPathM: number;
+  distanceToTargetM: number;
+  altitudeAglM: number;
+  meanElevationM: number;
+  maxSlopeDeg: number;
+  rmsRoughnessM: number;
+  validDataFraction: number;
+  hasUnknownTerrain: boolean;
+  findings: string[];
+}
+
+export interface ApproachCorridorResult {
+  missionId: string;
+  corridorLengthM: number;
+  corridorWidthM: number;
+  spatialCoverageFraction: number;
+  meanSlopeDeg: number;
+  maxSlopeDeg: number;
+  maxRoughnessM: number;
+  unknownTerrainEncountered: boolean;
+  segments: CorridorSegmentAnalysis[];
+  disclaimer: string;
+}
+
+export interface VisibilityInterval {
+  status: VisibilityState;
+  startEpochUtc: string;
+  endEpochUtc: string;
+  durationSeconds: number;
+  startEpochEt: number;
+  endEpochEt: number;
+  minElevationDeg: number;
+  maxElevationDeg: number;
+  reason: string;
+}
+
+export interface TargetVisibilityResult {
+  missionId: string;
+  targetCandidateId: string;
+  intervals: VisibilityInterval[];
+  totalClearDurationSec: number;
+  totalObstructedDurationSec: number;
+  totalUnknownDurationSec: number;
+  fractionClear: number;
+}
+
+export interface CommunicationVisibilityInterval {
+  endpointId: string;
+  status: VisibilityState;
+  startEpochUtc: string;
+  endEpochUtc: string;
+  durationSeconds: number;
+  startEpochEt: number;
+  endEpochEt: number;
+  minElevationDeg?: number | null;
+  maxElevationDeg?: number | null;
+  reason: string;
+}
+
+export interface CommunicationVisibilityResult {
+  missionId: string;
+  endpointId: string;
+  endpointName: string;
+  intervals: CommunicationVisibilityInterval[];
+  totalVisibleDurationSec: number;
+  totalOccultedDurationSec: number;
+  visibilityPercentage: number;
+  longestContinuousWindowSec: number;
+  disclaimer: string;
+}
+
+export interface ConstraintEvaluationDetail {
+  constraintId: string;
+  constraintType: string;
+  status: "SATISFIED" | "NOT_SATISFIED" | "UNKNOWN" | "NOT_EVALUATED";
+  observedValue: number;
+  thresholdValue: number;
+  unit: string;
+  isMandatory: boolean;
+  explanation: string;
+}
+
+export interface OperationalWindow {
+  windowId: string;
+  startEpochUtc: string;
+  endEpochUtc: string;
+  durationHours: number;
+  isFullyCompliant: boolean;
+  evaluatedConstraints: ConstraintEvaluationDetail[];
+  tradeOffNotes: string;
+}
+
+export interface OperationalWindowsResult {
+  missionId: string;
+  candidateWindows: OperationalWindow[];
+  rejectedIntervals: OperationalWindow[];
+  totalCompliantDurationHours: number;
+  analysisIntervalHours: number;
+}
+
+export interface MissionDesignProvenance {
+  missionId: string;
+  targetCandidateId: string;
+  trajectoryId: string;
+  terrainDatasetId: string;
+  coordinateFrame: string;
+  analysisStartUtc: string;
+  analysisEndUtc: string;
+  algorithmVersion: string;
+  configurationHash: string;
+  sha256Digest: string;
+  computationTimestampUtc: string;
+  uncertaintiesAndLimitations: string[];
+}
+
+export interface MissionDesignAnalysisResult {
+  missionId: string;
+  missionName: string;
+  approachCorridor: ApproachCorridorResult;
+  targetVisibility: TargetVisibilityResult;
+  communication: CommunicationVisibilityResult[];
+  operationalWindows: OperationalWindowsResult;
+  provenance: MissionDesignProvenance;
+}
