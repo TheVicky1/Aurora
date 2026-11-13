@@ -117,6 +117,8 @@ class SurfaceMobilityService:
         rover: RoverProfile = STANDARD_POLAR_ROVER,
         terrain_dataset_id: str = "DEM_LOLA_SOUTH_POLE_20M",
         terrain_crs: str = "IAU_LUNAR_SOUTH_POLE_STEREO",
+        grid_origin_x_m: float = 0.0,
+        grid_origin_y_m: float = 0.0,
         unknown_policy: UnknownTerrainPolicy = UnknownTerrainPolicy.FAIL_CLOSED,
         apply_dilation: bool = False,
         psr_mask: np.ndarray | None = None,
@@ -229,6 +231,16 @@ class SurfaceMobilityService:
             for w in waypoints
         ]
 
+        # Compute content hash of physical input rasters
+        elevation_data_hash = hashlib.sha256(
+            np.ascontiguousarray(elevation_grid).tobytes()
+        ).hexdigest()
+        psr_data_hash = (
+            hashlib.sha256(np.ascontiguousarray(psr_mask).tobytes()).hexdigest()
+            if psr_mask is not None
+            else None
+        )
+
         digest_payload = {
             "mission_id": mission_id,
             "candidate_id": candidate_id,
@@ -236,12 +248,19 @@ class SurfaceMobilityService:
             "candidate_version_info": candidate_version_info,
             "terrain_dataset_id": terrain_dataset_id,
             "terrain_crs": terrain_crs,
+            "elevation_data_hash": elevation_data_hash,
+            "grid_shape": list(elevation_grid.shape),
+            "grid_origin": [round(grid_origin_x_m, 3), round(grid_origin_y_m, 3)],
             "resolution_m": round(resolution_m, 6),
             "rover_profile_hash": rover_hash,
             "g6_handoff_fingerprint": g6_handoff_fingerprint,
             "unknown_policy": unknown_policy.value,
             "apply_dilation": apply_dilation,
             "has_psr_mask": psr_mask is not None,
+            "psr_data_hash": psr_data_hash,
+            "solar_flux_w_m2": round(solar_flux_w_m2, 3),
+            "initial_soc": round(initial_soc, 4),
+            "max_leg_search_sec": round(max_leg_search_sec, 2),
             "waypoints": serialized_waypoints,
             "primary_status": primary_route.feasibility_status.value,
             "primary_distance_m": round(primary_route.total_distance_m, 3),
@@ -421,6 +440,8 @@ class SurfaceMobilityService:
             rover=rover,
             terrain_dataset_id=terrain_dataset_id,
             terrain_crs=terrain_crs,
+            grid_origin_x_m=grid_origin_x_m,
+            grid_origin_y_m=grid_origin_y_m,
             unknown_policy=unknown_policy,
             apply_dilation=apply_dilation,
             psr_mask=psr_mask,

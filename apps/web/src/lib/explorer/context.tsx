@@ -170,7 +170,8 @@ export function evaluateCandidateUnderConstraints(
     failedConstraints,
     constraintResults,
     outcome,
-    suitabilityScore
+    suitabilityScore,
+    assessmentSource: "CLIENT_PREVIEW_RESCORING"
   };
 }
 
@@ -213,7 +214,9 @@ export function ExplorerProvider({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(true);
   const [rightInspectorOpen, setRightInspectorOpen] = useState<boolean>(true);
-  const [statusMessage, setStatusMessage] = useState<string>("AURORA SIMULATOR // READY");
+  const [statusMessage, setStatusMessage] = useState<string>(
+    "AURORA EXPLORER // BENCHMARK MODE (PRESET DATA)"
+  );
 
   const activeRegion = useMemo(() => {
     return (
@@ -254,7 +257,7 @@ export function ExplorerProvider({
 
   const updateConstraints = useCallback((newConstraints: Partial<MissionConstraints>) => {
     setConstraints((prev) => ({ ...prev, ...newConstraints }));
-    setStatusMessage("Mission Constraints Updated — Re-evaluating Candidate Suitability");
+    setStatusMessage("Client Preview Rescoring Under Modified Constraints (Preview Mode)");
   }, []);
 
   const selectRoverProfile = useCallback((profileId: string) => {

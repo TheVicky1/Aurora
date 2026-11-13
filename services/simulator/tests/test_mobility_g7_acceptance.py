@@ -705,6 +705,36 @@ def test_mobility_provenance_deterministic_hash_independent_of_timestamp() -> No
     )
 
 
+def test_mobility_provenance_binds_elevation_grid_content() -> None:
+    """Verify MobilityProvenance digest strictly changes when elevation content changes."""
+    service = SurfaceMobilityService()
+    res = 10.0
+    elev_flat = np.zeros((20, 20), dtype=float)
+    elev_bump = np.zeros((20, 20), dtype=float)
+    elev_bump[5, 5] = 1.5
+
+    wp0 = create_waypoint("WP_0", row=2, col=2, resolution_m=res)
+    wp1 = create_waypoint("WP_1", row=15, col=15, resolution_m=res)
+
+    plan_flat = service.plan_mission(
+        mission_id="DIGEST_BINDING_TEST",
+        waypoints=[wp0, wp1],
+        elevation_grid=elev_flat,
+        resolution_m=res,
+        rover=STANDARD_POLAR_ROVER,
+    )
+    plan_bump = service.plan_mission(
+        mission_id="DIGEST_BINDING_TEST",
+        waypoints=[wp0, wp1],
+        elevation_grid=elev_bump,
+        resolution_m=res,
+        rover=STANDARD_POLAR_ROVER,
+    )
+
+    # Digest must detect physical terrain elevation difference
+    assert plan_flat.provenance.sha256_digest != plan_bump.provenance.sha256_digest
+
+
 def test_plan_from_g6_handoff_rejects_missing_coordinates() -> None:
     """Verify plan_from_g6_handoff strictly rejects handoffs without explicit coordinates."""
     service = SurfaceMobilityService()

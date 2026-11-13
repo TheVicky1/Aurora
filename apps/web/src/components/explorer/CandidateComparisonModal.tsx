@@ -213,7 +213,9 @@ export function CandidateComparisonModal({
                     <td className="py-2.5 px-4 text-slate-400">Scientific SHA-256 Digest</td>
                     {comparisonCandidates.map((cand) => (
                       <td key={cand.id} className="py-2.5 px-4 text-[10px] text-cyan-400/80 font-mono break-all">
-                        {cand.provenance.sha256Digest.substring(0, 16)}...
+                        {cand.provenance.sha256Digest.startsWith("BENCHMARK")
+                          ? "UNVERIFIED_BENCHMARK_PRESET"
+                          : `${cand.provenance.sha256Digest.substring(0, 16)}...`}
                       </td>
                     ))}
                   </tr>

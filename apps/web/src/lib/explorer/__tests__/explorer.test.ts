@@ -26,18 +26,24 @@ describe("Gate G8: Lunar Mission Explorer Data Integrity & Contracts", () => {
     }
   });
 
-  it("ensures each landing candidate has complete scientific provenance with SHA-256 digest", () => {
+  it("ensures unverified benchmark records are explicitly labeled and do not claim authoritative cryptographic digests", () => {
     for (const candidate of LANDING_CANDIDATES) {
       const { provenance } = candidate;
       expect(provenance.candidateId).toBe(candidate.id);
-      expect(provenance.candidateFingerprint).toMatch(/^[a-f0-9]{16,64}$/i);
+      expect(provenance.candidateFingerprint).toBe("BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT");
       expect(provenance.terrainDatasetId).toBeTruthy();
       expect(provenance.terrainCrs).toBe("IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC");
       expect(provenance.simulationId).toBeTruthy();
       expect(provenance.algorithmVersion).toBeTruthy();
-      expect(provenance.sha256Digest).toMatch(/^[a-f0-9]{32,64}$/i);
+      expect(provenance.sha256Digest).toBe("BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH");
       expect(provenance.evaluationTimestampUtc).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(candidate.assessmentSource).toBe("BENCHMARK_PRESET");
     }
+  });
+
+  it("tags dynamically evaluated candidates as CLIENT_PREVIEW_RESCORING", () => {
+    const evaluated = evaluateCandidateUnderConstraints(LANDING_CANDIDATES[0], DEFAULT_CONSTRAINTS);
+    expect(evaluated.assessmentSource).toBe("CLIENT_PREVIEW_RESCORING");
   });
 
   it("ensures each candidate has valid Polar Stereographic coordinates within South Pole domain", () => {
