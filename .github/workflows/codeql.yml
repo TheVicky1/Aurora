@@ -44,20 +44,12 @@ jobs:
         with:
           category: "/language:${{ matrix.language }}"
           upload: "never"
-          output: ../results
-
-      # Attempt Code Scanning API upload if enabled on repository, without failing CI on private tiers
-      - name: Upload SARIF to GitHub Code Scanning (optional)
-        uses: github/codeql-action/upload-sarif@v4
-        continue-on-error: true
-        with:
-          sarif_file: ../results/python.sarif
-          category: "/language:${{ matrix.language }}"
+          output: sarif-results
 
       # Retain complete SARIF security analysis artifact for download and inspection
       - name: Archive CodeQL SARIF report
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
           name: codeql-python-sarif
-          path: ../results/python.sarif
+          path: sarif-results
           if-no-files-found: ignore
