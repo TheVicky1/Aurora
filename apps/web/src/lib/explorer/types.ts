@@ -429,3 +429,118 @@ export interface MissionDesignAnalysisResult {
   operationalWindows: OperationalWindowsResult;
   provenance: MissionDesignProvenance;
 }
+
+// ---------------------------------------------------------------------------
+// M5: Mission Simulation & Scenario Evaluation Types
+// ---------------------------------------------------------------------------
+export type ScenarioCategory =
+  | "BASELINE"
+  | "ALTERNATIVE_LANDING_SITE"
+  | "ALTERNATIVE_ROVER"
+  | "EXTENDED_DURATION"
+  | "CONSTRAINED_MISSION";
+
+export interface SimulationTimelineEvent {
+  eventId: string;
+  eventType: string;
+  name: string;
+  startEpochUtc: string;
+  endEpochUtc: string;
+  elapsedStartSec: number;
+  elapsedEndSec: number;
+  durationSeconds: number;
+  startSoc: number;
+  endSoc: number;
+  energyConsumedWh: number;
+  solarHarvestedWh: number;
+  illuminationStatus: string;
+  communicationStatus: string;
+  status: "COMPLETED" | "MARGINAL" | "BLOCKED" | "FAILED" | "UNKNOWN";
+  notes: string;
+}
+
+export interface ResourceBudgetSummary {
+  initialBatteryWh: number;
+  initialSoc: number;
+  locomotionEnergyWh: number;
+  hotelEnergyWh: number;
+  scienceEnergyWh: number;
+  totalConsumedWh: number;
+  totalSolarGeneratedWh: number;
+  netEnergyWh: number;
+  finalBatteryWh: number;
+  finalSoc: number;
+  minSocReached: number;
+  minSafeSocThreshold: number;
+  isBatteryReserveCompliant: boolean;
+  returnContingencyViable: boolean;
+  energyDeficitWh: number;
+}
+
+export interface SimulationConstraintDetail {
+  constraintId: string;
+  name: string;
+  status: "SATISFIED" | "VIOLATED" | "UNKNOWN" | "NOT_EVALUATED";
+  thresholdValue: number;
+  observedValue?: number | null;
+  unit: string;
+  margin?: number | null;
+  isMandatory: boolean;
+  explanation: string;
+}
+
+export interface SimulationProvenance {
+  simulationId: string;
+  scenarioId: string;
+  scenarioFingerprint: string;
+  g6CandidateId: string;
+  g7RoverProfileId: string;
+  terrainDatasetId: string;
+  ephemerisModelUsed: string;
+  illuminationModelUsed: string;
+  computationTimestampUtc: string;
+  algorithmVersion: string;
+  sha256Digest: string;
+  uncertaintiesAndLimitations: string[];
+}
+
+export interface MissionSimulationReport {
+  simulationId: string;
+  scenarioId: string;
+  scenarioName: string;
+  scenarioCategory: ScenarioCategory;
+  timeline: SimulationTimelineEvent[];
+  resourceBudget: ResourceBudgetSummary;
+  constraints: SimulationConstraintDetail[];
+  feasibilityStatus: "FEASIBLE" | "MARGINAL" | "INFEASIBLE" | "UNKNOWN";
+  feasibilityReasons: string[];
+  uncertaintiesAndLimitations: string[];
+  provenance: SimulationProvenance;
+}
+
+export interface ScenarioComparisonRow {
+  scenarioId: string;
+  scenarioName: string;
+  category: ScenarioCategory;
+  landingSiteName: string;
+  roverName: string;
+  totalDistanceM: number;
+  totalDurationHours: number;
+  totalEnergyConsumedWh: number;
+  solarEnergyGeneratedWh: number;
+  netEnergyWh: number;
+  finalSoc: number;
+  minSocReached: number;
+  satisfiedConstraintsCount: number;
+  violatedConstraintsCount: number;
+  unknownConditionsCount: number;
+  feasibilityStatus: "FEASIBLE" | "MARGINAL" | "INFEASIBLE" | "UNKNOWN";
+  keyTradeOffNotes: string;
+}
+
+export interface ScenarioComparisonResult {
+  baselineScenarioId: string;
+  scenarios: ScenarioComparisonRow[];
+  comparisonMatrix: Record<string, unknown>;
+  disclaimer: string;
+}

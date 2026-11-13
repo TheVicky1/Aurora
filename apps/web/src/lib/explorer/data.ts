@@ -14,7 +14,8 @@ import type {
   RoverProfileConfig,
   ScientificLayerId,
   TraverseRouteData,
-  MissionDesignAnalysisResult
+  MissionDesignAnalysisResult,
+  MissionSimulationReport
 } from "./types";
 
 export const LUNAR_REGIONS: LunarRegion[] = [
@@ -1063,6 +1064,214 @@ export const BENCHMARK_MISSION_ANALYSIS: Record<string, MissionDesignAnalysisRes
         "Spacecraft trajectory represents reference kinematic arc; no guidance or flight control modelled.",
         "Terrain corridor sampled against LOLA 20m raster; sub-pixel roughness unmodelled.",
         "Communication visibility reflects geometric line-of-sight only, not RF link margins."
+      ]
+    }
+  }
+};
+
+export const BENCHMARK_MISSION_SIMULATION: Record<string, MissionSimulationReport> = {
+  CANDIDATE_SHACKLETON_PEAK_A: {
+    simulationId: "SIM_SHACKLETON_BASELINE_001",
+    scenarioId: "SCENARIO_SHACKLETON_BASELINE",
+    scenarioName: "Shackleton Connecting Ridge - Volatiles Survey",
+    scenarioCategory: "BASELINE",
+    timeline: [
+      {
+        eventId: "EVT_000_MISSION_START",
+        eventType: "MISSION_START",
+        name: "Touchdown & Mission Initialization",
+        startEpochUtc: "2026-11-13T12:00:00Z",
+        endEpochUtc: "2026-11-13T12:00:00Z",
+        elapsedStartSec: 0,
+        elapsedEndSec: 0,
+        durationSeconds: 0,
+        startSoc: 1.0,
+        endSoc: 1.0,
+        energyConsumedWh: 0,
+        solarHarvestedWh: 0,
+        illuminationStatus: "DIRECTLY_ILLUMINATED",
+        communicationStatus: "CLEAR",
+        status: "COMPLETED",
+        notes: "Lander touchdown confirmed. Ephemeris and coordinate reference locked."
+      },
+      {
+        eventId: "EVT_001_DEPLOYMENT",
+        eventType: "SURFACE_DEPLOYMENT",
+        name: "Surface Egress & Rover Health Check",
+        startEpochUtc: "2026-11-13T12:00:00Z",
+        endEpochUtc: "2026-11-13T12:30:00Z",
+        elapsedStartSec: 0,
+        elapsedEndSec: 1800,
+        durationSeconds: 1800,
+        startSoc: 1.0,
+        endSoc: 0.963,
+        energyConsumedWh: 45.0,
+        solarHarvestedWh: 0,
+        illuminationStatus: "DIRECTLY_ILLUMINATED",
+        communicationStatus: "CLEAR",
+        status: "COMPLETED",
+        notes: "Rover egress down ramp and initial health check verified."
+      },
+      {
+        eventId: "EVT_002_TRANSIT_OBJ_01",
+        eventType: "OUTBOUND_TRAVERSAL",
+        name: "Outbound Traverse to PSR Rim Trench",
+        startEpochUtc: "2026-11-13T12:30:00Z",
+        endEpochUtc: "2026-11-13T15:00:00Z",
+        elapsedStartSec: 1800,
+        elapsedEndSec: 10800,
+        durationSeconds: 9000,
+        startSoc: 0.963,
+        endSoc: 0.725,
+        energyConsumedWh: 285.6,
+        solarHarvestedWh: 0,
+        illuminationStatus: "DIRECTLY_ILLUMINATED",
+        communicationStatus: "CLEAR",
+        status: "COMPLETED",
+        notes: "Traversed 385.4 m at avg slope 4.2°."
+      },
+      {
+        eventId: "EVT_003_SCIENCE_OBJ_01",
+        eventType: "SCIENCE_ACTIVITY",
+        name: "PSR Rim Volatiles Trench Sampling",
+        startEpochUtc: "2026-11-13T15:00:00Z",
+        endEpochUtc: "2026-11-13T16:00:00Z",
+        elapsedStartSec: 10800,
+        elapsedEndSec: 14400,
+        durationSeconds: 3600,
+        startSoc: 0.725,
+        endSoc: 0.621,
+        energyConsumedWh: 125.0,
+        solarHarvestedWh: 0,
+        illuminationStatus: "DIRECTLY_ILLUMINATED",
+        communicationStatus: "CLEAR",
+        status: "COMPLETED",
+        notes: "Executed science sampling dwell (Priority 1)."
+      },
+      {
+        eventId: "EVT_004_RETURN_TRAVERSE",
+        eventType: "RETURN_TRAVERSAL",
+        name: "Return Traverse to Lander Base Station",
+        startEpochUtc: "2026-11-13T16:00:00Z",
+        endEpochUtc: "2026-11-13T18:30:00Z",
+        elapsedStartSec: 14400,
+        elapsedEndSec: 23400,
+        durationSeconds: 9000,
+        startSoc: 0.621,
+        endSoc: 0.383,
+        energyConsumedWh: 285.6,
+        solarHarvestedWh: 0,
+        illuminationStatus: "DIRECTLY_ILLUMINATED",
+        communicationStatus: "CLEAR",
+        status: "COMPLETED",
+        notes: "Safely completed return leg (385.4 m)."
+      },
+      {
+        eventId: "EVT_005_MISSION_END",
+        eventType: "MISSION_END",
+        name: "Surface Mission Phase Termination",
+        startEpochUtc: "2026-11-13T18:30:00Z",
+        endEpochUtc: "2026-11-13T18:30:00Z",
+        elapsedStartSec: 23400,
+        elapsedEndSec: 23400,
+        durationSeconds: 0,
+        startSoc: 0.383,
+        endSoc: 0.383,
+        energyConsumedWh: 0,
+        solarHarvestedWh: 0,
+        illuminationStatus: "DIRECTLY_ILLUMINATED",
+        communicationStatus: "CLEAR",
+        status: "COMPLETED",
+        notes: "Mission concluded after 6.50 hours."
+      }
+    ],
+    resourceBudget: {
+      initialBatteryWh: 2000.0,
+      initialSoc: 1.0,
+      locomotionEnergyWh: 571.2,
+      hotelEnergyWh: 585.0,
+      scienceEnergyWh: 35.0,
+      totalConsumedWh: 1191.2,
+      totalSolarGeneratedWh: 0,
+      netEnergyWh: -1191.2,
+      finalBatteryWh: 808.8,
+      finalSoc: 0.404,
+      minSocReached: 0.404,
+      minSafeSocThreshold: 0.20,
+      isBatteryReserveCompliant: true,
+      returnContingencyViable: true,
+      energyDeficitWh: 0.0
+    },
+    constraints: [
+      {
+        constraintId: "MIN_SAFE_BATTERY_RESERVE",
+        name: "Minimum Safe Battery Reserve",
+        status: "SATISFIED",
+        thresholdValue: 20.0,
+        observedValue: 40.4,
+        unit: "%",
+        margin: 408.8,
+        isMandatory: true,
+        explanation: "Final battery state-of-charge is 40.4%, against minimum reserve floor of 20.0%."
+      },
+      {
+        constraintId: "RETURN_CONTINGENCY_VIABLE",
+        name: "Return-to-Lander Contingency Viability",
+        status: "SATISFIED",
+        thresholdValue: 1.0,
+        observedValue: 1.0,
+        unit: "boolean",
+        margin: null,
+        isMandatory: true,
+        explanation: "Sufficient battery energy remains to execute return traverse to lander."
+      },
+      {
+        constraintId: "MAX_MISSION_DURATION",
+        name: "Maximum Mission Duration Limit",
+        status: "SATISFIED",
+        thresholdValue: 72.0,
+        observedValue: 6.5,
+        unit: "hours",
+        margin: 65.5,
+        isMandatory: true,
+        explanation: "Total mission elapsed time (6.50 hrs) is within configured limit (72.00 hrs)."
+      },
+      {
+        constraintId: "SCIENCE_OBJECTIVES_EXECUTED",
+        name: "Mandatory Science Objectives Execution",
+        status: "SATISFIED",
+        thresholdValue: 1.0,
+        observedValue: 1.0,
+        unit: "objectives",
+        margin: 0.0,
+        isMandatory: true,
+        explanation: "All 1 planned science objectives executed successfully."
+      }
+    ],
+    feasibilityStatus: "FEASIBLE",
+    feasibilityReasons: [
+      "All 4 mission constraints satisfied. Remaining battery reserve: 40.4% SoC."
+    ],
+    uncertaintiesAndLimitations: [
+      "Mobility traversal routes generated using direct analytical kinematics.",
+      "Solar array generation accounted as UNMODELLED.",
+      "Surface mission timeline assumes nominal autonomous deployment after touchdown."
+    ],
+    provenance: {
+      simulationId: "SIM_SHACKLETON_BASELINE_001",
+      scenarioId: "SCENARIO_SHACKLETON_BASELINE",
+      scenarioFingerprint: "CONFIG_DIGEST_BASELINE",
+      g6CandidateId: "CANDIDATE_SHACKLETON_PEAK_A",
+      g7RoverProfileId: "ROVER_VIPER_CLASS_V1",
+      terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
+      ephemerisModelUsed: "SPICE_DE421",
+      illuminationModelUsed: "TERRAIN_HORIZON_SHADOWS",
+      computationTimestampUtc: "2026-11-13T12:00:00Z",
+      algorithmVersion: "AURORA-M5-ENGINE-V1.0.0",
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH",
+      uncertaintiesAndLimitations: [
+        "Mobility traversal routes generated using direct analytical kinematics.",
+        "Solar array generation accounted as UNMODELLED."
       ]
     }
   }
