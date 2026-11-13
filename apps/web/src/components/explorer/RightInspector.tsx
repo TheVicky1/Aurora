@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useExplorer } from "@/lib/explorer/context";
-import { TRAVERSE_ROUTES } from "@/lib/explorer/data";
-import type { CandidateAssessmentOutcome } from "@/lib/explorer/types";
+import { BENCHMARK_MISSION_ANALYSIS, TRAVERSE_ROUTES } from "@/lib/explorer/data";
+import type { CandidateAssessmentOutcome, MissionDesignAnalysisResult } from "@/lib/explorer/types";
 
-type InspectorTab = "overview" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
+type InspectorTab = "overview" | "approach" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
 
 export function RightInspector() {
   const {
@@ -31,6 +31,141 @@ export function RightInspector() {
       ) ?? TRAVERSE_ROUTES[0]
     );
   }, [selectedCandidate]);
+
+  // M4 Interactive Mission Configuration & API Fetch State
+  const [corridorWidthM, setCorridorWidthM] = useState<number>(1000);
+  const [maxSlopeDeg, setMaxSlopeDeg] = useState<number>(15);
+  const [minElevationDeg, setMinElevationDeg] = useState<number>(15);
+  const [minCoveragePct, setMinCoveragePct] = useState<number>(85);
+  const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
+
+  const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
+  const [apiResult, setApiResult] = useState<MissionDesignAnalysisResult | null>(null);
+  const [dataSourceMode, setDataSourceMode] = useState<string>("REFERENCE_BENCHMARK_PRESET");
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const defaultBenchmarkAnalysis = useMemo(() => {
+    if (!selectedCandidate) return BENCHMARK_MISSION_ANALYSIS["CANDIDATE_SHACKLETON_PEAK_A"];
+    return (
+      BENCHMARK_MISSION_ANALYSIS[selectedCandidate.id] ??
+      BENCHMARK_MISSION_ANALYSIS["CANDIDATE_SHACKLETON_PEAK_A"]
+    );
+  }, [selectedCandidate]);
+
+  const executeMissionAnalysis = useCallback(async () => {
+    if (!selectedCandidate) return;
+    setLoadingAnalysis(true);
+    setApiError(null);
+    try {
+      const payload = {
+        mission_id: `MISSION_${selectedCandidate.id}_CONFIG`,
+        mission_name: `${selectedCandidate.name} Approach Profile`,
+        target_candidate_id: selectedCandidate.id,
+        target_coordinates: {
+          latitude_deg: selectedCandidate.latitudeDeg,
+          longitude_deg: selectedCandidate.longitudeDeg,
+          elevation_datum_m: selectedCandidate.terrainStats?.elevationMeanM ?? 0.0,
+          height_m: 0.0,
+          frame: "MOON_ME"
+        },
+        trajectory: {
+          trajectory_id: `TRAJ_${selectedCandidate.id}_APPROACH`,
+          source_type: "KINEMATIC_REFERENCE_ARC",
+          coordinate_frame: "MOON_ME",
+          time_system: "UTC",
+          states: [
+            {
+              epoch_utc: "2026-11-13T00:00:00Z",
+              epoch_et: 847843200.0,
+              position_m: [
+                selectedCandidate.polarStereoXM * 0.1,
+                selectedCandidate.polarStereoYM * 0.1,
+                1737400.0 + 30000.0
+              ],
+              velocity_m_per_s: [120.0, -80.0, -15.0],
+              coordinate_frame: "MOON_ME"
+            },
+            {
+              epoch_utc: "2026-11-13T00:45:00Z",
+              epoch_et: 847845900.0,
+              position_m: [
+                selectedCandidate.polarStereoXM,
+                selectedCandidate.polarStereoYM,
+                1737400.0 + (selectedCandidate.terrainStats?.elevationMeanM ?? 0.0) + 50.0
+              ],
+              velocity_m_per_s: [0.0, 0.0, -2.0],
+              coordinate_frame: "MOON_ME"
+            }
+          ]
+        },
+        corridor_width_m: corridorWidthM,
+        constraints: [
+          {
+            constraint_id: "CONSTRAINT_TARGET_VIS",
+            constraint_type: "REQUIRE_TARGET_VISIBILITY",
+            threshold_value: 1.0,
+            unit: "boolean",
+            is_mandatory: true
+          },
+          {
+            constraint_id: "CONSTRAINT_APPROACH_COVERAGE",
+            constraint_type: "MIN_APPROACH_TERRAIN_COVERAGE",
+            threshold_value: minCoveragePct / 100.0,
+            unit: "fraction",
+            is_mandatory: true
+          },
+          {
+            constraint_id: "CONSTRAINT_MAX_SLOPE",
+            constraint_type: "MAX_APPROACH_SLOPE_DEG",
+            threshold_value: maxSlopeDeg,
+            unit: "deg",
+            is_mandatory: false
+          },
+          {
+            constraint_id: "CONSTRAINT_MIN_ELEVATION",
+            constraint_type: "MIN_TARGET_ELEVATION_DEG",
+            threshold_value: minElevationDeg,
+            unit: "deg",
+            is_mandatory: false
+          }
+        ]
+      };
+
+      const res = await fetch("/api/missions/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        // Fallback to GET for benchmark presets
+        const getRes = await fetch(`/api/missions/analyze?candidateId=${selectedCandidate.id}`);
+        if (getRes.ok) {
+          const getData = await getRes.json();
+          setApiResult(getData.result);
+          setDataSourceMode(getData.data_source_mode ?? "REFERENCE_BENCHMARK_PRESET");
+        } else {
+          setApiError(`API returned status ${res.status}`);
+        }
+      } else {
+        const data = await res.json();
+        setApiResult(data.result);
+        setDataSourceMode(data.data_source_mode ?? "LIVE_EMPIRICAL_SIMULATION");
+      }
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : "Failed to invoke mission API");
+    } finally {
+      setLoadingAnalysis(false);
+    }
+  }, [selectedCandidate, corridorWidthM, maxSlopeDeg, minElevationDeg, minCoveragePct]);
+
+  useEffect(() => {
+    if (selectedCandidate && activeTab === "approach") {
+      executeMissionAnalysis();
+    }
+  }, [selectedCandidate, activeTab, executeMissionAnalysis]);
+
+  const missionAnalysis = apiResult ?? defaultBenchmarkAnalysis;
 
   const isCompared = useMemo(() => {
     if (!selectedCandidate) return false;
@@ -187,21 +322,31 @@ export function RightInspector() {
                 </div>
               </div>
 
-              {/* Evidential Certainty Tile */}
+              {/* Evidential Spatial Coverage Tile (Replaces unsupported hardcoded certainty) */}
               <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2.5">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  Scientific Certainty
+                  Spatial Coverage
                 </div>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span className="text-2xl font-bold font-mono text-cyan-300">
-                    98.4%
+                    {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(0)}%
                   </span>
-                  <span className="text-xs text-cyan-500 font-mono">CONF</span>
+                  <span className="text-xs text-cyan-500 font-mono">VALID</span>
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
-                  LOLA 20m + SPICE Ephemeris
+                  LOLA 20m DEM · 0% NoData
                 </div>
               </div>
+            </div>
+
+            {/* Reference Benchmark Dataset Banner */}
+            <div className="mt-3 flex items-center justify-between rounded border border-cyan-900/60 bg-cyan-950/30 px-2.5 py-1 text-[10px] font-mono">
+              <span className="text-cyan-300 font-semibold">
+                ● REFERENCE BENCHMARK
+              </span>
+              <span className="text-slate-400">
+                LOLA 20M / SPICE DE421
+              </span>
             </div>
           </div>
 
@@ -209,6 +354,7 @@ export function RightInspector() {
           <div className="flex border-b border-cyan-950/60 bg-slate-900/60 px-2 overflow-x-auto text-xs font-mono">
             {[
               { id: "overview", label: "Overview" },
+              { id: "approach", label: "Approach (M4)" },
               { id: "terrain", label: "Terrain" },
               { id: "illumination", label: "Sun & PSR" },
               { id: "mobility", label: "Traverse" },
@@ -307,6 +453,305 @@ export function RightInspector() {
                     </ul>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* APPROACH CORRIDOR & MISSION DESIGN TAB (M4) */}
+            {activeTab === "approach" && (
+              <div className="space-y-4">
+                {/* Mandatory Boundary Disclaimer */}
+                <div className="p-2.5 rounded border border-amber-500/40 bg-amber-950/20 text-amber-200 text-[11px]">
+                  <div className="font-bold flex items-center gap-1.5 text-amber-300 mb-1">
+                    <span>⚠️</span>
+                    <span>MISSION DESIGN BOUNDARY NOTICE</span>
+                  </div>
+                  <p className="text-amber-200/80 leading-relaxed">
+                    Analytical corridor and geometry analysis only. This analysis does not model spacecraft descent dynamics, thrust, guidance, or flight control, and does not constitute certified landing safety clearance.
+                  </p>
+                </div>
+
+                {/* Active Backend Service Status Bar */}
+                <div className="flex items-center justify-between p-2 rounded bg-slate-900/80 border border-cyan-900/50 text-[10px] font-mono">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        dataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
+                          ? "bg-emerald-400 animate-pulse"
+                          : "bg-cyan-400"
+                      }`}
+                    />
+                    <span className="font-semibold text-slate-200">
+                      {dataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
+                        ? "LIVE SIMULATOR (PYTHON)"
+                        : "REFERENCE BENCHMARK PRESET"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsConfigOpen((v) => !v)}
+                    className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                  >
+                    {isConfigOpen ? "Hide Config" : "Configure Mission"}
+                  </button>
+                </div>
+
+                {/* Mission Parameter Configuration Accordion */}
+                {isConfigOpen && (
+                  <div className="p-3 rounded-lg border border-cyan-700/50 bg-slate-900/70 space-y-3">
+                    <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                      <span>Mission Parameters & Constraints</span>
+                      <span className="text-[10px] font-normal text-slate-400">Customizable</span>
+                    </div>
+
+                    <div className="space-y-2 text-[11px]">
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Corridor Width (W):</span>
+                          <span className="font-mono text-cyan-300">{corridorWidthM} m</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="500"
+                          max="5000"
+                          step="250"
+                          value={corridorWidthM}
+                          onChange={(e) => setCorridorWidthM(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Max Approach Slope:</span>
+                          <span className="font-mono text-cyan-300">{maxSlopeDeg}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="5"
+                          max="30"
+                          step="1"
+                          value={maxSlopeDeg}
+                          onChange={(e) => setMaxSlopeDeg(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Min Target Elevation:</span>
+                          <span className="font-mono text-cyan-300">{minElevationDeg}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0"
+                          max="45"
+                          step="5"
+                          value={minElevationDeg}
+                          onChange={(e) => setMinElevationDeg(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Min Terrain Coverage:</span>
+                          <span className="font-mono text-cyan-300">{minCoveragePct}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="50"
+                          max="100"
+                          step="5"
+                          value={minCoveragePct}
+                          onChange={(e) => setMinCoveragePct(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={loadingAnalysis}
+                      onClick={executeMissionAnalysis}
+                      className="w-full py-1.5 mt-2 rounded bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 text-white font-mono text-xs font-semibold tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {loadingAnalysis ? (
+                        <>
+                          <span className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <span>EVALUATING VIA BACKEND API...</span>
+                        </>
+                      ) : (
+                        <span>RUN MISSION ANALYSIS (API)</span>
+                      )}
+                    </button>
+                    {apiError && (
+                      <div className="text-[10px] text-rose-400 mt-1">{apiError}</div>
+                    )}
+                  </div>
+                )}
+
+                {/* Corridor Dimensions & Topography */}
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                    <span>Approach Corridor Topography</span>
+                    <span className="text-[10px] text-cyan-300 font-mono">
+                      W: {missionAnalysis.approachCorridor.corridorWidthM}m · L: {(missionAnalysis.approachCorridor.corridorLengthM / 1000).toFixed(1)}km
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">CORRIDOR COVERAGE</span>
+                      <span className="text-base font-bold text-cyan-300">
+                        {(missionAnalysis.approachCorridor.spatialCoverageFraction * 100).toFixed(1)}%
+                      </span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">Empirical LOLA 20m</span>
+                    </div>
+                    <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">CORRIDOR SLOPE</span>
+                      <span className="text-base font-bold text-slate-200">
+                        {missionAnalysis.approachCorridor.meanSlopeDeg !== null
+                          ? `${missionAnalysis.approachCorridor.meanSlopeDeg.toFixed(1)}°`
+                          : "UNKNOWN"}
+                      </span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">
+                        Max{" "}
+                        {missionAnalysis.approachCorridor.maxSlopeDeg !== null
+                          ? `${missionAnalysis.approachCorridor.maxSlopeDeg.toFixed(1)}°`
+                          : "UNKNOWN"}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">MAX ROUGHNESS</span>
+                      <span className="text-base font-bold text-slate-200">
+                        {missionAnalysis.approachCorridor.maxRoughnessM !== null
+                          ? `${missionAnalysis.approachCorridor.maxRoughnessM.toFixed(2)} m`
+                          : "UNKNOWN"}
+                      </span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">1 km swath filter</span>
+                    </div>
+                    <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">UNKNOWN TERRAIN</span>
+                      <span className={`text-base font-bold ${missionAnalysis.approachCorridor.unknownTerrainEncountered ? "text-amber-400" : "text-emerald-300"}`}>
+                        {missionAnalysis.approachCorridor.unknownTerrainEncountered ? "DETECTED" : "NONE"}
+                      </span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">
+                        Fail-closed policy active
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Target & Communication Visibility */}
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-3">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
+                    Geometry & Visibility
+                  </div>
+
+                  {/* Target Site Visibility */}
+                  <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-slate-300 font-semibold">Target Site LOS</span>
+                      <span className="text-xs font-mono font-bold text-emerald-300">
+                        {(missionAnalysis.targetVisibility.fractionClear * 100).toFixed(0)}% CLEAR
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 font-sans">
+                      {missionAnalysis.targetVisibility.intervals[0]?.reason ?? "Direct line of sight maintained."}
+                    </p>
+                  </div>
+
+                  {/* Earth / Relay Comm Link */}
+                  {missionAnalysis.communication.map((comm) => (
+                    <div key={comm.endpointId} className="p-2 rounded bg-slate-950/50 border border-slate-800 space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-300 font-semibold">{comm.endpointName}</span>
+                        <span className="text-xs font-mono font-bold text-cyan-300">
+                          {comm.visibilityPercentage.toFixed(0)}% VISIBLE
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                        <span>Window: {(comm.longestContinuousWindowSec / 60).toFixed(0)} min</span>
+                        <span>Occulted: {comm.totalOccultedDurationSec}s</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono border-t border-slate-900 pt-1">
+                        <span className="text-slate-500">Ephemeris:</span>
+                        <span className="text-cyan-400 font-semibold">{comm.ephemerisModelUsed ?? "APPROXIMATE_ANALYTICAL_MODEL"}</span>
+                      </div>
+                      {comm.ephemerisAccuracyWarning && (
+                        <div className="text-[9px] text-amber-400/90 font-sans italic bg-amber-950/30 p-1 rounded border border-amber-900/40">
+                          ⚠️ {comm.ephemerisAccuracyWarning}
+                        </div>
+                      )}
+                      <p className="text-[10px] text-slate-500 font-sans italic mt-1">
+                        {comm.disclaimer}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Candidate Operational Windows */}
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                    <span>Operational Windows (M4.5)</span>
+                    <span className="text-[10px] text-emerald-300 font-mono">
+                      {missionAnalysis.operationalWindows.candidateWindows.length} COMPLIANT
+                    </span>
+                  </div>
+
+                  {missionAnalysis.operationalWindows.candidateWindows.map((win) => (
+                    <div key={win.windowId} className="p-2 rounded bg-slate-950/60 border border-emerald-900/50 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-emerald-300">{win.windowId}</span>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          Duration: {win.durationHours * 60} min
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-400">
+                        {win.startEpochUtc} → {win.endEpochUtc}
+                      </div>
+                      <div className="space-y-1 pt-1">
+                        {win.evaluatedConstraints.map((c) => (
+                          <div key={c.constraintId} className="flex items-center justify-between text-[10px]">
+                            <span className="text-slate-400">{c.constraintType}</span>
+                            <span className="font-mono text-emerald-400 font-semibold">{c.status}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-slate-400 font-sans border-t border-slate-800 pt-1 mt-1">
+                        {win.tradeOffNotes}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Provenance & Limitations */}
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2 text-[10px]">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
+                    M4 Provenance & Integrity
+                  </div>
+                  <div className="space-y-1 text-slate-300 font-mono">
+                    <div>
+                      <span className="text-slate-500">Mission ID:</span> {missionAnalysis.missionId}
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Trajectory ID:</span> {missionAnalysis.provenance.trajectoryId}
+                    </div>
+                    <div>
+                      <span className="text-slate-500">SHA-256 Digest:</span>
+                      <div className="text-cyan-400 break-all">{missionAnalysis.provenance.sha256Digest}</div>
+                    </div>
+                  </div>
+                  <div className="border-t border-slate-800 pt-2 mt-2">
+                    <span className="text-slate-500 uppercase font-semibold block mb-1">
+                      Declared Uncertainties & Limitations:
+                    </span>
+                    <ul className="list-disc list-inside space-y-0.5 text-slate-400 font-sans">
+                      {missionAnalysis.provenance.uncertaintiesAndLimitations.map((lim, idx) => (
+                        <li key={idx}>{lim}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -507,6 +952,16 @@ export function RightInspector() {
             {/* SCORING BREAKDOWN TAB (G6) */}
             {activeTab === "scoring" && (
               <div className="space-y-4">
+                <div className="p-2.5 rounded border border-amber-500/40 bg-amber-950/20 text-amber-200 text-[11px]">
+                  <div className="font-bold flex items-center gap-1.5 text-amber-300 mb-1">
+                    <span>⚠️</span>
+                    <span>CLIENT PREVIEW RESCORING</span>
+                  </div>
+                  <p className="text-amber-200/80 leading-relaxed">
+                    Scores displayed reflect exploratory client-side preview evaluation under active mission constraints. Authoritative Gate G6 mission qualification requires running the Python SuitabilityScoringEngine backend.
+                  </p>
+                </div>
+
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
                     Criterion Scoring Breakdown
@@ -537,6 +992,16 @@ export function RightInspector() {
             {/* PROVENANCE AUDIT TAB */}
             {activeTab === "provenance" && (
               <div className="space-y-4">
+                <div className="p-2.5 rounded border border-cyan-500/30 bg-cyan-950/20 text-cyan-200 text-[11px]">
+                  <div className="font-bold flex items-center gap-1.5 text-cyan-300 mb-1">
+                    <span>ℹ️</span>
+                    <span>BENCHMARK PRESET RECORD (UNVERIFIED)</span>
+                  </div>
+                  <p className="text-cyan-200/80 leading-relaxed">
+                    This candidate record is a reference benchmark preset. Cryptographically authoritative provenance digests and empirical coverage proofs require full SPICE/LOLA pipeline execution.
+                  </p>
+                </div>
+
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="flex items-center justify-between mb-2">
                     <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">

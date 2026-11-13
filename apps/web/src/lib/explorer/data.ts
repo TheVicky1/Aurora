@@ -13,7 +13,8 @@ import type {
   MissionType,
   RoverProfileConfig,
   ScientificLayerId,
-  TraverseRouteData
+  TraverseRouteData,
+  MissionDesignAnalysisResult
 } from "./types";
 
 export const LUNAR_REGIONS: LunarRegion[] = [
@@ -281,9 +282,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "Optimal lunar polar candidate. Low terrain slope (5.8°), excellent 86.2% sunlight visibility, and zero persistent shadows within the landing footprint.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_SHACKLETON_PEAK_A",
-      candidateFingerprint: "5f8a9e01d4c2b76a11223344556677889900aabbccddeeff0011223344556677",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -291,7 +293,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_001_SHACKLETON",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   },
   {
@@ -399,9 +401,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "Highest ranking candidate overall. Exceptional 91.4% illumination, flat 4.1° slope, and permanent Earth line-of-sight telecom.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_MALAPERT_PLATEAU_C",
-      candidateFingerprint: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -409,7 +412,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_002_MALAPERT",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   },
   {
@@ -492,9 +495,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "Strictly UNSUITABLE. Violates 3 mandatory hard constraints (Slope: 18.4°, Illumination: 1.4%, Darkness: 680h). Suitability score intentionally withheld per Gate G6 rules.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_HAWORTH_DEEP_PSR_D",
-      candidateFingerprint: "99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -502,7 +506,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_003_HAWORTH",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   },
   {
@@ -610,9 +614,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "CONDITIONALLY SUITABLE. All hard constraints pass, but long darkness intervals (31.5h) require enhanced battery management.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_AMUNDSEN_TERRACE_E",
-      candidateFingerprint: "33445566778899aabbccddeeff00112233445566778899aabbccddeeff001122",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -620,7 +625,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_004_AMUNDSEN",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "ccddeeff00112233445566778899aabbccddeeff00112233445566778899aabb"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   }
 ];
@@ -901,3 +906,164 @@ export const MISSION_TYPE_PRESETS: MissionTypePreset[] = [
     }
   }
 ];
+
+export const BENCHMARK_MISSION_ANALYSIS: Record<string, MissionDesignAnalysisResult> = {
+  CANDIDATE_SHACKLETON_PEAK_A: {
+    missionId: "MISSION_SHACKLETON_APPROACH_V1",
+    missionName: "Artemis Polar Approach to Shackleton Ridge",
+    approachCorridor: {
+      missionId: "TRAJ_SHACKLETON_APPROACH_V1",
+      corridorLengthM: 12450.0,
+      corridorWidthM: 1000.0,
+      spatialCoverageFraction: 1.0,
+      meanSlopeDeg: 6.2,
+      maxSlopeDeg: 11.4,
+      maxRoughnessM: 0.28,
+      unknownTerrainEncountered: false,
+      segments: [
+        {
+          segmentIndex: 0,
+          startLatDeg: -89.35,
+          startLonDeg: 125.0,
+          endLatDeg: -89.45,
+          endLonDeg: 127.5,
+          distanceAlongPathM: 6200.0,
+          distanceToTargetM: 6250.0,
+          altitudeAglM: 4500.0,
+          meanElevationM: 1020.0,
+          maxSlopeDeg: 7.8,
+          rmsRoughnessM: 0.22,
+          validDataFraction: 1.0,
+          hasUnknownTerrain: false,
+          findings: ["Nominal highland terrain corridor", "Low slope relief (<8°)"]
+        },
+        {
+          segmentIndex: 1,
+          startLatDeg: -89.45,
+          startLonDeg: 127.5,
+          endLatDeg: -89.54,
+          endLonDeg: 129.78,
+          distanceAlongPathM: 12450.0,
+          distanceToTargetM: 0.0,
+          altitudeAglM: 120.0,
+          meanElevationM: 1180.0,
+          maxSlopeDeg: 11.4,
+          rmsRoughnessM: 0.28,
+          validDataFraction: 1.0,
+          hasUnknownTerrain: false,
+          findings: ["Final terminal approach to ridge crest", "Rim edge slope gradient increases to 11.4°"]
+        }
+      ],
+      disclaimer: "Analytical approach corridor observation. Not a flight control, descent guidance, or certified landing safety clearance."
+    },
+    targetVisibility: {
+      missionId: "MISSION_SHACKLETON_APPROACH_V1",
+      targetCandidateId: "CANDIDATE_SHACKLETON_PEAK_A",
+      intervals: [
+        {
+          status: "CLEAR",
+          startEpochUtc: "2026-11-13T00:00:00Z",
+          endEpochUtc: "2026-11-13T00:45:00Z",
+          durationSeconds: 2700.0,
+          startEpochEt: 847843200.0,
+          endEpochEt: 847845900.0,
+          minElevationDeg: 24.5,
+          maxElevationDeg: 88.2,
+          reason: "Unobstructed direct line of sight above local horizon."
+        }
+      ],
+      totalClearDurationSec: 2700.0,
+      totalObstructedDurationSec: 0.0,
+      totalUnknownDurationSec: 0.0,
+      fractionClear: 1.0
+    },
+    communication: [
+      {
+        missionId: "MISSION_SHACKLETON_APPROACH_V1",
+        endpointId: "COMM_EARTH_DIRECT",
+        endpointName: "Earth Direct DSN Link",
+        intervals: [
+          {
+            endpointId: "COMM_EARTH_DIRECT",
+            status: "CLEAR",
+            startEpochUtc: "2026-11-13T00:00:00Z",
+            endEpochUtc: "2026-11-13T00:45:00Z",
+            durationSeconds: 2700.0,
+            startEpochEt: 847843200.0,
+            endEpochEt: 847845900.0,
+            minElevationDeg: 4.8,
+            maxElevationDeg: 5.6,
+            reason: "Continuous optical line-of-sight to Earth above lunar limb."
+          }
+        ],
+        totalVisibleDurationSec: 2700.0,
+        totalOccultedDurationSec: 0.0,
+        totalUnknownDurationSec: 0.0,
+        visibilityPercentage: 100.0,
+        unknownPercentage: 0.0,
+        longestContinuousWindowSec: 2700.0,
+        ephemerisModelUsed: "APPROXIMATE_ANALYTICAL_MODEL",
+        ephemerisAccuracyWarning: "Reference benchmark uses approximate analytical libration baseline; full SPICE DE421 numerical integration active when kernels are staged.",
+        disclaimer: "Geometric line-of-sight analysis only. Radio frequency link budget, antenna gain, receiver sensitivity, and station availability are not evaluated."
+      }
+    ],
+    operationalWindows: {
+      missionId: "MISSION_SHACKLETON_APPROACH_V1",
+      candidateWindows: [
+        {
+          windowId: "OP_WINDOW_01",
+          startEpochUtc: "2026-11-13T00:00:00Z",
+          endEpochUtc: "2026-11-13T00:45:00Z",
+          durationHours: 0.75,
+          isFullyCompliant: true,
+          evaluatedConstraints: [
+            {
+              constraintId: "CONSTRAINT_TARGET_VIS",
+              constraintType: "REQUIRE_TARGET_VISIBILITY",
+              status: "SATISFIED",
+              observedValue: 1.0,
+              thresholdValue: 1.0,
+              unit: "boolean",
+              isMandatory: true,
+              explanation: "Target landing site is continuously visible along descent path."
+            },
+            {
+              constraintId: "CONSTRAINT_APPROACH_COVERAGE",
+              constraintType: "MIN_APPROACH_TERRAIN_COVERAGE",
+              status: "SATISFIED",
+              observedValue: 1.0,
+              thresholdValue: 0.85,
+              unit: "fraction",
+              isMandatory: true,
+              explanation: "Full 100% empirical LOLA 20m DEM coverage across 1 km corridor."
+            }
+          ],
+          tradeOffNotes: "Compliant descent window: 100% Earth optical visibility and continuous line-of-sight to Shackleton Ridge crest."
+        }
+      ],
+      rejectedIntervals: [],
+      totalCompliantDurationHours: 0.75,
+      analysisIntervalHours: 0.75
+    },
+    provenance: {
+      missionId: "MISSION_SHACKLETON_APPROACH_V1",
+      targetCandidateId: "CANDIDATE_SHACKLETON_PEAK_A",
+      trajectoryId: "TRAJ_SHACKLETON_APPROACH_V1",
+      terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
+      coordinateFrame: "MOON_ME",
+      ephemerisModelUsed: "APPROXIMATE_ANALYTICAL_MODEL",
+      terrainSourceUsed: "DEM_LOLA_SOUTH_POLE_20M",
+      analysisStartUtc: "2026-11-13T00:00:00Z",
+      analysisEndUtc: "2026-11-13T00:45:00Z",
+      algorithmVersion: "AURORA-M4-ENGINE-V1.0.0",
+      configurationHash: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH",
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH",
+      computationTimestampUtc: "2026-11-13T00:00:00Z",
+      uncertaintiesAndLimitations: [
+        "Spacecraft trajectory represents reference kinematic arc; no guidance or flight control modelled.",
+        "Terrain corridor sampled against LOLA 20m raster; sub-pixel roughness unmodelled.",
+        "Communication visibility reflects geometric line-of-sight only, not RF link margins."
+      ]
+    }
+  }
+};
