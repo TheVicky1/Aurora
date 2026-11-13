@@ -1,0 +1,12 @@
+name: "CodeQL Python Configuration"
+
+# Focus CodeQL Python extraction and analysis strictly on Python codebases
+paths:
+  - services/simulator/src
+  - scripts
+
+# Exclude web frontend assets, client bundles, and test suites from database indexing
+paths-ignore:
+  - apps/web
+  - services/simulator/tests
+  - "**/__pycache__"
