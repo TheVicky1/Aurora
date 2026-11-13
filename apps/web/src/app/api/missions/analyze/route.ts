@@ -56,11 +56,34 @@ export async function POST(request: NextRequest) {
 
       if (res.ok) {
         const data = await res.json();
+        const ephemModel = data.provenance?.ephemeris_model_used ?? "UNKNOWN";
+        const terrainSource = data.provenance?.terrain_source_used ?? "NONE_UNPROVIDED";
+        const coverage = data.approach_corridor?.spatial_coverage_fraction ?? 0;
+
+        const isEmpiricalTerrain = terrainSource.includes("LOLA") && coverage > 0;
+        const isSpiceEphemeris = ephemModel === "SPICE_DE421";
+
+        let capabilityStatus = "ACTIVE_ANALYTICAL";
+        let dataSourceMode = "LIVE_ANALYTICAL_SIMULATION";
+
+        if (isEmpiricalTerrain && isSpiceEphemeris) {
+          capabilityStatus = "ACTIVE_EMPIRICAL";
+          dataSourceMode = "LIVE_EMPIRICAL_SIMULATION";
+        } else if (isEmpiricalTerrain || isSpiceEphemeris) {
+          capabilityStatus = "ACTIVE_HYBRID";
+          dataSourceMode = "LIVE_HYBRID_SIMULATION";
+        } else {
+          capabilityStatus = "ACTIVE_ANALYTICAL";
+          dataSourceMode = "LIVE_ANALYTICAL_SIMULATION";
+        }
+
         return NextResponse.json({
           result: data,
-          capability_status: "ACTIVE",
+          capability_status: capabilityStatus,
           backend_live_connected: true,
-          data_source_mode: "LIVE_EMPIRICAL_SIMULATION",
+          data_source_mode: dataSourceMode,
+          ephemeris_model_used: ephemModel,
+          terrain_source_used: terrainSource,
           timestamp_utc: new Date().toISOString()
         });
       }
@@ -94,7 +117,7 @@ export async function POST(request: NextRequest) {
       result: benchmarkResult,
       capability_status: "BENCHMARK_ONLY",
       backend_live_connected: false,
-      data_source_mode: "REFERENCE_BENCHMARK_PRESET_FALLBACK",
+      data_source_mode: "BENCHMARK_ONLY",
       disclaimer:
         "Live simulator is offline. Returning reference benchmark mission analysis for candidate.",
       timestamp_utc: new Date().toISOString()
@@ -103,9 +126,10 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json(
     {
-      error: "Live simulator service is offline and no matching benchmark preset exists.",
-      capability_status: "BENCHMARK_ONLY",
+      error: "Simulator service is unavailable and requested candidate has no preset benchmark",
+      capability_status: "UNAVAILABLE",
       backend_live_connected: false,
+      data_source_mode: "UNAVAILABLE",
       fail_closed_reason: runtime.reason ?? "Simulator unreachable"
     },
     { status: 503 }

@@ -16,10 +16,15 @@ from simulator.mission_design.contracts import (
     CommunicationEndpointType,
     CommunicationVisibilityInterval,
     CommunicationVisibilityResult,
+    CoordinateFrame,
     MissionConfiguration,
+    SpacecraftStateVector,
     VisibilityState,
 )
-from simulator.mission_design.geometry import MissionGeometryEngine
+from simulator.mission_design.geometry import (
+    IncompatibleCoordinateFrameError,
+    MissionGeometryEngine,
+)
 
 
 class SpiceEphemerisExecutionError(RuntimeError):
@@ -105,7 +110,8 @@ class CommunicationVisibilityEngine:
             relay_state = self.geom_engine.interpolate_state(
                 endpoint.relay_trajectory, epoch_et, epoch_utc
             )
-            return relay_state.position_m
+            relay_moon_me = self.geom_engine.transform_state_to_moon_me(relay_state)
+            return relay_moon_me.position_m
 
         elif endpoint.endpoint_type == CommunicationEndpointType.GROUND_STATION:
             if endpoint.fixed_position_m is None:
@@ -113,7 +119,27 @@ class CommunicationVisibilityEngine:
                     f"Ground station endpoint '{endpoint.endpoint_id}' "
                     "must provide fixed_position_m."
                 )
-            return endpoint.fixed_position_m
+            frame_str = str(endpoint.fixed_position_frame).upper()
+            if (
+                "STEREOGRAPHIC" in frame_str
+                or "PROJ" in frame_str
+                or not isinstance(endpoint.fixed_position_frame, CoordinateFrame)
+            ):
+                raise IncompatibleCoordinateFrameError(
+                    f"Ground station endpoint '{endpoint.endpoint_id}' declared frame "
+                    f"'{endpoint.fixed_position_frame}' cannot be a projected surface CRS. "
+                    "Endpoints must be expressed in 3D celestial or body-fixed frames "
+                    "(MOON_ME, MOON_PA, J2000)."
+                )
+            station_state = SpacecraftStateVector(
+                epoch_utc=epoch_utc or "2026-11-13T00:00:00Z",
+                epoch_et=epoch_et,
+                position_m=endpoint.fixed_position_m,
+                velocity_mps=(0.0, 0.0, 0.0),
+                frame=endpoint.fixed_position_frame,
+            )
+            station_moon_me = self.geom_engine.transform_state_to_moon_me(station_state)
+            return station_moon_me.position_m
 
         raise ValueError(f"Unsupported communication endpoint type: {endpoint.endpoint_type}")
 
@@ -192,9 +218,10 @@ class CommunicationVisibilityEngine:
 
         while cur_et <= end_et + 1e-6:
             sc_state = self.geom_engine.interpolate_state(traj, cur_et)
-            endpoint_pos = self.get_endpoint_position_m(endpoint, cur_et, sc_state.epoch_utc)
-            state, elev, reason = self.evaluate_link_visibility(sc_state.position_m, endpoint_pos)
-            epoch_records.append((cur_et, sc_state.epoch_utc, state, elev, reason))
+            sc_moon_me = self.geom_engine.transform_state_to_moon_me(sc_state)
+            endpoint_pos = self.get_endpoint_position_m(endpoint, cur_et, sc_moon_me.epoch_utc)
+            state, elev, reason = self.evaluate_link_visibility(sc_moon_me.position_m, endpoint_pos)
+            epoch_records.append((cur_et, sc_moon_me.epoch_utc, state, elev, reason))
             cur_et += step_sec
 
         if not epoch_records:

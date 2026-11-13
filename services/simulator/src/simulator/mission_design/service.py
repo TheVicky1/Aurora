@@ -9,8 +9,12 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from simulator.simulation.contracts import TemporalIlluminationResult
 
 from simulator.geodesy.datum import LUNAR_REFERENCE_RADIUS_M
 from simulator.mission_design.communication import CommunicationVisibilityEngine
@@ -77,6 +81,7 @@ class MissionDesignService:
         grid_origin_x_m: float = 0.0,
         grid_origin_y_m: float = 0.0,
         terrain_dataset_id: str = "DEM_LOLA_SOUTH_POLE_20M",
+        illumination_result: TemporalIlluminationResult | None = None,
         computation_timestamp_utc: str | None = None,
     ) -> MissionDesignAnalysisResult:
         """Execute complete end-to-end M4 Mission Design & Approach Analysis."""
@@ -128,6 +133,7 @@ class MissionDesignService:
             corridor_result=corridor_result,
             target_vis_result=target_vis_result,
             comm_results=comm_results,
+            illumination_result=illumination_result,
         )
 
         # 6. M4.6 Provenance, Evidence & Digest
@@ -138,6 +144,7 @@ class MissionDesignService:
                     "t": s.epoch_et,
                     "pos": [round(c, 3) for c in s.position_m],
                     "vel": [round(c, 3) for c in s.velocity_mps],
+                    "frame": str(s.frame),
                 }
                 for s in traj_states
             ],
@@ -148,19 +155,90 @@ class MissionDesignService:
         elev_hash = (
             hashlib.sha256(np.ascontiguousarray(elevation_grid).tobytes()).hexdigest()
             if elevation_grid is not None
-            else "SYNTHETIC_OR_NO_RASTER_DATUM"
+            else "MISSING_EMPIRICAL_DEM_FAIL_CLOSED"
+        )
+
+        endpoints_data = [
+            {
+                "id": ep.endpoint_id,
+                "type": str(ep.endpoint_type),
+                "name": ep.name,
+                "fixed_pos": [round(c, 3) for c in ep.fixed_position_m]
+                if ep.fixed_position_m
+                else None,
+                "fixed_frame": str(ep.fixed_position_frame),
+                "relay_traj_id": ep.relay_trajectory.trajectory_id if ep.relay_trajectory else None,
+                "relay_traj_hash": (
+                    hashlib.sha256(
+                        json.dumps(
+                            [
+                                {
+                                    "t": s.epoch_et,
+                                    "pos": [round(c, 3) for c in s.position_m],
+                                    "vel": [round(c, 3) for c in s.velocity_mps],
+                                    "frame": str(s.frame),
+                                }
+                                for s in ep.relay_trajectory.states
+                            ],
+                            sort_keys=True,
+                        ).encode("utf-8")
+                    ).hexdigest()
+                    if ep.relay_trajectory
+                    else None
+                ),
+            }
+            for ep in endpoints
+        ]
+
+        constraints_data = [
+            {
+                "id": c.constraint_id,
+                "type": str(c.constraint_type),
+                "thresh": round(float(c.threshold_value), 6),
+                "unit": c.unit,
+                "mandatory": c.is_mandatory,
+            }
+            for c in config.constraints
+        ]
+
+        ephem_model_used = (
+            comm_results[0].ephemeris_model_used if comm_results else "APPROXIMATE_ANALYTICAL_MODEL"
+        )
+        illum_source_used = (
+            "G5_TEMPORAL_SIMULATION" if illumination_result is not None else "UNPROVIDED_UNKNOWN"
         )
 
         config_payload = {
             "mission_id": config.mission_id,
+            "mission_name": config.mission_name,
             "target_candidate_id": config.target_candidate_id,
             "target_lat": round(config.target_latitude_deg, 6),
             "target_lon": round(config.target_longitude_deg, 6),
             "target_elevation_m": round(config.target_elevation_m, 2),
+            "target_polar_stereo_x_m": round(config.target_polar_stereo_x_m, 2),
+            "target_polar_stereo_y_m": round(config.target_polar_stereo_y_m, 2),
+            "reference_epoch_utc": config.reference_epoch_utc,
+            "analysis_start_utc": config.analysis_start_utc,
+            "analysis_end_utc": config.analysis_end_utc,
+            "analysis_step_sec": config.analysis_step_sec,
             "corridor_width_m": round(config.corridor_width_m, 2),
+            "corridor_sampling_step_m": round(config.corridor_sampling_step_m, 2),
+            "trajectory_id": config.spacecraft_trajectory.trajectory_id,
+            "trajectory_frame": str(config.spacecraft_trajectory.frame),
+            "trajectory_source": config.spacecraft_trajectory.source_description,
+            "trajectory_interpolation": config.spacecraft_trajectory.interpolation_method,
             "trajectory_hash": traj_hash,
             "elevation_hash": elev_hash,
-            "analysis_step_sec": config.analysis_step_sec,
+            "grid_resolution_m": round(float(grid_resolution_m), 4),
+            "grid_origin_x_m": round(float(grid_origin_x_m), 4),
+            "grid_origin_y_m": round(float(grid_origin_y_m), 4),
+            "elevation_shape": list(elevation_grid.shape) if elevation_grid is not None else None,
+            "elevation_crs": "IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC",
+            "terrain_dataset_id": terrain_dataset_id,
+            "communication_endpoints": endpoints_data,
+            "constraints": constraints_data,
+            "ephemeris_model_used": ephem_model_used,
+            "illumination_source_used": illum_source_used,
             "algorithm_version": M4_ALGORITHM_VERSION,
         }
         config_hash = hashlib.sha256(
@@ -203,14 +281,11 @@ class MissionDesignService:
             if elevation_grid is not None
             else "NONE_UNPROVIDED",
             coordinate_frame=CoordinateFrame.MOON_ME,
-            ephemeris_model_used=(
-                comm_results[0].ephemeris_model_used
-                if comm_results
-                else "APPROXIMATE_ANALYTICAL_MODEL"
-            ),
+            ephemeris_model_used=ephem_model_used,
             terrain_source_used="EMPIRICAL_LOLA_20M"
             if elevation_grid is not None
             else "NONE_UNPROVIDED",
+            illumination_source_used=illum_source_used,
             analysis_start_utc=config.analysis_start_utc,
             analysis_end_utc=config.analysis_end_utc,
             algorithm_version=M4_ALGORITHM_VERSION,
@@ -228,5 +303,6 @@ class MissionDesignService:
             target_visibility=target_vis_result,
             communication=tuple(comm_results),
             operational_windows=windows_result,
+            illumination=illumination_result,
             provenance=provenance,
         )

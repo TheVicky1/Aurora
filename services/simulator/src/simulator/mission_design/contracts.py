@@ -12,6 +12,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from simulator.simulation.contracts import TemporalIlluminationResult
+
 
 class StrictMissionModel(BaseModel):
     """Base model enforcing immutability, validation, and forbidding extra fields."""
@@ -174,7 +176,11 @@ class CommunicationEndpointConfig(StrictMissionModel):
     name: str
     fixed_position_m: tuple[float, float, float] | None = Field(
         default=None,
-        description="Fixed Cartesian [X, Y, Z] in MOON_ME (for ground stations/static relays).",
+        description="Fixed Cartesian [X, Y, Z] in declared reference frame.",
+    )
+    fixed_position_frame: CoordinateFrame | SurfaceProjectedCrs = Field(
+        default=CoordinateFrame.MOON_ME,
+        description="Declared reference frame for fixed_position_m (MOON_ME, MOON_PA, J2000).",
     )
     relay_trajectory: SpacecraftTrajectory | None = Field(
         default=None,
@@ -429,6 +435,7 @@ class MissionDesignProvenance(StrictMissionModel):
     coordinate_frame: CoordinateFrame
     ephemeris_model_used: str = Field(default="APPROXIMATE_ANALYTICAL_MODEL")
     terrain_source_used: str = Field(default="DEM_LOLA_SOUTH_POLE_20M")
+    illumination_source_used: str = Field(default="UNPROVIDED_UNKNOWN")
     analysis_start_utc: str
     analysis_end_utc: str
     algorithm_version: str = "AURORA-M4-ENGINE-V1.0.0"
@@ -448,4 +455,5 @@ class MissionDesignAnalysisResult(StrictMissionModel):
     target_visibility: TargetVisibilityResult
     communication: tuple[CommunicationVisibilityResult, ...]
     operational_windows: OperationalWindowsResult
+    illumination: TemporalIlluminationResult | None = None
     provenance: MissionDesignProvenance
