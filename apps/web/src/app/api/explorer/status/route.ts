@@ -85,6 +85,14 @@ export async function GET() {
           status: "ACTIVE",
           views: ["3d_globe", "3d_terrain", "2d_map"],
           live_simulation_ready: true
+        },
+        M4_mission_design: {
+          status: "ACTIVE",
+          corridor_analysis: true,
+          spacecraft_visibility: true,
+          communication_los: true,
+          operational_windows: true,
+          live_connected: true
         }
       }
     : {
@@ -127,6 +135,15 @@ export async function GET() {
           status: "ACTIVE_BENCHMARK_EXPLORER",
           views: ["3d_globe", "3d_terrain", "2d_map"],
           live_simulation_ready: false
+        },
+        M4_mission_design: {
+          status: "BENCHMARK_ONLY",
+          operational_source: "PRESET_BENCHMARK_ANALYSIS",
+          corridor_analysis: true,
+          spacecraft_visibility: true,
+          communication_los: true,
+          operational_windows: true,
+          live_python_engine_ready: false
         }
       };
 
