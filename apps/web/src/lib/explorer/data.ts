@@ -281,9 +281,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "Optimal lunar polar candidate. Low terrain slope (5.8°), excellent 86.2% sunlight visibility, and zero persistent shadows within the landing footprint.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_SHACKLETON_PEAK_A",
-      candidateFingerprint: "5f8a9e01d4c2b76a11223344556677889900aabbccddeeff0011223344556677",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -291,7 +292,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_001_SHACKLETON",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   },
   {
@@ -399,9 +400,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "Highest ranking candidate overall. Exceptional 91.4% illumination, flat 4.1° slope, and permanent Earth line-of-sight telecom.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_MALAPERT_PLATEAU_C",
-      candidateFingerprint: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -409,7 +411,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_002_MALAPERT",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   },
   {
@@ -492,9 +494,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "Strictly UNSUITABLE. Violates 3 mandatory hard constraints (Slope: 18.4°, Illumination: 1.4%, Darkness: 680h). Suitability score intentionally withheld per Gate G6 rules.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_HAWORTH_DEEP_PSR_D",
-      candidateFingerprint: "99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -502,7 +505,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_003_HAWORTH",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   },
   {
@@ -610,9 +613,10 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     },
     explanationSummary:
       "CONDITIONALLY SUITABLE. All hard constraints pass, but long darkness intervals (31.5h) require enhanced battery management.",
+    assessmentSource: "BENCHMARK_PRESET",
     provenance: {
       candidateId: "CANDIDATE_AMUNDSEN_TERRACE_E",
-      candidateFingerprint: "33445566778899aabbccddeeff00112233445566778899aabbccddeeff001122",
+      candidateFingerprint: "BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT",
       scientificVersion: 1,
       recordVersion: 1,
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
@@ -620,7 +624,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
       simulationId: "SIM_G6_004_AMUNDSEN",
       algorithmVersion: "1.0.0",
       evaluationTimestampUtc: "2026-11-13T00:00:00Z",
-      sha256Digest: "ccddeeff00112233445566778899aabbccddeeff00112233445566778899aabb"
+      sha256Digest: "BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH"
     }
   }
 ];

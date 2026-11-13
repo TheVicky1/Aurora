@@ -101,7 +101,7 @@ export function Header({
             </div>
             <div className="flex items-center gap-1.5 text-[9px] font-mono text-cyan-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>SPICE DE421 · LOLA 20M ACTIVE</span>
+              <span>BENCHMARK DATASET · LOLA 20M / DE421</span>
             </div>
           </div>
         </a>

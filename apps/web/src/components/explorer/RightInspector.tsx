@@ -187,21 +187,31 @@ export function RightInspector() {
                 </div>
               </div>
 
-              {/* Evidential Certainty Tile */}
+              {/* Evidential Spatial Coverage Tile (Replaces unsupported hardcoded certainty) */}
               <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2.5">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  Scientific Certainty
+                  Spatial Coverage
                 </div>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span className="text-2xl font-bold font-mono text-cyan-300">
-                    98.4%
+                    {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(0)}%
                   </span>
-                  <span className="text-xs text-cyan-500 font-mono">CONF</span>
+                  <span className="text-xs text-cyan-500 font-mono">VALID</span>
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
-                  LOLA 20m + SPICE Ephemeris
+                  LOLA 20m DEM · 0% NoData
                 </div>
               </div>
+            </div>
+
+            {/* Reference Benchmark Dataset Banner */}
+            <div className="mt-3 flex items-center justify-between rounded border border-cyan-900/60 bg-cyan-950/30 px-2.5 py-1 text-[10px] font-mono">
+              <span className="text-cyan-300 font-semibold">
+                ● REFERENCE BENCHMARK
+              </span>
+              <span className="text-slate-400">
+                LOLA 20M / SPICE DE421
+              </span>
             </div>
           </div>
 
@@ -507,6 +517,16 @@ export function RightInspector() {
             {/* SCORING BREAKDOWN TAB (G6) */}
             {activeTab === "scoring" && (
               <div className="space-y-4">
+                <div className="p-2.5 rounded border border-amber-500/40 bg-amber-950/20 text-amber-200 text-[11px]">
+                  <div className="font-bold flex items-center gap-1.5 text-amber-300 mb-1">
+                    <span>⚠️</span>
+                    <span>CLIENT PREVIEW RESCORING</span>
+                  </div>
+                  <p className="text-amber-200/80 leading-relaxed">
+                    Scores displayed reflect exploratory client-side preview evaluation under active mission constraints. Authoritative Gate G6 mission qualification requires running the Python SuitabilityScoringEngine backend.
+                  </p>
+                </div>
+
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
                     Criterion Scoring Breakdown
@@ -537,6 +557,16 @@ export function RightInspector() {
             {/* PROVENANCE AUDIT TAB */}
             {activeTab === "provenance" && (
               <div className="space-y-4">
+                <div className="p-2.5 rounded border border-cyan-500/30 bg-cyan-950/20 text-cyan-200 text-[11px]">
+                  <div className="font-bold flex items-center gap-1.5 text-cyan-300 mb-1">
+                    <span>ℹ️</span>
+                    <span>BENCHMARK PRESET RECORD (UNVERIFIED)</span>
+                  </div>
+                  <p className="text-cyan-200/80 leading-relaxed">
+                    This candidate record is a reference benchmark preset. Cryptographically authoritative provenance digests and empirical coverage proofs require full SPICE/LOLA pipeline execution.
+                  </p>
+                </div>
+
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="flex items-center justify-between mb-2">
                     <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">

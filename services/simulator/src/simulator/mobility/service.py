@@ -117,6 +117,8 @@ class SurfaceMobilityService:
         rover: RoverProfile = STANDARD_POLAR_ROVER,
         terrain_dataset_id: str = "DEM_LOLA_SOUTH_POLE_20M",
         terrain_crs: str = "IAU_LUNAR_SOUTH_POLE_STEREO",
+        grid_origin_x_m: float = 0.0,
+        grid_origin_y_m: float = 0.0,
         unknown_policy: UnknownTerrainPolicy = UnknownTerrainPolicy.FAIL_CLOSED,
         apply_dilation: bool = False,
         psr_mask: np.ndarray | None = None,
@@ -127,6 +129,7 @@ class SurfaceMobilityService:
         candidate_version_info: dict[str, int] | None = None,
         g6_handoff_fingerprint: str | None = None,
         max_leg_search_sec: float = 5.0,
+        computation_timestamp_utc: str | None = None,
     ) -> MobilityPlanResult:
         """Synthesize complete multi-waypoint mission plan with primary and alternative routes."""
         if resolution_m <= 0.0:
@@ -215,7 +218,7 @@ class SurfaceMobilityService:
 
         # 4. Deterministic Provenance (independent of execution wall-clock time)
         rover_hash = compute_rover_profile_hash(rover)
-        timestamp_utc = datetime.datetime.now(datetime.UTC).isoformat()
+        timestamp_utc = computation_timestamp_utc or datetime.datetime.now(datetime.UTC).isoformat()
 
         serialized_waypoints = [
             (
@@ -228,6 +231,19 @@ class SurfaceMobilityService:
             for w in waypoints
         ]
 
+        # Compute content hash of physical input rasters
+        elevation_hasher = hashlib.sha256()
+        elevation_hasher.update(elevation_grid.dtype.str.encode("ascii"))
+        elevation_hasher.update(np.ascontiguousarray(elevation_grid).tobytes())
+        elevation_data_hash = elevation_hasher.hexdigest()
+        psr_data_hash = (
+            hashlib.sha256(
+                psr_mask.dtype.str.encode("ascii") + np.ascontiguousarray(psr_mask).tobytes()
+            ).hexdigest()
+            if psr_mask is not None
+            else None
+        )
+
         digest_payload = {
             "mission_id": mission_id,
             "candidate_id": candidate_id,
@@ -235,18 +251,27 @@ class SurfaceMobilityService:
             "candidate_version_info": candidate_version_info,
             "terrain_dataset_id": terrain_dataset_id,
             "terrain_crs": terrain_crs,
+            "elevation_data_hash": elevation_data_hash,
+            "grid_shape": list(elevation_grid.shape),
+            "grid_origin": [round(grid_origin_x_m, 3), round(grid_origin_y_m, 3)],
             "resolution_m": round(resolution_m, 6),
             "rover_profile_hash": rover_hash,
             "g6_handoff_fingerprint": g6_handoff_fingerprint,
             "unknown_policy": unknown_policy.value,
             "apply_dilation": apply_dilation,
             "has_psr_mask": psr_mask is not None,
+            "psr_data_hash": psr_data_hash,
+            "solar_flux_w_m2": round(solar_flux_w_m2, 3),
+            "initial_soc": round(initial_soc, 4),
+            "max_leg_search_sec": round(max_leg_search_sec, 2),
             "waypoints": serialized_waypoints,
             "primary_status": primary_route.feasibility_status.value,
             "primary_distance_m": round(primary_route.total_distance_m, 3),
             "primary_duration_s": round(primary_route.total_duration_sec, 3),
             "primary_energy_wh": round(primary_route.total_energy_consumed_wh, 3),
             "mission_schedule_feasible": mission_schedule.schedule_feasible,
+            "algorithm_version": "AURORA-G7-MOBILITY-V1.0.0",
+            "energy_model_version": "SIMPLIFIED_MECHANISTIC_V1.0",
         }
         digest_bytes = json.dumps(digest_payload, sort_keys=True).encode("utf-8")
         sha256_digest = hashlib.sha256(digest_bytes).hexdigest()
@@ -300,6 +325,7 @@ class SurfaceMobilityService:
         apply_dilation: bool = False,
         psr_mask: np.ndarray | None = None,
         max_leg_search_sec: float = 5.0,
+        computation_timestamp_utc: str | None = None,
     ) -> MobilityPlanResult:
         """Create mobility exploration plan originating at a G6 selected landing candidate."""
         if resolution_m <= 0.0:
@@ -340,23 +366,38 @@ class SurfaceMobilityService:
                 coord_meta = g6_handoff.metadata.get("candidate_coordinates", {}).get(
                     candidate_id, {}
                 )
-                lat = coord_meta.get("latitude_deg") or coord_meta.get("center_latitude_deg")
-                lon = coord_meta.get("longitude_deg") or coord_meta.get("center_longitude_deg")
+                if coord_meta:
+                    calc_x_m = coord_meta.get("x_m")
+                    calc_y_m = coord_meta.get("y_m")
+                    if calc_x_m is None or calc_y_m is None:
+                        lat_val = coord_meta.get("latitude_deg")
+                        lat = (
+                            lat_val
+                            if lat_val is not None
+                            else coord_meta.get("center_latitude_deg")
+                        )
+                        lon_val = coord_meta.get("longitude_deg")
+                        lon = (
+                            lon_val
+                            if lon_val is not None
+                            else coord_meta.get("center_longitude_deg")
+                        )
 
-            if lat is not None and lon is not None:
+            if (calc_x_m is None or calc_y_m is None) and lat is not None and lon is not None:
                 calc_x_m, calc_y_m = forward_polar_stereographic(
                     latitude_deg=float(lat),
                     longitude_deg=float(lon),
                 )
 
-        if calc_x_m is not None and calc_y_m is not None:
-            landing_c = int(round((calc_x_m - grid_origin_x_m) / resolution_m))
-            landing_r = int(round((calc_y_m - grid_origin_y_m) / resolution_m))
-        else:
-            landing_r = height // 2
-            landing_c = width // 2
-            calc_x_m = grid_origin_x_m + float(landing_c) * resolution_m
-            calc_y_m = grid_origin_y_m + float(landing_r) * resolution_m
+        if calc_x_m is None or calc_y_m is None:
+            raise ValueError(
+                f"Candidate '{candidate_id}' spatial coordinates are missing from G6 handoff "
+                "bundle and parameters. "
+                "Deriving landing cell by assuming raster center is prohibited."
+            )
+
+        landing_c = int(round((calc_x_m - grid_origin_x_m) / resolution_m))
+        landing_r = int(round((calc_y_m - grid_origin_y_m) / resolution_m))
 
         # Validate landing cell within raster bounds
         if not (0 <= landing_r < height and 0 <= landing_c < width):
@@ -408,6 +449,8 @@ class SurfaceMobilityService:
             rover=rover,
             terrain_dataset_id=terrain_dataset_id,
             terrain_crs=terrain_crs,
+            grid_origin_x_m=grid_origin_x_m,
+            grid_origin_y_m=grid_origin_y_m,
             unknown_policy=unknown_policy,
             apply_dilation=apply_dilation,
             psr_mask=psr_mask,
@@ -418,4 +461,5 @@ class SurfaceMobilityService:
             candidate_version_info=candidate_versions,
             g6_handoff_fingerprint=handoff_fingerprint,
             max_leg_search_sec=max_leg_search_sec,
+            computation_timestamp_utc=computation_timestamp_utc,
         )

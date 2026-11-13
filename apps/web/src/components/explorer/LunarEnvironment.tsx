@@ -501,6 +501,18 @@ export function LunarEnvironment(): JSX.Element {
         <div>ZOOM: {zoomLevel}%</div>
         <div className="text-[10px] text-slate-400">BODY: MOON (ME FRAME // R_ref: 1,737.4 km)</div>
       </div>
+
+      {/* Illustrative Procedural Notice when viewing 3D Terrain Cutout */}
+      {state.viewMode === "3d_terrain" && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none rounded-lg border border-amber-500/50 bg-slate-950/90 px-4 py-2 text-center shadow-xl backdrop-blur-md">
+          <div className="text-xs font-mono font-bold text-amber-300">
+            ⚠️ ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER
+          </div>
+          <div className="text-[10px] font-mono text-slate-300 mt-0.5">
+            Rendered for conceptual orientation. For reference benchmark metrics and assessment data, switch to 2D Projection &amp; Site Inspector.
+          </div>
+        </div>
+      )}
     </div>
   );
 }

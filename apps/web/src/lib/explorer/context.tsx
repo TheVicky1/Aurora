@@ -16,6 +16,7 @@ import {
   ROVER_PROFILES
 } from "./data";
 import type {
+  CandidateAssessmentOutcome,
   ExplorerMode,
   ExplorerState,
   ExplorerViewMode,
@@ -52,6 +53,220 @@ interface ExplorerContextValue {
 }
 
 const ExplorerContext = createContext<ExplorerContextValue | null>(null);
+
+/**
+ * Dynamically evaluates candidate landing sites against active mission constraints.
+ * Enforces strict G6 two-stage gate: suitability scores are strictly null upon failure.
+ */
+export function evaluateCandidateUnderConstraints(
+  baseCandidate: LandingCandidate,
+  constraints: MissionConstraints
+): LandingCandidate {
+  const { maxSlopeDeg, maxRoughnessM, minIlluminationFraction, maxContinuousDarknessHours } =
+    constraints;
+
+  const failedConstraints: string[] = [];
+  const constraintResults = baseCandidate.constraintResults.map((c) => {
+    let observed = c.observedValue;
+    let threshold = c.thresholdValue;
+    let passed = true;
+    let message = c.message;
+
+    if (
+      c.constraintId === "MAX_SLOPE" ||
+      c.constraintId === "CONSTRAINT_MAX_SLOPE" ||
+      c.name.toLowerCase().includes("slope")
+    ) {
+      threshold = maxSlopeDeg;
+      observed = baseCandidate.terrainStats.maxSlopeDeg;
+      passed = observed <= threshold;
+      message = passed
+        ? `Slope (${observed.toFixed(1)}°) is within ${threshold.toFixed(1)}° maximum limit.`
+        : `Observed max slope ${observed.toFixed(1)}° exceeds limit ${threshold.toFixed(1)}°`;
+      if (!passed) {
+        failedConstraints.push(
+          `Observed max slope ${observed.toFixed(1)}° exceeds limit ${threshold.toFixed(1)}°`
+        );
+      }
+    } else if (
+      c.constraintId === "MAX_ROUGHNESS" ||
+      c.constraintId === "CONSTRAINT_MAX_ROUGHNESS" ||
+      c.name.toLowerCase().includes("roughness")
+    ) {
+      threshold = maxRoughnessM;
+      observed = baseCandidate.terrainStats.rmsRoughnessM;
+      passed = observed <= threshold;
+      message = passed
+        ? `RMS roughness (${observed.toFixed(2)}m) is within ${threshold.toFixed(2)}m limit.`
+        : `Observed RMS roughness ${observed.toFixed(2)}m exceeds limit ${threshold.toFixed(2)}m`;
+      if (!passed) {
+        failedConstraints.push(
+          `Observed RMS roughness ${observed.toFixed(2)}m exceeds limit ${threshold.toFixed(2)}m`
+        );
+      }
+    } else if (
+      c.constraintId === "MIN_ILLUMINATION" ||
+      c.constraintId === "CONSTRAINT_MIN_ILLUMINATION" ||
+      c.name.toLowerCase().includes("illumination") ||
+      c.name.toLowerCase().includes("sun visibility")
+    ) {
+      threshold = minIlluminationFraction;
+      observed = baseCandidate.illuminationStats.sunVisibilityFraction;
+      passed = observed >= threshold;
+      message = passed
+        ? `Sun visibility (${(observed * 100).toFixed(1)}%) meets ${(threshold * 100).toFixed(0)}% minimum threshold.`
+        : `Sun visibility ${(observed * 100).toFixed(1)}% below required threshold ${(threshold * 100).toFixed(0)}%`;
+      if (!passed) {
+        failedConstraints.push(
+          `Sun visibility ${(observed * 100).toFixed(1)}% below required threshold ${(threshold * 100).toFixed(0)}%`
+        );
+      }
+    } else if (
+      c.constraintId === "MAX_DARKNESS" ||
+      c.constraintId === "CONSTRAINT_MAX_DARKNESS" ||
+      c.name.toLowerCase().includes("darkness")
+    ) {
+      threshold = maxContinuousDarknessHours;
+      observed = baseCandidate.illuminationStats.maxContinuousDarknessHours;
+      passed = observed <= threshold;
+      message = passed
+        ? `Continuous darkness (${observed}h) is within ${threshold}h allowance.`
+        : `Continuous darkness ${observed}h exceeds maximum allowance ${threshold}h`;
+      if (!passed) {
+        failedConstraints.push(
+          `Continuous darkness ${observed}h exceeds maximum allowance ${threshold}h`
+        );
+      }
+    }
+
+    return {
+      ...c,
+      thresholdValue: threshold,
+      observedValue: observed,
+      status: (passed ? "PASSED" : "FAILED") as "PASSED" | "FAILED",
+      message
+    };
+  });
+
+  const hardConstraintsPassed = failedConstraints.length === 0;
+
+  // STRICT G6 INVARIANT: If hard constraints fail, suitability score MUST BE NULL!
+  let suitabilityScore: number | null;
+  let outcome: CandidateAssessmentOutcome;
+  let criterionScores: LandingCandidate["criterionScores"];
+
+  // Stage 2: Weighted Preference Scoring (0.0 to 1.0)
+  const sSlope = Math.max(
+    0,
+    1.0 - baseCandidate.terrainStats.meanSlopeDeg / Math.max(maxSlopeDeg, 1.0)
+  );
+  const sRough = Math.max(
+    0,
+    1.0 - baseCandidate.terrainStats.rmsRoughnessM / Math.max(maxRoughnessM, 0.1)
+  );
+  const sIllum = Math.min(1.0, baseCandidate.illuminationStats.sunVisibilityFraction);
+  const sDark = Math.max(
+    0,
+    1.0 -
+      baseCandidate.illuminationStats.maxContinuousDarknessHours /
+        Math.max(maxContinuousDarknessHours, 1.0)
+  );
+
+  if (!hardConstraintsPassed) {
+    outcome = "UNSUITABLE";
+    suitabilityScore = null;
+    criterionScores = [
+      {
+        criterionId: "TERRAIN_SLOPE_BENIGNITY",
+        name: "Terrain Slope & Flatness",
+        weight: 0.35,
+        rawScore: Math.round(sSlope * 1000) / 10,
+        weightedContribution: 0,
+        rationale: `Disqualified: hard constraints failed (${failedConstraints.join("; ")})`
+      },
+      {
+        criterionId: "ILLUMINATION_AVAILABILITY",
+        name: "Solar Illumination Continuity",
+        weight: 0.35,
+        rawScore: Math.round(sIllum * 1000) / 10,
+        weightedContribution: 0,
+        rationale: `Disqualified: hard constraints failed (${failedConstraints.join("; ")})`
+      },
+      {
+        criterionId: "SURFACE_ROUGHNESS_BENIGNITY",
+        name: "Surface Roughness Hazard",
+        weight: 0.15,
+        rawScore: Math.round(sRough * 1000) / 10,
+        weightedContribution: 0,
+        rationale: `Disqualified: hard constraints failed (${failedConstraints.join("; ")})`
+      },
+      {
+        criterionId: "DARKNESS_PERSISTENCE_LIMIT",
+        name: "Darkness Tolerance",
+        weight: 0.15,
+        rawScore: Math.round(sDark * 1000) / 10,
+        weightedContribution: 0,
+        rationale: `Disqualified: hard constraints failed (${failedConstraints.join("; ")})`
+      }
+    ];
+  } else {
+    // G6 Weights: 35% slope, 35% illumination, 15% roughness, 15% darkness
+    suitabilityScore =
+      Math.round((0.35 * sSlope + 0.35 * sIllum + 0.15 * sRough + 0.15 * sDark) * 1000) / 1000;
+
+    criterionScores = [
+      {
+        criterionId: "TERRAIN_SLOPE_BENIGNITY",
+        name: "Terrain Slope & Flatness",
+        weight: 0.35,
+        rawScore: Math.round(sSlope * 1000) / 10,
+        weightedContribution: Math.round(0.35 * sSlope * 1000) / 10,
+        rationale: `Mean slope ${baseCandidate.terrainStats.meanSlopeDeg.toFixed(1)}° against limit ${maxSlopeDeg.toFixed(1)}°`
+      },
+      {
+        criterionId: "ILLUMINATION_AVAILABILITY",
+        name: "Solar Illumination Continuity",
+        weight: 0.35,
+        rawScore: Math.round(sIllum * 1000) / 10,
+        weightedContribution: Math.round(0.35 * sIllum * 1000) / 10,
+        rationale: `Sun visibility fraction ${(baseCandidate.illuminationStats.sunVisibilityFraction * 100).toFixed(1)}%`
+      },
+      {
+        criterionId: "SURFACE_ROUGHNESS_BENIGNITY",
+        name: "Surface Roughness Hazard",
+        weight: 0.15,
+        rawScore: Math.round(sRough * 1000) / 10,
+        weightedContribution: Math.round(0.15 * sRough * 1000) / 10,
+        rationale: `RMS roughness ${baseCandidate.terrainStats.rmsRoughnessM.toFixed(2)}m against limit ${maxRoughnessM.toFixed(2)}m`
+      },
+      {
+        criterionId: "DARKNESS_PERSISTENCE_LIMIT",
+        name: "Darkness Tolerance",
+        weight: 0.15,
+        rawScore: Math.round(sDark * 1000) / 10,
+        weightedContribution: Math.round(0.15 * sDark * 1000) / 10,
+        rationale: `Max continuous darkness ${baseCandidate.illuminationStats.maxContinuousDarknessHours}h against limit ${maxContinuousDarknessHours}h`
+      }
+    ];
+
+    if (baseCandidate.illuminationStats.persistentShadowFraction > 0.05) {
+      outcome = "CONDITIONALLY_SUITABLE";
+    } else {
+      outcome = "SUITABLE";
+    }
+  }
+
+  return {
+    ...baseCandidate,
+    hardConstraintsPassed,
+    failedConstraints,
+    constraintResults,
+    criterionScores,
+    outcome,
+    suitabilityScore,
+    assessmentSource: "CLIENT_PREVIEW_RESCORING"
+  };
+}
 
 const DEFAULT_LAYERS: Record<ScientificLayerId, boolean> = {
   elevation: true,
@@ -92,7 +307,9 @@ export function ExplorerProvider({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(true);
   const [rightInspectorOpen, setRightInspectorOpen] = useState<boolean>(true);
-  const [statusMessage, setStatusMessage] = useState<string>("AURORA SIMULATOR // READY");
+  const [statusMessage, setStatusMessage] = useState<string>(
+    "AURORA EXPLORER // BENCHMARK MODE (PRESET DATA)"
+  );
 
   const activeRegion = useMemo(() => {
     return (
@@ -100,33 +317,40 @@ export function ExplorerProvider({
     );
   }, [selectedRegionId]);
 
+  const allEvaluatedCandidates = useMemo(() => {
+    return LANDING_CANDIDATES.map((c) => evaluateCandidateUnderConstraints(c, constraints));
+  }, [constraints]);
+
   const selectedCandidate = useMemo(() => {
     if (!selectedCandidateId) return null;
-    return LANDING_CANDIDATES.find((c) => c.id === selectedCandidateId) ?? null;
-  }, [selectedCandidateId]);
+    return allEvaluatedCandidates.find((c) => c.id === selectedCandidateId) ?? null;
+  }, [selectedCandidateId, allEvaluatedCandidates]);
 
   const candidatesInRegion = useMemo(() => {
-    return LANDING_CANDIDATES.filter((c) => c.regionId === selectedRegionId);
-  }, [selectedRegionId]);
+    return allEvaluatedCandidates.filter((c) => c.regionId === selectedRegionId);
+  }, [selectedRegionId, allEvaluatedCandidates]);
 
   const comparisonCandidates = useMemo(() => {
-    return LANDING_CANDIDATES.filter((c) => comparisonCandidateIds.includes(c.id));
-  }, [comparisonCandidateIds]);
+    return allEvaluatedCandidates.filter((c) => comparisonCandidateIds.includes(c.id));
+  }, [comparisonCandidateIds, allEvaluatedCandidates]);
 
-  const selectRegion = useCallback((regionId: string) => {
-    setSelectedRegionId(regionId);
-    const inRegion = LANDING_CANDIDATES.filter((c) => c.regionId === regionId);
-    if (inRegion.length > 0) {
-      setSelectedCandidateId(inRegion[0].id);
-    } else {
-      setSelectedCandidateId(null);
-    }
-    setStatusMessage(`Loaded Lunar Region: ${regionId}`);
-  }, []);
+  const selectRegion = useCallback(
+    (regionId: string) => {
+      setSelectedRegionId(regionId);
+      const inRegion = allEvaluatedCandidates.filter((c) => c.regionId === regionId);
+      if (inRegion.length > 0) {
+        setSelectedCandidateId(inRegion[0].id);
+      } else {
+        setSelectedCandidateId(null);
+      }
+      setStatusMessage(`Loaded Lunar Region: ${regionId}`);
+    },
+    [allEvaluatedCandidates]
+  );
 
   const updateConstraints = useCallback((newConstraints: Partial<MissionConstraints>) => {
     setConstraints((prev) => ({ ...prev, ...newConstraints }));
-    setStatusMessage("Mission Constraints Updated — Re-evaluating Candidate Suitability");
+    setStatusMessage("Client Preview Rescoring Under Modified Constraints (Preview Mode)");
   }, []);
 
   const selectRoverProfile = useCallback((profileId: string) => {

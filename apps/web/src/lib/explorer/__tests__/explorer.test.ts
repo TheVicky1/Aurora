@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { evaluateCandidateUnderConstraints } from "@/lib/explorer/context";
 import {
   DEFAULT_CONSTRAINTS,
   LANDING_CANDIDATES,
@@ -25,18 +26,24 @@ describe("Gate G8: Lunar Mission Explorer Data Integrity & Contracts", () => {
     }
   });
 
-  it("ensures each landing candidate has complete scientific provenance with SHA-256 digest", () => {
+  it("ensures unverified benchmark records are explicitly labeled and do not claim authoritative cryptographic digests", () => {
     for (const candidate of LANDING_CANDIDATES) {
       const { provenance } = candidate;
       expect(provenance.candidateId).toBe(candidate.id);
-      expect(provenance.candidateFingerprint).toMatch(/^[a-f0-9]{16,64}$/i);
+      expect(provenance.candidateFingerprint).toBe("BENCHMARK_PRESET_RECORD_UNVERIFIED_FINGERPRINT");
       expect(provenance.terrainDatasetId).toBeTruthy();
       expect(provenance.terrainCrs).toBe("IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC");
       expect(provenance.simulationId).toBeTruthy();
       expect(provenance.algorithmVersion).toBeTruthy();
-      expect(provenance.sha256Digest).toMatch(/^[a-f0-9]{32,64}$/i);
+      expect(provenance.sha256Digest).toBe("BENCHMARK_PRESET_RECORD_UNVERIFIED_HASH");
       expect(provenance.evaluationTimestampUtc).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(candidate.assessmentSource).toBe("BENCHMARK_PRESET");
     }
+  });
+
+  it("tags dynamically evaluated candidates as CLIENT_PREVIEW_RESCORING", () => {
+    const evaluated = evaluateCandidateUnderConstraints(LANDING_CANDIDATES[0], DEFAULT_CONSTRAINTS);
+    expect(evaluated.assessmentSource).toBe("CLIENT_PREVIEW_RESCORING");
   });
 
   it("ensures each candidate has valid Polar Stereographic coordinates within South Pole domain", () => {
@@ -123,5 +130,75 @@ describe("Gate G8: Lunar Mission Explorer Data Integrity & Contracts", () => {
       expect(preset.recommendedConstraints.minIlluminationFraction).toBeGreaterThan(0);
       expect(preset.recommendedConstraints.maxContinuousDarknessHours).toBeGreaterThan(0);
     }
+  });
+
+  it("dynamically re-evaluates candidate suitability and withholds score when constraints are tightened", () => {
+    const candidate = LANDING_CANDIDATES[0]; // Shackleton Ridge Peak Alpha (maxSlope = 14.8)
+    expect(candidate.hardConstraintsPassed).toBe(true);
+
+    // Tighten slope constraint to 5 degrees: candidate must fail Stage 1
+    const tightened = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      maxSlopeDeg: 5.0
+    });
+
+    expect(tightened.hardConstraintsPassed).toBe(false);
+    expect(tightened.outcome).toBe("UNSUITABLE");
+    expect(tightened.suitabilityScore).toBeNull(); // Score strictly withheld!
+    expect(tightened.failedConstraints.length).toBeGreaterThan(0);
+    expect(tightened.failedConstraints[0]).toContain("slope");
+
+    // Relax slope constraint to 20 degrees: candidate must pass and produce score
+    const relaxed = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      maxSlopeDeg: 20.0
+    });
+
+    expect(relaxed.hardConstraintsPassed).toBe(true);
+    expect(relaxed.suitabilityScore).toBeTypeOf("number");
+    expect(relaxed.suitabilityScore!).toBeGreaterThan(0);
+  });
+
+  it("strictly enforces illumination constraint match, evaluates messages, and aligns criterionScores", () => {
+    const candidate = LANDING_CANDIDATES[0]; // sunVisibilityFraction = 0.862
+
+    // Tighten min illumination to 0.95 (above 86.2%): must fail hard constraint
+    const tightenedIllum = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      minIlluminationFraction: 0.95
+    });
+
+    expect(tightenedIllum.hardConstraintsPassed).toBe(false);
+    expect(tightenedIllum.outcome).toBe("UNSUITABLE");
+    expect(tightenedIllum.suitabilityScore).toBeNull();
+    expect(tightenedIllum.failedConstraints.some((f) => f.includes("Sun visibility"))).toBe(true);
+
+    const illumResult = tightenedIllum.constraintResults.find(
+      (c) => c.constraintId === "MIN_ILLUMINATION"
+    );
+    expect(illumResult).toBeDefined();
+    expect(illumResult!.status).toBe("FAILED");
+    expect(illumResult!.thresholdValue).toBe(0.95);
+    expect(illumResult!.message).toContain("below required threshold");
+
+    // Rebuild criterionScores reflects the preview scoring weights
+    expect(tightenedIllum.criterionScores.length).toBe(4);
+    expect(tightenedIllum.criterionScores[0].weightedContribution).toBe(0);
+
+    // When passing, criterionScores match suitabilityScore
+    const passedCandidate = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      maxSlopeDeg: 20.0,
+      minIlluminationFraction: 0.7
+    });
+    expect(passedCandidate.hardConstraintsPassed).toBe(true);
+    expect(passedCandidate.suitabilityScore).toBeTypeOf("number");
+
+    const totalContribution = passedCandidate.criterionScores.reduce(
+      (acc, c) => acc + c.weightedContribution,
+      0
+    );
+    // Total contribution should closely match suitabilityScore * 100
+    expect(Math.abs(totalContribution - (passedCandidate.suitabilityScore! * 100))).toBeLessThanOrEqual(0.2);
   });
 });

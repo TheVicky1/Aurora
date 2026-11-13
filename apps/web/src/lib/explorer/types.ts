@@ -142,6 +142,7 @@ export interface LandingCandidate {
   illuminationStats: IlluminationStatistics;
   explanationSummary: string;
   provenance: AssessmentProvenance;
+  assessmentSource?: "BENCHMARK_PRESET" | "CLIENT_PREVIEW_RESCORING" | "AUTHORITATIVE_G6_SIMULATOR";
 }
 
 export interface RoverProfileConfig {
