@@ -98,7 +98,8 @@ def test_api_scenario_simulate(api_test_scenario: MissionScenario):
     assert res.status_code == 200
     data = res.json()
     assert data["simulation_id"].startswith("SIM_")
-    assert data["feasibility_status"] == "FEASIBLE"
+    # Unverified routes and unverified illumination conditions evaluate to UNKNOWN (fail-closed)
+    assert data["feasibility_status"] == "UNKNOWN"
     assert len(data["timeline"]) >= 5
     assert data["resource_budget"]["initial_battery_wh"] == 2000.0
     assert len(data["provenance"]["sha256_digest"]) == 64

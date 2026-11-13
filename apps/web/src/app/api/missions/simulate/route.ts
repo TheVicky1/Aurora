@@ -27,7 +27,6 @@ export async function GET(request: NextRequest) {
     timestamp_utc: new Date().toISOString()
   });
 }
-
 export async function POST(request: NextRequest) {
   const runtime = await checkSimulatorRuntime();
   const origin = process.env.SIMULATOR_INTERNAL_ORIGIN ?? "http://127.0.0.1:8000";

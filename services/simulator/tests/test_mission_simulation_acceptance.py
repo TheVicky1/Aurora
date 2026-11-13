@@ -22,6 +22,12 @@ from simulator.mission_simulation import (
     SolarGenerationModelType,
     TimelineConfiguration,
 )
+from simulator.mobility.contracts.models import (
+    PathfindingAlgorithm,
+    RouteFeasibilityStatus,
+    RouteWaypoint,
+    TraverseRoute,
+)
 
 
 @pytest.fixture
@@ -89,6 +95,8 @@ def baseline_scenario(
         timeline_config=TimelineConfiguration(
             start_epoch_utc="2026-11-13T12:00:00Z",
             max_duration_hours=72.0,
+            deployment_duration_sec=1800.0,
+            return_dwell_duration_sec=600.0,
         ),
         resource_constraints=ResourceConstraintConfiguration(
             initial_battery_wh=2500.0,
@@ -106,9 +114,140 @@ def baseline_scenario(
     )
 
 
+@pytest.fixture
+def verified_baseline_routes() -> list[TraverseRoute]:
+    """Sample verified empirical G7 routes for baseline scenario."""
+    wp0 = RouteWaypoint(
+        waypoint_id="WP_ORIGIN_LANDER",
+        label="Touchdown Site",
+        row=0,
+        col=0,
+        x_m=0.0,
+        y_m=-6000.0,
+        elevation_m=1250.0,
+        dwell_time_sec=1800.0,
+        scientific_value=1.0,
+        is_mandatory=True,
+    )
+    wp1 = RouteWaypoint(
+        waypoint_id="WP_01_OBJ_01_VOLATILES",
+        label="Volatiles Site",
+        row=0,
+        col=0,
+        x_m=200.0,
+        y_m=-5800.0,
+        elevation_m=1210.0,
+        dwell_time_sec=3600.0,
+        scientific_value=1.0,
+        is_mandatory=True,
+    )
+    wp2 = RouteWaypoint(
+        waypoint_id="WP_02_OBJ_02_REGOLITH",
+        label="Regolith Site",
+        row=0,
+        col=0,
+        x_m=400.0,
+        y_m=-5600.0,
+        elevation_m=1230.0,
+        dwell_time_sec=1800.0,
+        scientific_value=1.0,
+        is_mandatory=True,
+    )
+    r1 = TraverseRoute(
+        route_id="ROUTE_01",
+        algorithm_used=PathfindingAlgorithm.ASTAR_8CONNECTED,
+        waypoints=(wp0, wp1),
+        segments=(),
+        path_coords=((0, 0), (1, 1)),
+        total_distance_m=282.8,
+        total_duration_sec=2828.0,
+        total_energy_consumed_wh=150.0,
+        total_solar_generated_wh=0.0,
+        net_energy_wh=-150.0,
+        max_slope_deg=4.5,
+        avg_slope_deg=3.2,
+        feasibility_status=RouteFeasibilityStatus.FEASIBLE,
+        feasibility_reasons=("Empirical A* path verified.",),
+        execution_time_sec=0.05,
+    )
+    r2 = TraverseRoute(
+        route_id="ROUTE_02",
+        algorithm_used=PathfindingAlgorithm.ASTAR_8CONNECTED,
+        waypoints=(wp1, wp2),
+        segments=(),
+        path_coords=((1, 1), (2, 2)),
+        total_distance_m=282.8,
+        total_duration_sec=2828.0,
+        total_energy_consumed_wh=150.0,
+        total_solar_generated_wh=0.0,
+        net_energy_wh=-150.0,
+        max_slope_deg=4.5,
+        avg_slope_deg=3.2,
+        feasibility_status=RouteFeasibilityStatus.FEASIBLE,
+        feasibility_reasons=("Empirical A* path verified.",),
+        execution_time_sec=0.05,
+    )
+    r3 = TraverseRoute(
+        route_id="ROUTE_03",
+        algorithm_used=PathfindingAlgorithm.ASTAR_8CONNECTED,
+        waypoints=(wp2, wp0),
+        segments=(),
+        path_coords=((2, 2), (0, 0)),
+        total_distance_m=565.7,
+        total_duration_sec=5657.0,
+        total_energy_consumed_wh=280.0,
+        total_solar_generated_wh=0.0,
+        net_energy_wh=-280.0,
+        max_slope_deg=4.5,
+        avg_slope_deg=3.2,
+        feasibility_status=RouteFeasibilityStatus.FEASIBLE,
+        feasibility_reasons=("Empirical A* return path verified.",),
+        execution_time_sec=0.05,
+    )
+    return [r1, r2, r3]
+
+
+class MockInterval:
+    def __init__(self, start_utc: str, end_utc: str, interval_type: str = "DAYLIGHT"):
+        self.start_utc = start_utc
+        self.end_utc = end_utc
+        self.interval_type = interval_type
+
+
+class MockIlluminationResult:
+    def __init__(self, sunlit_intervals: list[MockInterval]):
+        self.continuous_sunlit_intervals = tuple(sunlit_intervals)
+        self.continuous_shadow_intervals = ()
+
+
+class MockCommInterval:
+    def __init__(self, start_epoch_utc: str, end_epoch_utc: str, status: str = "CLEAR"):
+        self.start_epoch_utc = start_epoch_utc
+        self.end_epoch_utc = end_epoch_utc
+        self.status = status
+
+
+class MockCommunicationResult:
+    def __init__(self, intervals: list[MockCommInterval]):
+        self.intervals = tuple(intervals)
+
+
+@pytest.fixture
+def broad_illumination() -> MockIlluminationResult:
+    return MockIlluminationResult(
+        [MockInterval("2026-11-13T00:00:00Z", "2026-11-16T00:00:00Z", "DAYLIGHT")]
+    )
+
+
+@pytest.fixture
+def broad_communication() -> MockCommunicationResult:
+    return MockCommunicationResult(
+        [MockCommInterval("2026-11-13T00:00:00Z", "2026-11-16T00:00:00Z", "CLEAR")]
+    )
+
+
 def test_scenario_validation_rules(baseline_scenario: MissionScenario):
     """Verify strict fail-closed validation of scenario parameters."""
-    # Valid baseline passes without error
     ScenarioValidator.validate_and_raise(baseline_scenario)
 
     # Invalid latitude
@@ -155,10 +294,20 @@ def test_mission_continuity_preserves_landing_coordinates(baseline_scenario: Mis
     )
 
 
-def test_baseline_mission_simulation_execution(baseline_scenario: MissionScenario):
+def test_baseline_mission_simulation_execution(
+    baseline_scenario: MissionScenario,
+    verified_baseline_routes: list[TraverseRoute],
+    broad_illumination: MockIlluminationResult,
+    broad_communication: MockCommunicationResult,
+):
     """Verify end-to-end timeline simulation, energy accounting, and constraint compliance."""
     service = MissionSimulationService()
-    report = service.simulate_scenario(baseline_scenario)
+    report = service.simulate_scenario(
+        baseline_scenario,
+        mobility_routes=verified_baseline_routes,
+        illumination_data=broad_illumination,
+        communication_data=broad_communication,
+    )
 
     assert report.simulation_id.startswith("SIM_")
     assert report.feasibility_status == MissionFeasibilityStatus.FEASIBLE
@@ -191,9 +340,13 @@ def test_baseline_mission_simulation_execution(baseline_scenario: MissionScenari
     assert report.provenance.algorithm_version == "AURORA-M5-ENGINE-V1.0.0"
 
 
-def test_battery_reserve_violation_triggers_infeasible(baseline_scenario: MissionScenario):
+def test_battery_reserve_violation_triggers_infeasible(
+    baseline_scenario: MissionScenario,
+    verified_baseline_routes: list[TraverseRoute],
+    broad_illumination: MockIlluminationResult,
+    broad_communication: MockCommunicationResult,
+):
     """Verify tight battery floor triggers INFEASIBLE status and violation detail."""
-    # Constrain initial battery to very low value
     starved_res = baseline_scenario.resource_constraints.model_copy(
         update={"initial_battery_wh": 100.0, "min_safe_battery_soc": 0.40}
     )
@@ -202,7 +355,12 @@ def test_battery_reserve_violation_triggers_infeasible(baseline_scenario: Missio
     )
 
     service = MissionSimulationService()
-    report = service.simulate_scenario(starved_scenario)
+    report = service.simulate_scenario(
+        starved_scenario,
+        mobility_routes=verified_baseline_routes,
+        illumination_data=broad_illumination,
+        communication_data=broad_communication,
+    )
 
     assert report.feasibility_status == MissionFeasibilityStatus.INFEASIBLE
     reserve_constraint = next(
@@ -212,7 +370,12 @@ def test_battery_reserve_violation_triggers_infeasible(baseline_scenario: Missio
     assert report.resource_budget.is_battery_reserve_compliant is False
 
 
-def test_multi_scenario_comparison(baseline_scenario: MissionScenario):
+def test_multi_scenario_comparison(
+    baseline_scenario: MissionScenario,
+    verified_baseline_routes: list[TraverseRoute],
+    broad_illumination: MockIlluminationResult,
+    broad_communication: MockCommunicationResult,
+):
     """Verify side-by-side comparison across scenario categories without arbitrary scores."""
     service = MissionSimulationService()
 
@@ -224,7 +387,7 @@ def test_multi_scenario_comparison(baseline_scenario: MissionScenario):
             "scenario_category": ScenarioCategory.ALTERNATIVE_ROVER,
             "rover_profile_id": "ROVER_LIGHT_SCOUT_V1",
             "resource_constraints": baseline_scenario.resource_constraints.model_copy(
-                update={"initial_battery_wh": 450.0, "min_safe_battery_soc": 0.15}
+                update={"initial_battery_wh": 600.0, "min_safe_battery_soc": 0.15}
             ),
         }
     )
@@ -241,7 +404,14 @@ def test_multi_scenario_comparison(baseline_scenario: MissionScenario):
         }
     )
 
-    result = service.compare_scenarios(baseline_scenario, [sc_alt_rover, sc_constrained])
+    result = service.compare_scenarios(
+        baseline_scenario,
+        [sc_alt_rover, sc_constrained],
+        baseline_routes=verified_baseline_routes,
+        alternative_routes=[verified_baseline_routes, verified_baseline_routes],
+        illumination_data=broad_illumination,
+        communication_data=broad_communication,
+    )
 
     assert result.baseline_scenario_id == baseline_scenario.scenario_id
     assert len(result.scenarios) == 3
@@ -255,10 +425,20 @@ def test_multi_scenario_comparison(baseline_scenario: MissionScenario):
     assert diff_rover["category"] == "ALTERNATIVE_ROVER"
 
 
-def test_sensitivity_analysis_parameter_boundaries(baseline_scenario: MissionScenario):
+def test_sensitivity_analysis_parameter_boundaries(
+    baseline_scenario: MissionScenario,
+    verified_baseline_routes: list[TraverseRoute],
+    broad_illumination: MockIlluminationResult,
+    broad_communication: MockCommunicationResult,
+):
     """Verify sensitivity engine identifies feasibility boundaries across reserve floors."""
     service = MissionSimulationService()
-    result = service.run_sensitivity_analysis(baseline_scenario)
+    result = service.run_sensitivity_analysis(
+        baseline_scenario,
+        mobility_routes=verified_baseline_routes,
+        illumination_data=broad_illumination,
+        communication_data=broad_communication,
+    )
 
     assert result.scenario_id == baseline_scenario.scenario_id
     assert len(result.tested_parameters) == 2
@@ -274,11 +454,27 @@ def test_sensitivity_analysis_parameter_boundaries(baseline_scenario: MissionSce
     assert p_dwell.feasible_range is not None
 
 
-def test_deterministic_provenance_digest(baseline_scenario: MissionScenario):
+def test_deterministic_provenance_digest(
+    baseline_scenario: MissionScenario,
+    verified_baseline_routes: list[TraverseRoute],
+    broad_illumination: MockIlluminationResult,
+    broad_communication: MockCommunicationResult,
+):
     """Verify identical scenarios yield identical cryptographic digests."""
     service = MissionSimulationService()
-    report1 = service.simulate_scenario(baseline_scenario)
-    report2 = service.simulate_scenario(baseline_scenario)
+    report1 = service.simulate_scenario(
+        baseline_scenario,
+        mobility_routes=verified_baseline_routes,
+        illumination_data=broad_illumination,
+        communication_data=broad_communication,
+    )
+    report2 = service.simulate_scenario(
+        baseline_scenario,
+        mobility_routes=verified_baseline_routes,
+        illumination_data=broad_illumination,
+        communication_data=broad_communication,
+    )
 
     assert report1.resource_budget.total_consumed_wh == report2.resource_budget.total_consumed_wh
     assert report1.provenance.algorithm_version == report2.provenance.algorithm_version
+    assert report1.provenance.sha256_digest == report2.provenance.sha256_digest

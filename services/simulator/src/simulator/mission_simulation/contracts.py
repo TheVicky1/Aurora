@@ -135,6 +135,12 @@ class TimelineConfiguration(StrictSimulationModel):
     activity_time_step_sec: float = Field(
         gt=0.0, default=60.0, description="Simulation step interval in seconds."
     )
+    deployment_duration_sec: float = Field(
+        default=1800.0, ge=0.0, description="Duration of initial surface deployment in seconds."
+    )
+    return_dwell_duration_sec: float = Field(
+        default=600.0, ge=0.0, description="Duration of mission wrap-up dwell at lander in seconds."
+    )
 
 
 class ResourceConstraintConfiguration(StrictSimulationModel):

@@ -1,13 +1,11 @@
 """Resource and energy budgeting engine for Project Aurora Gate M5.
 
-Tracks power consumption across rover locomotion, baseline hotel systems, and
-active science instruments, models validated solar generation, and accounts for
-battery state-of-charge (SoC) margins and return-to-lander energy contingencies.
+Tracks power consumption across rover mechanical locomotion, continuous baseline
+hotel systems, and active science instrumentation, accounts for battery
+state-of-charge (SoC) margins, and verifies return-to-lander energy contingencies.
 """
 
 from __future__ import annotations
-
-import math
 
 from simulator.mission_simulation.contracts import (
     ResourceBudgetSummary,
@@ -19,16 +17,30 @@ from simulator.mobility.contracts.models import RoverProfile, TraverseRoute
 
 
 class ResourceBudgetEvaluator:
-    """Computes comprehensive energy and resource budgets across a lunar surface mission."""
+    """Computes unified energy and resource budgets across a lunar surface mission."""
 
     @classmethod
-    def calculate_locomotion_energy_wh(cls, routes: list[TraverseRoute]) -> float:
-        """Sum total locomotion energy consumed across all planned traverse legs."""
-        return sum(r.total_energy_consumed_wh for r in routes)
+    def calculate_mechanical_locomotion_energy_wh(
+        cls, routes: list[TraverseRoute], rover_profile: RoverProfile
+    ) -> float:
+        """Calculate pure mechanical locomotion work across all planned traverse legs.
+
+        If a route's total energy includes baseline hotel power (e.g. from G7 AStarPlanner),
+        the hotel component is separated to ensure unified, single-counted avionics accounting.
+        """
+        total_mech_wh = 0.0
+        for r in routes:
+            leg_hotel_wh = (rover_profile.base_power_w * r.total_duration_sec) / 3600.0
+            if r.total_energy_consumed_wh > leg_hotel_wh:
+                mech_wh = r.total_energy_consumed_wh - leg_hotel_wh
+            else:
+                mech_wh = r.total_energy_consumed_wh
+            total_mech_wh += max(0.0, mech_wh)
+        return total_mech_wh
 
     @classmethod
     def calculate_hotel_energy_wh(cls, base_power_w: float, total_duration_sec: float) -> float:
-        """Calculate continuous baseline avionics and hotel energy consumption in Wh."""
+        """Calculate continuous avionics/hotel energy consumption across total duration."""
         return (base_power_w * total_duration_sec) / 3600.0
 
     @classmethod
@@ -40,24 +52,22 @@ class ResourceBudgetEvaluator:
     def estimate_solar_harvest_wh(
         cls,
         solar_config: SolarGenerationConfig,
-        daylight_duration_sec: float,
-        mean_solar_elevation_deg: float = 1.5,
+        solar_flux_w_m2: float = 0.0,
+        daylight_duration_sec: float = 0.0,
     ) -> float:
-        """Estimate solar power generation based on validated configuration."""
+        """Estimate solar power generation based on validated configuration and upstream solar flux.
+
+        Strictly UNMODELLED (0.0 Wh) unless an explicit solar model and empirical flux exist.
+        Never assumes a synthetic 75% daylight fraction.
+        """
         if solar_config.model_type == SolarGenerationModelType.UNMODELLED:
             return 0.0
 
-        if daylight_duration_sec <= 0.0:
+        if daylight_duration_sec <= 0.0 or solar_flux_w_m2 <= 0.0:
             return 0.0
 
-        # Lunar solar irradiance ~ 1361 W/m^2
-        solar_constant_w_m2 = 1361.0
-        elevation_rad = math.radians(max(0.0, mean_solar_elevation_deg))
-        # At lunar south pole, low grazing angles prevail
-        incident_flux = solar_constant_w_m2 * math.sin(elevation_rad)
-
         generation_w = (
-            incident_flux
+            solar_flux_w_m2
             * solar_config.panel_area_m2
             * solar_config.panel_efficiency
             * solar_config.dust_degradation_factor
@@ -74,27 +84,38 @@ class ResourceBudgetEvaluator:
         science_dwells: list[tuple[float, float]],  # (power_w, duration_sec)
         return_route: TraverseRoute | None = None,
         solar_config: SolarGenerationConfig | None = None,
+        solar_flux_w_m2: float = 0.0,
         daylight_duration_sec: float = 0.0,
     ) -> ResourceBudgetSummary:
-        """Perform end-to-end mission resource accounting."""
+        """Perform end-to-end unified mission resource accounting."""
         initial_wh = constraints.initial_battery_wh
         initial_soc = 1.0  # Mission begins at full charge
 
-        locomotion_wh = cls.calculate_locomotion_energy_wh(routes)
+        # 1. Pure mechanical locomotion work across routes
+        locomotion_wh = cls.calculate_mechanical_locomotion_energy_wh(routes, rover_profile)
+
+        # 2. Continuous hotel power across full mission timeline duration
         hotel_wh = cls.calculate_hotel_energy_wh(
             rover_profile.base_power_w, total_mission_duration_sec
         )
+
+        # 3. Science payload instrument draw during stationary dwells
         science_wh = cls.calculate_science_energy_wh(science_dwells)
+
+        # Total energy consumed is the exact sum of mechanical work, continuous hotel, and science
         total_consumed_wh = locomotion_wh + hotel_wh + science_wh
 
+        # 4. Solar generation (UNMODELLED by default, 0.0 Wh unless empirical flux supplied)
         cfg_solar = solar_config or SolarGenerationConfig()
-        solar_generated_wh = cls.estimate_solar_harvest_wh(cfg_solar, daylight_duration_sec)
+        solar_generated_wh = cls.estimate_solar_harvest_wh(
+            cfg_solar, solar_flux_w_m2, daylight_duration_sec
+        )
         net_energy_wh = solar_generated_wh - total_consumed_wh
 
         final_battery_wh = initial_wh + net_energy_wh
         final_soc = max(0.0, min(1.0, final_battery_wh / initial_wh))
 
-        # Minimum SoC encountered (for now monotonic draw without recharge spikes)
+        # Minimum SoC encountered
         min_soc = final_soc
 
         min_safe_soc = constraints.min_safe_battery_soc
@@ -103,16 +124,26 @@ class ResourceBudgetEvaluator:
         is_reserve_compliant = final_battery_wh >= min_safe_wh
         deficit_wh = max(0.0, min_safe_wh - final_battery_wh)
 
-        # Return contingency check
+        # 5. Return contingency check: requires an explicit return route
         return_viable = True
-        if constraints.require_return_contingency and return_route is not None:
-            # Need energy for return leg + hotel during return
-            return_energy_req = return_route.total_energy_consumed_wh + (
-                rover_profile.base_power_w * return_route.total_duration_sec / 3600.0
-            )
-            # Must be able to complete return and remain at or above safe floor
-            if (final_battery_wh - return_energy_req) < min_safe_wh:
+        if constraints.require_return_contingency:
+            if return_route is None:
+                # Return route is missing -> fail-closed
                 return_viable = False
+            else:
+                # If return route was already executed as part of routes, final_battery_wh
+                # includes it, so compliance requires final_battery_wh >= min_safe_wh
+                if return_route in routes:
+                    return_viable = is_reserve_compliant
+                else:
+                    # Return route not yet in routes: calculate required return energy
+                    ret_hotel_wh = (
+                        rover_profile.base_power_w * return_route.total_duration_sec / 3600.0
+                    )
+                    ret_mech_wh = max(0.0, return_route.total_energy_consumed_wh - ret_hotel_wh)
+                    return_energy_req = ret_mech_wh + ret_hotel_wh
+                    if (final_battery_wh - return_energy_req) < min_safe_wh:
+                        return_viable = False
 
         return ResourceBudgetSummary(
             initial_battery_wh=initial_wh,
