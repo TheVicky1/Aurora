@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 
 from simulator.contracts import (
     CapabilityResponse,
@@ -20,6 +21,15 @@ from simulator.mission_design import (
     OperationalWindowsResult,
 )
 from simulator.mission_design.service import MissionDesignService
+from simulator.mission_simulation import (
+    MissionScenario,
+    MissionSimulationReport,
+    MissionSimulationService,
+    ScenarioComparisonResult,
+    ScenarioValidationError,
+    ScenarioValidator,
+    SensitivityAnalysisResult,
+)
 
 app = FastAPI(title="Aurora Simulator", version="0.1.0")
 
@@ -154,5 +164,81 @@ def operational_windows_endpoint(config: MissionConfiguration) -> OperationalWin
         return service.windows_engine.evaluate_operational_windows(
             config, corridor, target_vis, comm_results
         )
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+# ---------------------------------------------------------------------------
+# M5: Mission Simulation & Scenario Evaluation Endpoints
+# ---------------------------------------------------------------------------
+@app.get("/api/v1/simulation/scenarios/capabilities")
+def simulation_capabilities() -> dict[str, Any]:
+    return {
+        "status": "ONLINE",
+        "service": "AURORA_MISSION_SIMULATION_SCENARIO_EVALUATION",
+        "version": "AURORA-M5-ENGINE-V1.0.0",
+        "capabilities": {
+            "scenario_validation": True,
+            "timeline_simulation": True,
+            "resource_budgeting": True,
+            "constraint_evaluation": True,
+            "multi_scenario_comparison": True,
+            "sensitivity_analysis": True,
+        },
+        "supported_categories": [
+            "BASELINE",
+            "ALTERNATIVE_LANDING_SITE",
+            "ALTERNATIVE_ROVER",
+            "EXTENDED_DURATION",
+            "CONSTRAINED_MISSION",
+        ],
+        "notes": "Gate M5 mission simulation and scenario evaluation service ready.",
+    }
+
+
+@app.post("/api/v1/simulation/scenarios/validate")
+def validate_scenario_endpoint(scenario: MissionScenario) -> dict[str, Any]:
+    errors = ScenarioValidator.validate(scenario)
+    return {
+        "scenario_id": scenario.scenario_id,
+        "is_valid": len(errors) == 0,
+        "errors": errors,
+    }
+
+
+@app.post("/api/v1/simulation/scenarios/simulate", response_model=MissionSimulationReport)
+def simulate_scenario_endpoint(scenario: MissionScenario) -> MissionSimulationReport:
+    service = MissionSimulationService()
+    try:
+        return service.simulate_scenario(scenario)
+    except ScenarioValidationError as err:
+        raise HTTPException(status_code=422, detail=err.errors) from err
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+class CompareScenariosRequest(BaseModel):
+    baseline: MissionScenario
+    alternatives: list[MissionScenario]
+
+
+@app.post("/api/v1/simulation/scenarios/compare", response_model=ScenarioComparisonResult)
+def compare_scenarios_endpoint(payload: CompareScenariosRequest) -> ScenarioComparisonResult:
+    service = MissionSimulationService()
+    try:
+        return service.compare_scenarios(payload.baseline, payload.alternatives)
+    except ScenarioValidationError as err:
+        raise HTTPException(status_code=422, detail=err.errors) from err
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+@app.post("/api/v1/simulation/scenarios/sensitivity", response_model=SensitivityAnalysisResult)
+def scenario_sensitivity_endpoint(scenario: MissionScenario) -> SensitivityAnalysisResult:
+    service = MissionSimulationService()
+    try:
+        return service.run_sensitivity_analysis(scenario)
+    except ScenarioValidationError as err:
+        raise HTTPException(status_code=422, detail=err.errors) from err
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err

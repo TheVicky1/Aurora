@@ -25,9 +25,11 @@ describe("Gate G8: Explorer API Endpoints", () => {
       expect(data.gates.G7_surface_mobility.status).toBe("BENCHMARK_ONLY");
       expect(data.gates.G8_mission_explorer.status).toBe("ACTIVE_BENCHMARK_EXPLORER");
       expect(data.gates.M4_mission_design.status).toBe("BENCHMARK_ONLY");
+      expect(data.gates.M5_mission_simulation.status).toBe("BENCHMARK_ONLY");
     } else {
       expect(data.gates.G8_mission_explorer.status).toBe("ACTIVE");
       expect(data.gates.M4_mission_design.status).toBe("ACTIVE");
+      expect(data.gates.M5_mission_simulation.status).toBe("ACTIVE");
     }
 
     expect(data.crs.name).toBe("IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC");

@@ -2,10 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useExplorer } from "@/lib/explorer/context";
-import { BENCHMARK_MISSION_ANALYSIS, TRAVERSE_ROUTES } from "@/lib/explorer/data";
-import type { CandidateAssessmentOutcome, MissionDesignAnalysisResult } from "@/lib/explorer/types";
+import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION, TRAVERSE_ROUTES } from "@/lib/explorer/data";
+import type {
+  CandidateAssessmentOutcome,
+  MissionDesignAnalysisResult,
+  MissionSimulationReport,
+  SimulationConstraintDetail,
+  SimulationTimelineEvent
+} from "@/lib/explorer/types";
 
-type InspectorTab = "overview" | "approach" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
+type InspectorTab = "overview" | "approach" | "simulation" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
 
 export function RightInspector() {
   const {
@@ -166,6 +172,119 @@ export function RightInspector() {
   }, [selectedCandidate, activeTab, executeMissionAnalysis]);
 
   const missionAnalysis = apiResult ?? defaultBenchmarkAnalysis;
+
+  // M5 Interactive Mission Simulation & API Fetch State
+  const [batteryCapacityWh, setBatteryCapacityWh] = useState<number>(2500);
+  const [safeSocReservePct, setSafeSocReservePct] = useState<number>(20);
+  const [isSimConfigOpen, setIsSimConfigOpen] = useState<boolean>(false);
+  const [loadingSimulation, setLoadingSimulation] = useState<boolean>(false);
+  const [simApiResult, setSimApiResult] = useState<MissionSimulationReport | null>(null);
+  const [simDataSourceMode, setSimDataSourceMode] = useState<string>("REFERENCE_BENCHMARK_PRESET");
+  const [simApiError, setSimApiError] = useState<string | null>(null);
+
+  const defaultBenchmarkSimulation = useMemo(() => {
+    if (!selectedCandidate) return BENCHMARK_MISSION_SIMULATION["CANDIDATE_SHACKLETON_PEAK_A"];
+    return (
+      BENCHMARK_MISSION_SIMULATION[selectedCandidate.id] ??
+      BENCHMARK_MISSION_SIMULATION["CANDIDATE_SHACKLETON_PEAK_A"]
+    );
+  }, [selectedCandidate]);
+
+  const executeMissionSimulation = useCallback(async () => {
+    if (!selectedCandidate) return;
+    setLoadingSimulation(true);
+    setSimApiError(null);
+    try {
+      const payload = {
+        scenario_id: `SCENARIO_${selectedCandidate.id}_SURFACE_OPS`,
+        scenario_name: `${selectedCandidate.name} Surface Operations`,
+        scenario_category: "BASELINE",
+        description: `Surface operational evaluation for ${selectedCandidate.name}`,
+        landing_site: {
+          candidate_id: selectedCandidate.id,
+          candidate_name: selectedCandidate.name,
+          coordinates: {
+            latitude_deg: selectedCandidate.latitudeDeg,
+            longitude_deg: selectedCandidate.longitudeDeg,
+            elevation_m: selectedCandidate.terrainStats?.elevationMeanM ?? 0.0,
+            frame: "MOON_ME"
+          }
+        },
+        rover_profile_id: "ROVER_VIPER_CLASS",
+        science_objectives: [
+          {
+            objective_id: "OBJ_01_PRIMARY_SAMPLING",
+            name: "Primary Volatiles Trench Sampling",
+            target_coordinates: {
+              latitude_deg: selectedCandidate.latitudeDeg + 0.005,
+              longitude_deg: selectedCandidate.longitudeDeg + 0.005,
+              elevation_m: selectedCandidate.terrainStats?.elevationMeanM ?? 0.0,
+              frame: "MOON_ME"
+            },
+            planned_dwell_duration_sec: 3600.0,
+            required_instruments: ["NIRVSS", "NSS"],
+            instrument_power_w: 35.0,
+            is_mandatory: true
+          }
+        ],
+        timeline_config: {
+          start_epoch_utc: "2026-11-13T00:00:00Z",
+          max_duration_hours: 48.0,
+          activity_time_step_sec: 60.0
+        },
+        resource_constraints: {
+          initial_battery_wh: batteryCapacityWh,
+          min_safe_battery_soc: safeSocReservePct / 100.0,
+          require_return_contingency: true
+        },
+        solar_config: {
+          model_type: "UNMODELLED",
+          panel_area_m2: 1.2,
+          panel_efficiency: 0.28,
+          dust_degradation_factor: 0.90
+        },
+        provenance: {
+          author: "Aurora Explorer",
+          created_at_utc: "2026-11-13T00:00:00Z",
+          algorithm_version: "AURORA-M5-ENGINE-V1.0.0",
+          configuration_digest: ""
+        }
+      };
+
+      const res = await fetch("/api/missions/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const getRes = await fetch(`/api/missions/simulate?candidateId=${selectedCandidate.id}`);
+        if (getRes.ok) {
+          const getData = await getRes.json();
+          setSimApiResult(getData.result);
+          setSimDataSourceMode(getData.data_source_mode ?? "REFERENCE_BENCHMARK_PRESET");
+        } else {
+          setSimApiError(`Simulator returned status ${res.status}`);
+        }
+      } else {
+        const data = await res.json();
+        setSimApiResult(data.result);
+        setSimDataSourceMode(data.data_source_mode ?? "LIVE_EMPIRICAL_SIMULATION");
+      }
+    } catch (err) {
+      setSimApiError(err instanceof Error ? err.message : "Failed to run simulation");
+    } finally {
+      setLoadingSimulation(false);
+    }
+  }, [selectedCandidate, batteryCapacityWh, safeSocReservePct]);
+
+  useEffect(() => {
+    if (selectedCandidate && activeTab === "simulation") {
+      executeMissionSimulation();
+    }
+  }, [selectedCandidate, activeTab, executeMissionSimulation]);
+
+  const missionSimulation = simApiResult ?? defaultBenchmarkSimulation;
 
   const isCompared = useMemo(() => {
     if (!selectedCandidate) return false;
@@ -355,6 +474,7 @@ export function RightInspector() {
             {[
               { id: "overview", label: "Overview" },
               { id: "approach", label: "Approach (M4)" },
+              { id: "simulation", label: "Simulation (M5)" },
               { id: "terrain", label: "Terrain" },
               { id: "illumination", label: "Sun & PSR" },
               { id: "mobility", label: "Traverse" },
@@ -747,6 +867,357 @@ export function RightInspector() {
                     </span>
                     <ul className="list-disc list-inside space-y-0.5 text-slate-400 font-sans">
                       {missionAnalysis.provenance.uncertaintiesAndLimitations.map((lim, idx) => (
+                        <li key={idx}>{lim}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SIMULATION TAB (M5) */}
+            {activeTab === "simulation" && (
+              <div className="space-y-4">
+                {/* Feasibility & Mode Banner */}
+                <div className="flex items-center justify-between border-b border-cyan-950/80 pb-2 text-[11px]">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        simDataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
+                          ? "bg-emerald-400 animate-pulse"
+                          : "bg-cyan-400"
+                      }`}
+                    />
+                    <span className="font-semibold text-slate-200">
+                      {simDataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
+                        ? "LIVE SIMULATOR (PYTHON)"
+                        : "REFERENCE BENCHMARK PRESET"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsSimConfigOpen((v) => !v)}
+                    className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                  >
+                    {isSimConfigOpen ? "Hide Config" : "Configure Scenario"}
+                  </button>
+                </div>
+
+                {simApiError && (
+                  <div className="p-2 rounded bg-rose-950/40 border border-rose-500/40 text-rose-300 text-[10px]">
+                    {simApiError}
+                  </div>
+                )}
+
+                {/* Scenario Configuration Accordion */}
+                {isSimConfigOpen && (
+                  <div className="p-3 rounded-lg border border-cyan-700/50 bg-slate-900/70 space-y-3">
+                    <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                      <span>Scenario & Rover Parameters</span>
+                      <span className="text-[10px] font-normal text-slate-400">Customizable</span>
+                    </div>
+
+                    <div className="space-y-2 text-[11px]">
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Battery Capacity:</span>
+                          <span className="font-mono text-cyan-300">{batteryCapacityWh} Wh</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="1000"
+                          max="5000"
+                          step="250"
+                          value={batteryCapacityWh}
+                          onChange={(e) => setBatteryCapacityWh(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Safe SoC Reserve Floor:</span>
+                          <span className="font-mono text-cyan-300">{safeSocReservePct}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="10"
+                          max="40"
+                          step="5"
+                          value={safeSocReservePct}
+                          onChange={(e) => setSafeSocReservePct(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={executeMissionSimulation}
+                          disabled={loadingSimulation}
+                          className="w-full py-1.5 px-3 rounded bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 text-white font-semibold text-xs tracking-wider uppercase transition flex items-center justify-center gap-2"
+                        >
+                          {loadingSimulation ? (
+                            <>
+                              <span className="h-3 w-3 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                              Running Simulation...
+                            </>
+                          ) : (
+                            "Re-run Surface Simulation"
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Feasibility Hero Tile */}
+                <div
+                  className={`rounded-lg border p-3 ${
+                    missionSimulation.feasibilityStatus === "FEASIBLE"
+                      ? "border-emerald-500/50 bg-emerald-950/20"
+                      : missionSimulation.feasibilityStatus === "MARGINAL"
+                        ? "border-amber-500/50 bg-amber-950/20"
+                        : "border-rose-500/50 bg-rose-950/20"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] uppercase font-mono text-slate-400">
+                        {missionSimulation.scenarioCategory} SCENARIO
+                      </span>
+                      <h4 className="text-sm font-bold text-white tracking-wide">
+                        {missionSimulation.scenarioName}
+                      </h4>
+                    </div>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-bold ${
+                        missionSimulation.feasibilityStatus === "FEASIBLE"
+                          ? "bg-emerald-950 text-emerald-300 border border-emerald-500/60"
+                          : missionSimulation.feasibilityStatus === "MARGINAL"
+                            ? "bg-amber-950 text-amber-300 border border-amber-500/60"
+                            : "bg-rose-950 text-rose-300 border border-rose-500/60"
+                      }`}
+                    >
+                      {missionSimulation.feasibilityStatus}
+                    </span>
+                  </div>
+
+                  {missionSimulation.feasibilityReasons.length > 0 && (
+                    <div className="mt-2 text-[11px] text-slate-300 border-t border-slate-800/80 pt-2 space-y-1">
+                      {missionSimulation.feasibilityReasons.map((reason: string, idx: number) => (
+                        <div key={idx} className="flex items-start gap-1.5">
+                          <span className="text-cyan-400">›</span>
+                          <span>{reason}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Resource Budget Metrics */}
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-cyan-400 mb-2">
+                    Surface Resource Budget (M5.2)
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="p-2.5 rounded bg-slate-900/60 border border-slate-800">
+                      <div className="text-slate-400 text-[10px] uppercase">Total Consumed</div>
+                      <div className="text-sm font-bold text-white font-mono mt-0.5">
+                        {missionSimulation.resourceBudget.totalConsumedWh.toFixed(1)} Wh
+                      </div>
+                      <div className="text-[9px] text-slate-500">
+                        Initial: {missionSimulation.resourceBudget.initialBatteryWh} Wh
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-slate-900/60 border border-slate-800">
+                      <div className="text-slate-400 text-[10px] uppercase">Final Battery SoC</div>
+                      <div className="text-sm font-bold text-cyan-300 font-mono mt-0.5">
+                        {(missionSimulation.resourceBudget.finalSoc * 100).toFixed(1)}%
+                      </div>
+                      <div className="w-full bg-slate-800 rounded-full h-1.5 mt-1 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            missionSimulation.resourceBudget.isBatteryReserveCompliant
+                              ? "bg-emerald-400"
+                              : "bg-rose-500"
+                          }`}
+                          style={{
+                            width: `${Math.min(100, Math.max(0, missionSimulation.resourceBudget.finalSoc * 100))}%`
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-slate-900/60 border border-slate-800">
+                      <div className="text-slate-400 text-[10px] uppercase">Locomotion Work</div>
+                      <div className="text-xs font-semibold text-slate-200 font-mono mt-0.5">
+                        {missionSimulation.resourceBudget.locomotionEnergyWh.toFixed(1)} Wh
+                      </div>
+                      <div className="text-[9px] text-slate-500">Wheeled terrain work</div>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-slate-900/60 border border-slate-800">
+                      <div className="text-slate-400 text-[10px] uppercase">Hotel & Science</div>
+                      <div className="text-xs font-semibold text-slate-200 font-mono mt-0.5">
+                        {(
+                          missionSimulation.resourceBudget.hotelEnergyWh +
+                          missionSimulation.resourceBudget.scienceEnergyWh
+                        ).toFixed(1)}{" "}
+                        Wh
+                      </div>
+                      <div className="text-[9px] text-slate-500">
+                        Hotel: {missionSimulation.resourceBudget.hotelEnergyWh.toFixed(0)}W | Sci:{" "}
+                        {missionSimulation.resourceBudget.scienceEnergyWh.toFixed(0)}W
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Safety Checks Row */}
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                    <div
+                      className={`p-2 rounded border flex items-center justify-between ${
+                        missionSimulation.resourceBudget.isBatteryReserveCompliant
+                          ? "bg-emerald-950/20 border-emerald-900/40 text-emerald-300"
+                          : "bg-rose-950/20 border-rose-900/40 text-rose-300"
+                      }`}
+                    >
+                      <span>Reserve Compliance:</span>
+                      <span className="font-bold">
+                        {missionSimulation.resourceBudget.isBatteryReserveCompliant ? "SAFE" : "DEFICIT"}
+                      </span>
+                    </div>
+
+                    <div
+                      className={`p-2 rounded border flex items-center justify-between ${
+                        missionSimulation.resourceBudget.returnContingencyViable
+                          ? "bg-emerald-950/20 border-emerald-900/40 text-emerald-300"
+                          : "bg-rose-950/20 border-rose-900/40 text-rose-300"
+                      }`}
+                    >
+                      <span>Return Contingency:</span>
+                      <span className="font-bold">
+                        {missionSimulation.resourceBudget.returnContingencyViable ? "VIABLE" : "UNVIABLE"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Timeline Events Breakdown */}
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                    <span>Timeline Progression (M5.3)</span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      {missionSimulation.timeline.length} Events
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    {missionSimulation.timeline.map((evt: SimulationTimelineEvent) => (
+                      <div
+                        key={evt.eventId}
+                        className="p-2 rounded bg-slate-950/70 border border-slate-800 text-[10px] space-y-1"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-200">{evt.name}</span>
+                          <span className="font-mono text-cyan-300">
+                            {(evt.durationSeconds / 3600).toFixed(2)}h
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-slate-400 font-mono">
+                          <span>
+                            SoC: {(evt.startSoc * 100).toFixed(0)}% → {(evt.endSoc * 100).toFixed(0)}%
+                          </span>
+                          <span>{evt.energyConsumedWh.toFixed(1)} Wh</span>
+                        </div>
+                        {evt.notes && (
+                          <div className="text-[9px] text-slate-400 font-sans border-t border-slate-900 pt-1">
+                            {evt.notes}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Evaluated Constraints Checklist */}
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                    <span>Constraint Verifications (M5.4)</span>
+                    <span className="text-[10px] font-mono text-emerald-300">
+                      {missionSimulation.constraints.filter((c) => c.status === "SATISFIED").length} /{" "}
+                      {missionSimulation.constraints.length} SATISFIED
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    {missionSimulation.constraints.map((c: SimulationConstraintDetail) => (
+                      <div
+                        key={c.constraintId}
+                        className={`p-2 rounded border text-[10px] space-y-1 ${
+                          c.status === "SATISFIED"
+                            ? "bg-emerald-950/20 border-emerald-900/40 text-slate-200"
+                            : c.status === "VIOLATED"
+                              ? "bg-rose-950/20 border-rose-900/40 text-rose-200"
+                              : "bg-slate-950/40 border-slate-800 text-slate-300"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-white">{c.name}</span>
+                          <span
+                            className={`font-mono px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              c.status === "SATISFIED"
+                                ? "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
+                                : c.status === "VIOLATED"
+                                  ? "bg-rose-950 text-rose-300 border border-rose-500/40"
+                                  : "bg-slate-900 text-slate-400 border border-slate-700"
+                            }`}
+                          >
+                            {c.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-slate-400 font-mono">
+                          <span>
+                            Obs: {typeof c.observedValue === "number" ? c.observedValue.toFixed(2) : String(c.observedValue)}{" "}
+                            {c.unit}
+                          </span>
+                          <span>
+                            Limit: {typeof c.thresholdValue === "number" ? c.thresholdValue.toFixed(2) : String(c.thresholdValue)}{" "}
+                            {c.unit}
+                          </span>
+                        </div>
+                        <p className="text-[9px] text-slate-400 font-sans border-t border-slate-800/60 pt-1">
+                          {c.explanation}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Provenance & Limitations */}
+                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2 text-[10px]">
+                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
+                    M5 Provenance & Integrity
+                  </div>
+                  <div className="space-y-1 text-slate-300 font-mono">
+                    <div>
+                      <span className="text-slate-500">Simulation ID:</span> {missionSimulation.simulationId}
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Scenario ID:</span> {missionSimulation.scenarioId}
+                    </div>
+                    <div>
+                      <span className="text-slate-500">SHA-256 Digest:</span>
+                      <div className="text-cyan-400 break-all">{missionSimulation.provenance.sha256Digest}</div>
+                    </div>
+                  </div>
+                  <div className="border-t border-slate-800 pt-2 mt-2">
+                    <span className="text-slate-500 uppercase font-semibold block mb-1">
+                      Declared Uncertainties & Limitations:
+                    </span>
+                    <ul className="list-disc list-inside space-y-0.5 text-slate-400 font-sans">
+                      {missionSimulation.provenance.uncertaintiesAndLimitations.map((lim: string, idx: number) => (
                         <li key={idx}>{lim}</li>
                       ))}
                     </ul>
