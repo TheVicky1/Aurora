@@ -9,13 +9,14 @@ import { LeftPanel } from "@/components/explorer/LeftPanel";
 import { LunarEnvironment } from "@/components/explorer/LunarEnvironment";
 import { RightInspector } from "@/components/explorer/RightInspector";
 import { ExplorerProvider } from "@/lib/explorer/context";
+import styles from "./explorer.module.css";
 
 function ExplorerInner() {
   const [guidedWizardOpen, setGuidedWizardOpen] = useState<boolean>(false);
   const [comparisonModalOpen, setComparisonModalOpen] = useState<boolean>(false);
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans text-slate-100 select-none">
+    <div className={styles.root}>
       {/* Top Header */}
       <Header
         onOpenGuidedWizard={() => setGuidedWizardOpen(true)}
@@ -23,7 +24,7 @@ function ExplorerInner() {
       />
 
       {/* Main 3D WebGL / Canvas Viewport */}
-      <main className="absolute inset-0 pt-14 pb-12">
+      <main className={styles.viewport}>
         <LunarEnvironment />
       </main>
 

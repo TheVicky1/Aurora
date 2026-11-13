@@ -1,0 +1,41 @@
+.root {
+  --explorer-canvas: #05070b;
+  --explorer-foreground: #f4f6fa;
+  --explorer-secondary: #b8c2d0;
+  --explorer-muted: #8492a5;
+  --explorer-accent: #7bc9f4;
+  --explorer-border: rgb(255 255 255 / 12%);
+
+  position: relative;
+  inline-size: 100%;
+  block-size: 100vh;
+  block-size: 100dvh;
+  overflow: auto;
+  background-color: var(--explorer-canvas);
+  color: var(--explorer-foreground);
+}
+
+.viewport {
+  position: relative;
+  block-size: min(100vw, 80vh);
+  block-size: min(100%, 100vw, 80dvh);
+  min-block-size: 1px;
+  border-block: 1px solid var(--explorer-border);
+}
+
+/* The renderer measures its own container before it inserts the canvas. */
+.viewport > div {
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.viewport > div > canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+}
