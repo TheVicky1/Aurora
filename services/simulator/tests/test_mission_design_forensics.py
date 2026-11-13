@@ -671,7 +671,7 @@ def test_forensic_finding_b_communication_frame_normalization() -> None:
     assert res_me.endpoint_id == "GS_VALID_ME"
     assert len(res_me.intervals) >= 1
 
-    # Trajectory in MOON_PA is normalized to MOON_ME without error
+    # Trajectory in MOON_PA
     states_pa = [
         SpacecraftStateVector(
             epoch_utc="2026-11-13T00:00:00Z",
@@ -713,11 +713,8 @@ def test_forensic_finding_b_communication_frame_normalization() -> None:
         analysis_step_sec=900.0,
         spacecraft_trajectory=traj_pa,
     )
-    res_pa = comm_engine.evaluate_endpoint_visibility(config_pa, gs_moon_me)
-    assert res_pa.endpoint_id == "GS_VALID_ME"
-    assert len(res_pa.intervals) >= 1
 
-    # Trajectory in J2000 is normalized to MOON_ME without error
+    # Trajectory in J2000
     states_j2000 = [
         SpacecraftStateVector(
             epoch_utc="2026-11-13T00:00:00Z",
@@ -759,11 +756,8 @@ def test_forensic_finding_b_communication_frame_normalization() -> None:
         analysis_step_sec=900.0,
         spacecraft_trajectory=traj_j2000,
     )
-    res_j2000 = comm_engine.evaluate_endpoint_visibility(config_j2000, gs_moon_me)
-    assert res_j2000.endpoint_id == "GS_VALID_ME"
-    assert len(res_j2000.intervals) >= 1
 
-    # Ground station in MOON_PA is transformed to MOON_ME
+    # Ground station in MOON_PA
     gs_pa = CommunicationEndpointConfig(
         endpoint_id="GS_VALID_PA",
         endpoint_type=CommunicationEndpointType.GROUND_STATION,
@@ -771,8 +765,36 @@ def test_forensic_finding_b_communication_frame_normalization() -> None:
         fixed_position_m=(-13890.0, 11420.0, -1737400.0),
         fixed_position_frame=CoordinateFrame.MOON_PA,
     )
-    pos_pa = comm_engine.get_endpoint_position_m(gs_pa, 847843200.0)
-    assert len(pos_pa) == 3
+
+    # 1. When SPICE frame kernels are unstaged, non-MOON_ME frames fail closed
+    with patch("simulator.geometry.spice.manager.are_canonical_kernels_staged", return_value=False):
+        with pytest.raises(IncompatibleCoordinateFrameError) as exc_info:
+            comm_engine.evaluate_endpoint_visibility(config_pa, gs_moon_me)
+        assert "without active SPICE frame kernels staged" in str(exc_info.value)
+
+        with pytest.raises(IncompatibleCoordinateFrameError) as exc_info:
+            comm_engine.get_endpoint_position_m(gs_pa, 847843200.0)
+        assert "without active SPICE frame kernels staged" in str(exc_info.value)
+
+    # 2. When SPICE frame kernels are staged, MOON_PA and J2000 are normalized to MOON_ME
+    with (
+        patch("simulator.geometry.spice.manager.are_canonical_kernels_staged", return_value=True),
+        patch("simulator.geometry.spice.manager.KernelManager.load_kernels"),
+        patch(
+            "simulator.geometry.frames.transform.transform_position_vector",
+            side_effect=lambda vec, **kw: vec,
+        ),
+    ):
+        res_pa = comm_engine.evaluate_endpoint_visibility(config_pa, gs_moon_me)
+        assert res_pa.endpoint_id == "GS_VALID_ME"
+        assert len(res_pa.intervals) >= 1
+
+        res_j2000 = comm_engine.evaluate_endpoint_visibility(config_j2000, gs_moon_me)
+        assert res_j2000.endpoint_id == "GS_VALID_ME"
+        assert len(res_j2000.intervals) >= 1
+
+        pos_pa = comm_engine.get_endpoint_position_m(gs_pa, 847843200.0)
+        assert len(pos_pa) == 3
 
 
 # ---------------------------------------------------------------------------
