@@ -165,7 +165,7 @@ function resolveLocalRef(outRoot, ref, fromRel) {
 // CSS url() token: must be a standalone function name. The lookbehind rejects identifier
 // characters and member access, so JavaScript such as `new URL(document.referrer)` or
 // `foo.url(x)` is not mistaken for a CSS reference.
-const CSS_URL = /(?<![\w$.\-])url\(\s*(?:"([^"]*)"|'([^']*)'|([^"')\s][^)\s]*))\s*\)/gi;
+const CSS_URL = /(?<![\w$.-])url\(\s*(?:"([^"]*)"|'([^']*)'|([^"')\s][^)\s]*))\s*\)/gi;
 
 function collectRefs(text, kind) {
   const refs = new Set();
