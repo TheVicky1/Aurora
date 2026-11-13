@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import MissionConfigurationPage from "@/app/page";
+import MissionConfigurationPage from "@/app/planner/page";
 
 const capabilities = {
   coordinate_validation: true,
@@ -58,3 +58,4 @@ describe("MissionConfigurationPage", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+

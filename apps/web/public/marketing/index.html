@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/public/aurora-symbol-transparent.svg" />
+  <title>Aurora</title>
+  <link rel="preload" as="image" href="/public/aurora-symbol-transparent.svg" type="image/svg+xml" />
+  <link rel="preload" as="image" href="/public/textures/lroc_global_4k.jpg" type="image/jpeg" />
+  <link rel="preload" as="image" href="/public/textures/ldem_global_relief.jpg" type="image/jpeg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Exo+2:wght@500;600;700&family=Inter:wght@400;500;900&family=Michroma&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    try {
+      const navigation = performance.getEntriesByType('navigation')[0];
+      const internalReferrer = document.referrer && new URL(document.referrer).origin === location.origin;
+      const internalReturn = navigation?.type === 'back_forward' ||
+        (navigation?.type === 'navigate' && internalReferrer && history.length > 1);
+      if (internalReturn && sessionStorage.getItem('aurora-loader-shown') === 'true') {
+        document.documentElement.dataset.auroraLoaderSeen = 'true';
+      }
+    } catch { /* The initial loader remains available when storage is restricted. */ }
+  </script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-hero-ready="false">
+  <header id="aurora-nav-header" class="aurora-nav-header" hidden>
+    <nav id="aurora-nav" class="aurora-nav" aria-label="Primary navigation">
+      <a
+          id="aurora-hero-brand"
+          class="aurora-hero-brand aurora-nav-brand" href="/"
+          aria-label="Aurora home"
+        >
+          <span class="aurora-nav-wordmark">
+          <img
+            id="aurora-hero-logo"
+            class="aurora-hero-logo"
+            src="/public/aurora-full-transparent.svg"
+            width="1442"
+            height="369"
+            alt="Aurora"
+          />
+          </span>
+        </a>
+      <button id="aurora-nav-toggle" class="aurora-nav-toggle" type="button" aria-expanded="false" aria-controls="aurora-nav-links" aria-label="Open navigation">Menu <span aria-hidden="true">+</span></button>
+      <ul id="aurora-nav-links" class="aurora-nav-links" hidden>
+        <li><a href="/about">About</a></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/contact">Contact Us</a></li>
+        <li>
+          <a href="/explorer" class="aurora-nav-explorer aurora-btn-technical" aria-label="Explorer">
+            <span class="aurora-btn-text-frame">
+              <span class="aurora-btn-text-reel">
+                <span class="aurora-btn-text-primary">Explorer</span>
+                <span class="aurora-btn-text-duplicate" aria-hidden="true">Explorer</span>
+              </span>
+            </span>
+            <span class="aurora-btn-divider" aria-hidden="true"></span>
+            <span class="aurora-btn-icon" aria-hidden="true">
+              <span class="aurora-btn-icon-reel">
+                <span class="aurora-btn-icon-primary">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+            </span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+  <div class="aurora-canvas">
+    <div class="aurora-galaxy-backdrop" aria-hidden="true"></div>
+    <div
+      id="aurora-loader"
+      class="aurora-loader"
+      data-state="playing"
+      role="img"
+      aria-label="Aurora official symbol reveal"
+    >
+      <div class="aurora-symbol-stage">
+        <svg
+          class="aurora-choreography-svg"
+          viewBox="0 0 484 369"
+          width="484"
+          height="369"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <!-- Restrained optical filters -->
+            <filter id="filter-soft-halo" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="5.5" result="blur" />
+            </filter>
+            <filter id="filter-cyan-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3.8" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="filter-mask-feather" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="7" />
+            </filter>
+
+            <!-- Gradients for star ignition, orbital highlight, metallic sheen, and amber warm highlight -->
+            <radialGradient id="grad-star-halo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+              <stop offset="38%" stop-color="#BDF8FF" stop-opacity="0.4" />
+              <stop offset="100%" stop-color="#05070B" stop-opacity="0" />
+            </radialGradient>
+
+            <linearGradient id="grad-orbital-highlight" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#1CE6FF" stop-opacity="0.12" />
+              <stop offset="55%" stop-color="#62F5FF" stop-opacity="0.88" />
+              <stop offset="92%" stop-color="#FFFFFF" stop-opacity="0.98" />
+              <stop offset="100%" stop-color="#62F5FF" stop-opacity="0" />
+            </linearGradient>
+
+            <linearGradient id="grad-metallic-sheen" x1="15%" y1="95%" x2="75%" y2="5%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+              <stop offset="46%" stop-color="#E6F9FF" stop-opacity="0.24" />
+              <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.4" />
+              <stop offset="58%" stop-color="#E6F9FF" stop-opacity="0.2" />
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+            </linearGradient>
+
+            <radialGradient id="grad-amber-highlight" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFB347" stop-opacity="0.6" />
+              <stop offset="48%" stop-color="#FF7B00" stop-opacity="0.24" />
+              <stop offset="100%" stop-color="#05070B" stop-opacity="0" />
+            </radialGradient>
+
+            <!-- 1. Exact clip for the 4-point star inside the A aperture (centroid 249.0, 147.8) -->
+            <clipPath id="clip-star-region">
+              <polygon points="249.0,114 281,147.8 249.0,181 217,147.8" />
+            </clipPath>
+
+            <!-- 2. Exact clip & progressive stroke mask for the cyan orbital sweep curve -->
+            <clipPath id="clip-orbital-ribbon">
+              <path
+                d="M 7 362 L 90 272 L 172 222 L 252 187 L 334 161 L 410 150 L 446 158 L 458 184 L 448 214 L 434 224 L 436 194 L 422 175 L 370 175 L 290 193 L 210 223 L 132 264 L 62 320 Z"
+              />
+            </clipPath>
+
+            <mask id="mask-orbital-progressive" maskUnits="userSpaceOnUse">
+              <rect width="484" height="369" fill="#000000" />
+              <path
+                class="anim-orbital-mask-stroke"
+                d="M 9 359 C 110 272, 210 208, 320 175 C 382 156, 438 156, 450 183 C 454 196, 446 210, 437 220"
+                fill="none"
+                stroke="#FFFFFF"
+                stroke-width="46"
+                stroke-linecap="round"
+                pathLength="1000"
+              />
+            </mask>
+
+            <!-- 3A. Directional stroke mask revealing the metallic letter A along its actual legs -->
+            <clipPath id="clip-letter-a-only">
+              <path
+                d="M 6 362 L 238 6 L 262 6 L 483 360 L 384 306 L 249 82 L 214 148 L 222 184 L 110 268 Z"
+              />
+            </clipPath>
+
+            <mask id="mask-letter-a-progressive" maskUnits="userSpaceOnUse">
+              <rect width="484" height="369" fill="#000000" />
+              <g filter="url(#filter-mask-feather)">
+                <path
+                  class="anim-letter-a-mask"
+                  d="M 128 246 L 249.0 8 L 470 354"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  stroke-width="118"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  pathLength="1000"
+                />
+                <path
+                  class="anim-letter-a-mask"
+                  d="M 148 232 L 9 359"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  stroke-width="110"
+                  stroke-linecap="round"
+                  pathLength="1000"
+                />
+              </g>
+            </mask>
+
+            <!-- 3B. Progressive mask for the lunar surface dome and amber beacon spire at the bottom -->
+            <clipPath id="clip-lunar-amber-region">
+              <path d="M 22 362 Q 124 270 238 268 L 240 204 L 260 204 L 262 268 Q 380 272 482 362 Z" />
+            </clipPath>
+
+            <mask id="mask-lunar-amber-progressive" maskUnits="userSpaceOnUse">
+              <rect width="484" height="369" fill="#000000" />
+              <g filter="url(#filter-mask-feather)">
+                <path
+                  class="anim-lunar-amber-mask"
+                  d="M 249.5 204 L 249.5 304 M 26 358 Q 249.5 268 478 358"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  stroke-width="104"
+                  stroke-linecap="round"
+                  pathLength="1000"
+                />
+              </g>
+            </mask>
+          </defs>
+
+          <!-- ================================================================
+               STAGE 3A LAYER: Metallic Letter A (1.0s – 1.8s directional reveal)
+               Preserves exact original metallic gradients, shape & proportions
+               ================================================================ -->
+          <g
+            class="layer-letter-a"
+            clip-path="url(#clip-letter-a-only)"
+            mask="url(#mask-letter-a-progressive)"
+          >
+            <image
+              href="/public/aurora-symbol-transparent.svg"
+              width="484"
+              height="369"
+              preserveAspectRatio="xMidYMid meet"
+            />
+            <rect
+              class="anim-metallic-sheen"
+              x="-80"
+              y="-40"
+              width="640"
+              height="450"
+              fill="url(#grad-metallic-sheen)"
+              style="mix-blend-mode: screen;"
+            />
+          </g>
+
+          <!-- ================================================================
+               STAGE 3B LAYER: Lunar Surface & Amber Marker (1.1s – 1.8s)
+               ================================================================ -->
+          <g
+            class="layer-lunar-amber"
+            clip-path="url(#clip-lunar-amber-region)"
+            mask="url(#mask-lunar-amber-progressive)"
+          >
+            <image
+              href="/public/aurora-symbol-transparent.svg"
+              width="484"
+              height="369"
+              preserveAspectRatio="xMidYMid meet"
+            />
+          </g>
+
+          <!-- Subtle warm highlight on the amber beacon & spire (249.5, 290) -->
+          <g class="anim-amber-glow" pointer-events="none">
+            <ellipse
+              cx="250"
+              cy="290"
+              rx="42"
+              ry="18"
+              fill="url(#grad-amber-highlight)"
+              filter="url(#filter-soft-halo)"
+            />
+            <line
+              x1="249.5"
+              y1="290"
+              x2="249.5"
+              y2="208"
+              stroke="#FFB84D"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              opacity="0.72"
+              filter="url(#filter-cyan-glow)"
+            />
+          </g>
+
+          <!-- ================================================================
+               STAGE 2 LAYER: Cyan Orbital Sweep (0.5s – 1.3s)
+               Follows the exact logo orbital curve from (9,359) to (437,220)
+               ================================================================ -->
+          <g
+            class="layer-orbital-sweep"
+            clip-path="url(#clip-orbital-ribbon)"
+            mask="url(#mask-orbital-progressive)"
+          >
+            <image
+              href="/public/aurora-symbol-transparent.svg"
+              width="484"
+              height="369"
+              preserveAspectRatio="xMidYMid meet"
+            />
+          </g>
+
+          <!-- Luminous cyan highlight traveling along the exact orbital curve -->
+          <path
+            class="anim-orbital-highlight-trace"
+            d="M 9 359 C 110 272, 210 208, 320 175 C 382 156, 438 156, 450 183 C 454 196, 446 210, 437 220"
+            fill="none"
+            stroke="url(#grad-orbital-highlight)"
+            stroke-width="6.5"
+            stroke-linecap="round"
+            filter="url(#filter-cyan-glow)"
+            pathLength="1000"
+          />
+
+          <!-- ================================================================
+               STAGE 1 & STAGE 4 LAYER: The Four-Point Star (0.0s – 0.5s & 1.85s glint)
+               Exact star position in viewBox coordinates: centroid (249.0, 147.8)
+               ================================================================ -->
+          <g class="layer-star-artwork" clip-path="url(#clip-star-region)">
+            <image
+              href="/public/aurora-symbol-transparent.svg"
+              width="484"
+              height="369"
+              preserveAspectRatio="xMidYMid meet"
+            />
+          </g>
+
+          <g class="anim-star-ignition">
+            <circle class="star-halo" cx="249.0" cy="147.8" r="24" fill="url(#grad-star-halo)" />
+            <path
+              class="star-glint-rays"
+              d="M 249.0 118.8 Q 249.0 147.8 277.0 147.8 Q 249.0 147.8 249.0 176.8 Q 249.0 147.8 221.0 147.8 Q 249.0 147.8 249.0 118.8 Z"
+              fill="#FFFFFF"
+              opacity="0.88"
+            />
+            <circle class="star-core-point" cx="249.0" cy="147.8" r="2.4" fill="#FFFFFF" />
+          </g>
+
+          <!-- ================================================================
+               STAGE 4 LAYER: Complete Unmodified Official Symbol Lockup (1.75s – 2.5s)
+               Guarantees 100% pixel-identical composite fidelity during hold
+               ================================================================ -->
+          <image
+            id="aurora-symbol-img"
+            class="layer-complete-symbol"
+            href="/public/aurora-symbol-transparent.svg"
+            width="484"
+            height="369"
+            preserveAspectRatio="xMidYMid meet"
+          />
+        </svg>
+      </div>
+    </div>
+
+    <main
+      id="hero-scroll-track"
+      class="hero-scroll-track"
+      aria-label="Aurora cinematic lunar experience"
+    >
+      <div
+        id="hero-sticky-stage"
+        class="hero-sticky-stage"
+        data-hero-phase="phase-01-deep-space"
+      >
+
+
+        <canvas
+          id="aurora-lunar-gl-canvas"
+          class="aurora-lunar-gl-canvas"
+          aria-label="Interactive 3D Moon visualization"
+        ></canvas>
+
+        <div
+          id="aurora-lunar-fallback"
+          class="aurora-lunar-fallback"
+          hidden
+          aria-hidden="true"
+        >
+          <img
+            class="aurora-lunar-fallback-img"
+            src="/public/textures/lroc_global_4k.jpg"
+            alt=""
+          />
+        </div>
+
+        <div
+          id="hero-tagline-overlay"
+          class="hero-tagline-overlay"
+          style="visibility: hidden; opacity: 0;"
+        >
+          <h1 class="hero-tagline">
+            <span id="hero-tagline-line-1" class="hero-tagline-line">Discover Your</span>
+            <span id="hero-tagline-line-2" class="hero-tagline-line hero-tagline-line-secondary">Lunar Ground</span>
+          </h1>
+          <div class="hero-entry">
+            <a href="/explorer" class="aurora-entry-button aurora-btn-technical" data-product-entry aria-label="Enter the Explorer">
+              <span class="aurora-btn-text-frame">
+                <span class="aurora-btn-text-reel">
+                  <span class="aurora-btn-text-primary">Enter the Explorer</span>
+                  <span class="aurora-btn-text-duplicate" aria-hidden="true">Enter the Explorer</span>
+                </span>
+              </span>
+              <span class="aurora-btn-divider" aria-hidden="true"></span>
+              <span class="aurora-btn-icon" aria-hidden="true">
+                <span class="aurora-btn-icon-reel">
+                  <span class="aurora-btn-icon-primary">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                      <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                  <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                      <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                </span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ======================================================================
+         SECTION 02: OUR MISSION — PREMIUM MINIMALIST DESIGN (EXOSAT-INSPIRED)
+         Pure #000000 background, centered composition, generous negative space
+         ====================================================================== -->
+    <section id="our-mission" class="aurora-mission-section" aria-labelledby="mission-headline">
+      <div class="aurora-atmosphere-field aurora-atmosphere-field--mission" aria-hidden="true"></div>
+      <div class="mission-inner-container aurora-atmosphere-content">
+        <!-- Section badge / label -->
+        <div class="mission-badge" aria-label="Our Mission">
+          <span class="mission-badge-dot" aria-hidden="true">●</span>
+          <span class="mission-badge-text">[ OUR MISSION ]</span>
+        </div>
+
+        <!-- Main headline -->
+        <h2 id="mission-headline" class="mission-headline">
+          THERE’S MORE TO THE MOON<br class="mission-desktop-break" /> THAN MEETS THE EYE.
+        </h2>
+
+        <!-- Visual centerpiece: Modern lunar lander standing on the lunar surface -->
+        <div class="mission-centerpiece" aria-hidden="true">
+          <img
+            class="mission-lander-img"
+            src="/public/images/mission-lander-transparent.svg"
+            alt="Aurora lunar exploration lander standing on the lunar surface"
+            width="1600"
+            height="901"
+            loading="eager"
+            decoding="async"
+          />
+        </div>
+
+        <div class="mission-body mission-chapters" aria-label="Mission chapters">
+          <details class="mission-chapter is-active" open>
+            <summary id="mission-step-01" aria-expanded="true" aria-controls="mission-desc-01"><span class="chapter-number">01</span><span class="chapter-title">BEYOND THE SURFACE</span><span class="chapter-arrow" aria-hidden="true">↗</span></summary>
+            <div class="chapter-description" id="mission-desc-01" role="region" aria-labelledby="mission-step-01"><p>A potential landing site needs to be assessed beyond its appearance. Its suitability depends on how the surrounding environment aligns with the mission objectives and conditions needed to carry it out successfully.</p></div>
+          </details>
+          <details class="mission-chapter" open>
+            <summary id="mission-step-02" aria-expanded="false" aria-controls="mission-desc-02"><span class="chapter-number">02</span><span class="chapter-title">UNDERSTAND THE LANDSCAPE</span><span class="chapter-arrow" aria-hidden="true">↗</span></summary>
+            <div class="chapter-description" id="mission-desc-02" role="region" aria-labelledby="mission-step-02"><p>We bring key lunar conditions into one place. Explore a selected location, track how these conditions change across your mission timeline, and understand how different environmental factors come together to shape what that site can support.</p></div>
+          </details>
+          <details class="mission-chapter" open>
+            <summary id="mission-step-03" aria-expanded="false" aria-controls="mission-desc-03"><span class="chapter-number">03</span><span class="chapter-title">FIND YOUR GROUND</span><span class="chapter-arrow" aria-hidden="true">↗</span></summary>
+            <div class="chapter-description" id="mission-desc-03" role="region" aria-labelledby="mission-step-03"><p>Select candidate locations, choose a mission profile and set your landing date and mission duration. AURORA compares each site against your priorities and explains the results, helping you understand the trade-offs behind each one.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Our Vision — observation becomes understanding through one comparison. -->
+    <section id="our-vision" class="aurora-vision-section aurora-atmosphere-host" aria-labelledby="vision-headline">
+      <div class="aurora-atmosphere-field aurora-atmosphere-field--vision" aria-hidden="true"></div>
+      <div class="vision-editorial aurora-atmosphere-content">
+        <div class="vision-intro">
+          <h2 id="vision-headline" class="vision-title"><span>The Moon is full of possibilities.</span> <span>Understanding them changes everything.</span></h2>
+          <p class="sr-only">Every lunar location tells a different story—of terrain, light, shadow, visibility, and the conditions that shape exploration.</p>
+        </div>
+        <figure class="vision-comparison-figure">
+          <div class="vision-view-labels" aria-hidden="true"><span>01 / OBSERVE</span><span>02 / UNDERSTAND</span></div>
+          <div class="vision-comparison" id="vision-comparison" style="--vision-split: 50%">
+            <picture>
+              <source srcset="/public/images/aurora-moon-transparent.svg" type="image/svg+xml" />
+              <img class="vision-terrain" src="/public/images/aurora-moon-transparent.svg" alt="Cratered lunar landscape with low-angle light, deep shadows, and a transparent horizon" width="1774" height="887" loading="lazy" decoding="async" />
+            </picture>
+            <div class="vision-interpretation" aria-hidden="true">
+              <svg class="vision-environment" viewBox="0 0 1774 887" preserveAspectRatio="xMidYMid slice" fill="none">
+                <defs>
+                  <pattern id="vision-investigation" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+                    <path d="M0 0V16" stroke="#cbe5f2" stroke-width="1.3" opacity=".55" />
+                  </pattern>
+                </defs>
+                <!-- Editorial tracings: terrain contours, shadow interpretations, further investigation areas. -->
+                <path d="M575 516C579 424 676 385 810 392C938 399 1014 465 967 540C910 627 719 648 621 587Z" fill="#7b9ab7" fill-opacity=".30" stroke="#b2d6ea" stroke-width="1.8" stroke-opacity=".80" />
+                <path d="M968 421C950 337 1049 299 1189 316C1344 334 1498 403 1509 467C1521 537 1341 562 1192 524C1075 495 990 476 968 421Z" stroke="#cbe5f2" stroke-width="1.8" stroke-opacity=".88" />
+                <path d="M1002 420C997 362 1077 334 1193 349C1325 367 1448 414 1464 460C1477 503 1353 524 1225 496C1109 471 1020 462 1002 420Z" stroke="#cbe5f2" stroke-width="1.6" stroke-opacity=".72" />
+                <path d="M1035 420C1047 385 1107 374 1198 387C1302 402 1389 437 1413 463C1367 485 1289 476 1231 463C1142 444 1071 448 1035 420Z" stroke="#cbe5f2" stroke-width="1.4" stroke-opacity=".60" />
+                <path d="M523 826C533 683 713 627 940 676C1146 719 1316 875 1302 887H579Z" fill="url(#vision-investigation)" stroke="#cbe5f2" stroke-width="1.8" stroke-opacity=".75" />
+                <path d="M1437 558C1540 542 1659 620 1687 727M1406 581C1508 577 1601 641 1637 738M1384 609C1467 612 1552 663 1587 752" stroke="#cbe5f2" stroke-width="1.6" stroke-opacity=".70" />
+              </svg>
+            </div>
+            <div class="vision-boundary" aria-hidden="true"><span>↔</span></div>
+            <input id="vision-reveal" class="vision-reveal" type="range" min="0" max="100" step="1" value="50" aria-label="Reveal illustrative environmental view" aria-valuetext="50% illustrative environmental view" aria-describedby="vision-comparison-help vision-concept-note" />
+          </div>
+          <figcaption class="vision-comparison-caption">
+            <p id="vision-comparison-help" class="vision-drag-hint">Drag to reveal <span aria-hidden="true">↔</span> <span class="vision-keyboard-hint">or use arrow keys</span></p>
+            <div class="vision-meta-bar">
+              <span id="vision-concept-note" class="vision-concept-note">ILLUSTRATIVE ENVIRONMENTAL VIEW</span>
+              <div class="vision-legend" aria-label="Visual indicators">
+                <span class="vision-legend-item vision-legend-item--contour"><span class="vision-legend-swatch" aria-hidden="true"></span>TERRAIN CONTOURS</span>
+                <span class="vision-legend-item vision-legend-item--shadow"><span class="vision-legend-swatch" aria-hidden="true"></span>SHADOW INTERPRETATION</span>
+                <span class="vision-legend-item vision-legend-item--investigation"><span class="vision-legend-swatch" aria-hidden="true"></span>FURTHER INVESTIGATION</span>
+              </div>
+            </div>
+            <p class="sr-only">Conceptual interpretation—not measured conditions or mission guidance. Project-supplied lunar imagery.</p>
+          </figcaption>
+        </figure>
+        <!-- Refinement 07: Section label centered directly above the 3-panel showcase -->
+        <div class="vision-showcase-header">
+          <p class="vision-eyebrow"><span class="vision-eyebrow-dot" aria-hidden="true">●</span>[ OUR VISION ]</p>
+        </div>
+        <!-- Exosat-Inspired Vision Showcase: 3 Cinematic Image Panels with Precision Hover-Reveal Animation -->
+        <div class="vision-showcase" role="region" aria-label="Aurora Vision Story: Understand, Analyze, Explore">
+          <article class="vision-panel" tabindex="0" data-panel="01" aria-labelledby="vision-panel-eyebrow-01 vision-panel-title-01" aria-describedby="vision-panel-desc-01">
+            <div class="vision-panel-media">
+              <picture>
+                <source srcset="/public/images/vision-panel-01-terrain.webp" type="image/webp" />
+                <img class="vision-panel-img vision-panel-img--01" src="/public/images/vision-panel-01-terrain.jpg" alt="Rugged gray lunar mountains and large foreground impact crater under high-contrast solar illumination" width="819" height="1024" loading="lazy" decoding="async" />
+              </picture>
+            </div>
+            <div class="vision-panel-overlay" aria-hidden="true"></div>
+            <div class="vision-panel-content">
+              <span id="vision-panel-eyebrow-01" class="vision-panel-eyebrow">01 / UNDERSTAND</span>
+              <h3 id="vision-panel-title-01" class="vision-panel-title">See Beyond the Surface.</h3>
+              <p id="vision-panel-desc-01" class="vision-panel-description">Understand the Moon's complex terrain, from rugged crater rims to the landscapes that shape landing decisions.</p>
+            </div>
+          </article>
+
+          <article class="vision-panel" tabindex="0" data-panel="02" aria-labelledby="vision-panel-eyebrow-02 vision-panel-title-02" aria-describedby="vision-panel-desc-02">
+            <div class="vision-panel-media">
+              <picture>
+                <source srcset="/public/images/vision-panel-02-conditions.webp" type="image/webp" />
+                <img class="vision-panel-img vision-panel-img--02" src="/public/images/vision-panel-02-conditions.jpg" alt="Earth suspended in deep space receiving subtle communication waves from a lunar ridge dish antenna" width="768" height="1024" loading="lazy" decoding="async" />
+              </picture>
+            </div>
+            <div class="vision-panel-overlay" aria-hidden="true"></div>
+            <div class="vision-panel-content">
+              <span id="vision-panel-eyebrow-02" class="vision-panel-eyebrow">02 / ANALYZE</span>
+              <h3 id="vision-panel-title-02" class="vision-panel-title">Understand What Matters.</h3>
+              <p id="vision-panel-desc-02" class="vision-panel-description">Explore how sunlight, Earth visibility, and communication conditions influence potential lunar landing sites.</p>
+            </div>
+          </article>
+
+          <article class="vision-panel" tabindex="0" data-panel="03" aria-labelledby="vision-panel-eyebrow-03 vision-panel-title-03" aria-describedby="vision-panel-desc-03">
+            <div class="vision-panel-media">
+              <picture>
+                <source srcset="/public/images/vision-panel-03-explore.webp" type="image/webp" />
+                <img class="vision-panel-img vision-panel-img--03" src="/public/images/vision-panel-03-explore.jpg" alt="Detailed realistic lunar lander on rugged terrain with gold foil and landing gear under cinematic solar illumination" width="819" height="1024" loading="lazy" decoding="async" />
+              </picture>
+            </div>
+            <div class="vision-panel-overlay" aria-hidden="true"></div>
+            <div class="vision-panel-content">
+              <span id="vision-panel-eyebrow-03" class="vision-panel-eyebrow">03 / EXPLORE</span>
+              <h3 id="vision-panel-title-03" class="vision-panel-title">From Possibility to Decision.</h3>
+              <p id="vision-panel-desc-03" class="vision-panel-description">Compare potential landing sites, examine trade-offs, and explore the Moon with greater clarity.</p>
+            </div>
+          </article>
+        </div>
+
+        <p class="sr-only">Our vision is to make lunar exploration more informed, more accessible, and more transparent—so every mission can begin with a clearer understanding of the ground ahead.</p>
+      </div>
+    </section>
+
+    <!-- Section: FAQ — Mission Control Index (A Little More Clarity) -->
+    <section id="faq" class="aurora-faq-section aurora-atmosphere-host" aria-labelledby="faq-headline">
+      <div class="aurora-atmosphere-field aurora-atmosphere-field--faq" aria-hidden="true"></div>
+      <div class="faq-container aurora-atmosphere-content">
+        <div class="faq-header">
+          <div class="faq-header-meta">
+            <span class="faq-eyebrow">AURORA / KNOWLEDGE INDEX</span>
+            <span class="faq-index-counter" aria-hidden="true">INDEX [ 01 — 07 ]</span>
+          </div>
+          <h2 id="faq-headline" class="faq-title">A Little More Clarity.</h2>
+          <p class="faq-support">Some questions are worth exploring before the Moon.</p>
+        </div>
+
+        <div class="faq-index" role="region" aria-labelledby="faq-headline">
+          <div class="faq-category-items">
+            <!-- Item 01 -->
+            <div class="faq-item" data-faq-index="01">
+              <button
+                type="button"
+                class="faq-trigger"
+                id="faq-trigger-01"
+                aria-expanded="false"
+                aria-controls="faq-panel-01"
+              >
+                <span class="faq-number" aria-hidden="true">01</span>
+                <span class="faq-question">Who is AURORA designed for?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg class="faq-icon-svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path class="faq-icon-h" d="M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    <path class="faq-icon-v" d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="faq-panel-01"
+                class="faq-panel"
+                role="region"
+                aria-labelledby="faq-trigger-01"
+                hidden
+              >
+                <div class="faq-answer-inner">
+                  <p class="faq-answer">AURORA is designed for mission planners, researchers, students and anyone curious about lunar exploration. Its visualisations and accessible explanations make lunar site evaluation easier to understand, regardless of technical background.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item 02 -->
+            <div class="faq-item" data-faq-index="02">
+              <button
+                type="button"
+                class="faq-trigger"
+                id="faq-trigger-02"
+                aria-expanded="false"
+                aria-controls="faq-panel-02"
+              >
+                <span class="faq-number" aria-hidden="true">02</span>
+                <span class="faq-question">How is AURORA different from existing lunar maps and visualisation tools?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg class="faq-icon-svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path class="faq-icon-h" d="M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    <path class="faq-icon-v" d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="faq-panel-02"
+                class="faq-panel"
+                role="region"
+                aria-labelledby="faq-trigger-02"
+                hidden
+              >
+                <div class="faq-answer-inner">
+                  <p class="faq-answer">Traditional lunar maps help you explore the Moon's surface. AURORA goes further by combining environmental analysis with mission-specific evaluation, assessing locations according to what your particular mission requires.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item 03 -->
+            <div class="faq-item" data-faq-index="03">
+              <button
+                type="button"
+                class="faq-trigger"
+                id="faq-trigger-03"
+                aria-expanded="false"
+                aria-controls="faq-panel-03"
+              >
+                <span class="faq-number" aria-hidden="true">03</span>
+                <span class="faq-question">Why is choosing a lunar landing site challenging?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg class="faq-icon-svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path class="faq-icon-h" d="M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    <path class="faq-icon-v" d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="faq-panel-03"
+                class="faq-panel"
+                role="region"
+                aria-labelledby="faq-trigger-03"
+                hidden
+              >
+                <div class="faq-answer-inner">
+                  <p class="faq-answer">A location that looks ideal from space may reveal very different conditions up close. Sunlight, darkness, terrain and visibility to Earth can all influence mission operations, and what works for one mission may not work for another.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item 04 -->
+            <div class="faq-item" data-faq-index="04">
+              <button
+                type="button"
+                class="faq-trigger"
+                id="faq-trigger-04"
+                aria-expanded="false"
+                aria-controls="faq-panel-04"
+              >
+                <span class="faq-number" aria-hidden="true">04</span>
+                <span class="faq-question">Can I select my own landing locations?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg class="faq-icon-svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path class="faq-icon-h" d="M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    <path class="faq-icon-v" d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="faq-panel-04"
+                class="faq-panel"
+                role="region"
+                aria-labelledby="faq-trigger-04"
+                hidden
+              >
+                <div class="faq-answer-inner">
+                  <p class="faq-answer">Yes. AURORA offers a curated selection of notable lunar locations, alongside the option to enter custom coordinates and explore other areas of the Moon.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item 05 -->
+            <div class="faq-item" data-faq-index="05">
+              <button
+                type="button"
+                class="faq-trigger"
+                id="faq-trigger-05"
+                aria-expanded="false"
+                aria-controls="faq-panel-05"
+              >
+                <span class="faq-number" aria-hidden="true">05</span>
+                <span class="faq-question">Does AURORA allow me to change my mission priorities?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg class="faq-icon-svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path class="faq-icon-h" d="M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    <path class="faq-icon-v" d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="faq-panel-05"
+                class="faq-panel"
+                role="region"
+                aria-labelledby="faq-trigger-05"
+                hidden
+              >
+                <div class="faq-answer-inner">
+                  <p class="faq-answer">Yes. AURORA provides predefined mission profiles as starting points, allowing you to adjust the importance of relevant environmental factors according to your mission's objectives.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item 06 -->
+            <div class="faq-item" data-faq-index="06">
+              <button
+                type="button"
+                class="faq-trigger"
+                id="faq-trigger-06"
+                aria-expanded="false"
+                aria-controls="faq-panel-06"
+              >
+                <span class="faq-number" aria-hidden="true">06</span>
+                <span class="faq-question">Why does the same location receive different scores for different missions?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg class="faq-icon-svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path class="faq-icon-h" d="M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    <path class="faq-icon-v" d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="faq-panel-06"
+                class="faq-panel"
+                role="region"
+                aria-labelledby="faq-trigger-06"
+                hidden
+              >
+                <div class="faq-answer-inner">
+                  <p class="faq-answer">Different missions prioritise different conditions. A solar-powered lander may favour sustained sunlight, while a shadow-region explorer may seek permanently dark terrain. AURORA adjusts its evaluation priorities accordingly.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item 07 -->
+            <div class="faq-item" data-faq-index="07">
+              <button
+                type="button"
+                class="faq-trigger"
+                id="faq-trigger-07"
+                aria-expanded="false"
+                aria-controls="faq-panel-07"
+              >
+                <span class="faq-number" aria-hidden="true">07</span>
+                <span class="faq-question">What does the Mission Compatibility Score mean?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg class="faq-icon-svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+                    <path class="faq-icon-h" d="M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    <path class="faq-icon-v" d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="faq-panel-07"
+                class="faq-panel"
+                role="region"
+                aria-labelledby="faq-trigger-07"
+                hidden
+              >
+                <div class="faq-answer-inner">
+                  <p class="faq-answer">It indicates how closely a location aligns with your selected mission's priorities, based on weighted environmental assessments. It is a decision-support measure, not a prediction of landing success.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="lunar-halo" class="lunar-halo" aria-labelledby="lunar-halo-heading">
+      <div class="lunar-halo-atmosphere" aria-hidden="true">
+        <svg class="lunar-halo-limb" viewBox="0 0 1600 720" fill="none" focusable="false">
+          <defs>
+            <clipPath id="halo-surface-clip"><path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520V740H-60Z" /></clipPath>
+            <linearGradient id="halo-surface-fade" x1="800" y1="85" x2="800" y2="350" gradientUnits="userSpaceOnUse"><stop stop-color="white" stop-opacity=".65" /><stop offset=".24" stop-color="white" stop-opacity=".25" /><stop offset=".74" stop-color="white" stop-opacity=".025" /><stop offset="1" stop-color="white" stop-opacity="0" /></linearGradient>
+            <mask id="halo-surface-mask"><path fill="url(#halo-surface-fade)" d="M0 0h1600v720H0z" /></mask>
+            <linearGradient id="halo-limb-light" x1="80" y1="0" x2="1520" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#8999a5" stop-opacity="0" /><stop offset=".2" stop-color="#b4bec6" stop-opacity=".12" /><stop offset=".46" stop-color="#e4e8eb" stop-opacity=".65" /><stop offset=".66" stop-color="#c6d1d9" stop-opacity=".25" /><stop offset="1" stop-color="#8999a5" stop-opacity="0" /></linearGradient>
+          </defs>
+          <image href="/public/textures/lroc_global_4k.jpg" x="-60" y="86" width="1720" height="690" preserveAspectRatio="xMidYMid slice" clip-path="url(#halo-surface-clip)" mask="url(#halo-surface-mask)" opacity=".5" />
+          <path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520" stroke="url(#halo-limb-light)" stroke-width="1.25" />
+        </svg>
+      </div>
+      <div class="lunar-halo-content">
+        <h2 id="lunar-halo-heading">The Moon Is Yours to Explore.</h2>
+        <a href="/explorer" class="aurora-entry-button aurora-btn-technical" data-product-entry aria-label="Enter the Explorer">
+          <span class="aurora-btn-text-frame">
+            <span class="aurora-btn-text-reel">
+              <span class="aurora-btn-text-primary">Enter the Explorer</span>
+              <span class="aurora-btn-text-duplicate" aria-hidden="true">Enter the Explorer</span>
+            </span>
+          </span>
+          <span class="aurora-btn-divider" aria-hidden="true"></span>
+          <span class="aurora-btn-icon" aria-hidden="true">
+            <span class="aurora-btn-icon-reel">
+              <span class="aurora-btn-icon-primary">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                  <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                  <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+            </span>
+          </span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 06: CINEMATIC TYPOGRAPHIC FOOTER (KENZOIL-INSPIRED)
+         Oversized monumental AURORA signature, seamless galaxy transition
+         ====================================================================== -->
+    <footer id="aurora-footer" class="aurora-footer" role="contentinfo" aria-label="Aurora">
+      <div class="aurora-footer-utility">
+        <div class="aurora-footer-utility-inner">
+          <a
+            href="/privacy-policy"
+            class="aurora-footer-policy-btn"
+            id="aurora-footer-privacy-btn"
+            aria-label="Privacy Policy"
+          >Privacy Policy</a>
+          <p class="aurora-footer-copy">© 2026 AURORA · Lunar Exploration &amp; Mission Planning</p>
+        </div>
+      </div>
+      <div class="aurora-footer-content">
+        <p class="aurora-footer-wordmark" aria-label="AURORA">AURORA</p>
+      </div>
+    </footer>
+
+    <button
+      type="button"
+      id="replay-loader-btn"
+      class="replay-loader-btn"
+      hidden
+      aria-label="Replay logo animation"
+    >
+      Replay
+    </button>
+  </div>
+
+  <script type="module" src="/loader.js"></script>
+  <script type="module" src="/navigation.js"></script>
+  <script type="module" src="/moon-scene.js"></script>
+  <script>
+    // Vision Showcase interaction: touch toggle, keyboard activation, and focus management
+    (() => {
+      const panels = Array.from(document.querySelectorAll('.vision-panel'));
+      if (!panels.length) return;
+
+      const setActivePanel = (target) => {
+        panels.forEach((p) => {
+          if (p === target) {
+            p.classList.toggle('is-active');
+          } else {
+            p.classList.remove('is-active');
+          }
+        });
+      };
+
+      panels.forEach((panel) => {
+        panel.addEventListener('click', () => {
+          setActivePanel(panel);
+        });
+
+        panel.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setActivePanel(panel);
+          } else if (e.key === 'Escape') {
+            panel.classList.remove('is-active');
+          }
+        });
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (!e.target.closest('.vision-panel')) {
+          panels.forEach((p) => p.classList.remove('is-active'));
+        }
+      });
+    })();
+
+    // Our Mission Steps: hover-to-reveal on desktop, tap on mobile, keyboard navigation
+    (() => {
+      const container = document.querySelector('.mission-chapters');
+      if (!container) return;
+      const chapters = Array.from(container.querySelectorAll('.mission-chapter'));
+      if (!chapters.length) return;
+
+      const setActiveChapter = (targetIndex, shouldFocus = false) => {
+        if (targetIndex < 0 || targetIndex >= chapters.length) return;
+
+        chapters.forEach((chapter, index) => {
+          const isActive = index === targetIndex;
+          chapter.classList.toggle('is-active', isActive);
+          chapter.open = true;
+
+          const summary = chapter.querySelector('summary');
+          if (summary) {
+            summary.setAttribute('aria-expanded', String(isActive));
+            if (shouldFocus && isActive) {
+              summary.focus();
+            }
+          }
+        });
+      };
+
+      chapters.forEach((chapter, index) => {
+        const summary = chapter.querySelector('summary');
+        if (!summary) return;
+
+        // Hover-to-reveal on desktop
+        chapter.addEventListener('pointerenter', (e) => {
+          if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+            setActiveChapter(index);
+          }
+        });
+
+        // Click / tap activation (mobile and accessibility)
+        summary.addEventListener('click', (e) => {
+          e.preventDefault();
+          setActiveChapter(index);
+        });
+
+        // Keyboard accessibility
+        summary.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setActiveChapter(index);
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            const nextIndex = (index + 1) % chapters.length;
+            setActiveChapter(nextIndex, true);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prevIndex = (index - 1 + chapters.length) % chapters.length;
+            setActiveChapter(prevIndex, true);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            setActiveChapter(0, true);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            setActiveChapter(chapters.length - 1, true);
+          }
+        });
+      });
+
+      // Default state: Step 01 active
+      setActiveChapter(0);
+    })();
+
+    // FAQ Accordion interaction: single-expansion, smooth disclosure, keyboard and touch
+    (() => {
+      const items = Array.from(document.querySelectorAll('.faq-item'));
+      if (!items.length) return;
+
+      const setItemOpen = (item, open) => {
+        const trigger = item.querySelector('.faq-trigger');
+        const panel = item.querySelector('.faq-panel');
+        if (!trigger || !panel) return;
+
+        if (open) {
+          items.forEach((other) => {
+            if (other !== item && other.classList.contains('is-open')) {
+              setItemOpen(other, false);
+            }
+          });
+
+          item.classList.add('is-open');
+          trigger.setAttribute('aria-expanded', 'true');
+          panel.removeAttribute('hidden');
+        } else {
+          item.classList.remove('is-open');
+          trigger.setAttribute('aria-expanded', 'false');
+          panel.setAttribute('hidden', '');
+        }
+      };
+
+      items.forEach((item, index) => {
+        const trigger = item.querySelector('.faq-trigger');
+        if (!trigger) return;
+
+        trigger.addEventListener('click', () => {
+          const isOpen = trigger.getAttribute('aria-expanded') === 'true';
+          setItemOpen(item, !isOpen);
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            const next = items[(index + 1) % items.length]?.querySelector('.faq-trigger');
+            if (next) next.focus();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prev = items[(index - 1 + items.length) % items.length]?.querySelector('.faq-trigger');
+            if (prev) prev.focus();
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            const first = items[0]?.querySelector('.faq-trigger');
+            if (first) first.focus();
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            const last = items[items.length - 1]?.querySelector('.faq-trigger');
+            if (last) last.focus();
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

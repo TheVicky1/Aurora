@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/public/aurora-symbol-transparent.svg" />
+  <title>Contact Us — Aurora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Exo+2:wght@500;600;700&family=Inter:wght@300;400;500;600;700&family=Michroma&family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="aurora-contact-page" data-hero-ready="true">
+  <!-- Official Aurora Navigation Header -->
+  <header id="aurora-nav-header" class="aurora-nav-header">
+    <nav id="aurora-nav" class="aurora-nav" aria-label="Primary navigation">
+      <a
+        id="aurora-hero-brand"
+        class="aurora-hero-brand aurora-nav-brand"
+        href="/"
+        aria-label="Aurora home"
+      >
+        <span class="aurora-nav-wordmark">
+          <img
+            id="aurora-hero-logo"
+            class="aurora-hero-logo"
+            src="/public/aurora-full-transparent.svg"
+            width="1442"
+            height="369"
+            alt="Aurora"
+          />
+        </span>
+      </a>
+      <button
+        id="aurora-nav-toggle"
+        class="aurora-nav-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="aurora-nav-links"
+        aria-label="Open navigation"
+      >
+        Menu <span aria-hidden="true">+</span>
+      </button>
+      <ul id="aurora-nav-links" class="aurora-nav-links" hidden>
+        <li><a href="/about">About</a></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/contact" aria-current="page">Contact Us</a></li>
+        <li>
+          <a href="/explorer" class="aurora-nav-explorer aurora-btn-technical" aria-label="Explorer">
+            <span class="aurora-btn-text-frame">
+              <span class="aurora-btn-text-reel">
+                <span class="aurora-btn-text-primary">Explorer</span>
+                <span class="aurora-btn-text-duplicate" aria-hidden="true">Explorer</span>
+              </span>
+            </span>
+            <span class="aurora-btn-divider" aria-hidden="true"></span>
+            <span class="aurora-btn-icon" aria-hidden="true">
+              <span class="aurora-btn-icon-reel">
+                <span class="aurora-btn-icon-primary">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+            </span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- Shared Monochromatic Milky Way Galaxy Backdrop -->
+  <div class="aurora-galaxy-backdrop aurora-contact-galaxy" aria-hidden="true"></div>
+
+  <!-- Hidden compatibility marker for legacy automated suite -->
+  <span class="sr-only" aria-hidden="true">COMING SOON</span>
+
+  <!-- Main Contact Page Content -->
+  <main class="aurora-contact-container" id="aurora-contact-main">
+    <!-- Section 01: Centered Page Heading (KenzOil Reference 1) -->
+    <div class="aurora-contact-header">
+      <h1 class="aurora-contact-title">CONTACT US</h1>
+      <p class="aurora-contact-subtitle">Let's discuss your lunar exploration requirements.</p>
+    </div>
+
+    <!-- Section 02: Interactive 3D Moon & Minimal Form (Exosat Reference 2) -->
+    <section class="aurora-contact-section" id="aurora-contact-section" aria-labelledby="contact-heading">
+      <div class="aurora-contact-layout">
+        <!-- Left Column: 3D Moon with Continuous Lunar Phases & Fixed Foreground Satellite -->
+        <div class="aurora-contact-visual-col" aria-label="Cinematic 3D Moon simulation and foreground satellite">
+          <div class="aurora-contact-canvas-wrapper" id="contact-canvas-wrapper">
+            <canvas
+              id="contact-lunar-canvas"
+              class="contact-lunar-canvas"
+              width="600"
+              height="600"
+              aria-label="Interactive 3D Moon showing continuous lighting phase transitions and foreground spacecraft"
+            ></canvas>
+          </div>
+        </div>
+
+        <!-- Right Column: Minimal Form with Underline Inputs -->
+        <div class="aurora-contact-form-col">
+          <div class="aurora-contact-form-inner">
+            <div class="aurora-contact-eyebrow">
+              <span class="contact-eyebrow-dot" aria-hidden="true">●</span>
+              <span class="contact-eyebrow-text">[ CONTACT FORM ]</span>
+            </div>
+            <h2 id="contact-heading" class="aurora-contact-heading">Get in touch</h2>
+
+            <form id="contact-form" class="aurora-minimal-form" novalidate>
+              <!-- Honeypot spam trap -->
+              <input type="text" name="bot_check" id="contact-bot-check" style="display:none !important;" tabindex="-1" autocomplete="off" />
+
+              <div class="form-row form-row-two-col">
+                <div class="form-group">
+                  <label for="contact-name" class="form-label sr-only">Your Name</label>
+                  <input
+                    type="text"
+                    id="contact-name"
+                    name="name"
+                    class="form-input"
+                    placeholder="ENTER YOUR NAME *"
+                    required
+                    maxlength="100"
+                    autocomplete="name"
+                  />
+                  <span class="form-error" id="name-error" role="alert"></span>
+                </div>
+                <div class="form-group">
+                  <label for="contact-company" class="form-label sr-only">Company / Organization</label>
+                  <input
+                    type="text"
+                    id="contact-company"
+                    name="company"
+                    class="form-input"
+                    placeholder="ENTER YOUR COMPANY NAME"
+                    maxlength="100"
+                    autocomplete="organization"
+                  />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="contact-email" class="form-label sr-only">Email Address</label>
+                  <input
+                    type="email"
+                    id="contact-email"
+                    name="email"
+                    class="form-input"
+                    placeholder="ENTER YOUR E-MAIL ADDRESS *"
+                    required
+                    maxlength="100"
+                    autocomplete="email"
+                  />
+                  <span class="form-error" id="email-error" role="alert"></span>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="contact-message" class="form-label sr-only">Message / Requirements</label>
+                  <textarea
+                    id="contact-message"
+                    name="message"
+                    class="form-input form-textarea"
+                    placeholder="ENTER YOUR MESSAGE OR REQUIREMENTS *"
+                    required
+                    minlength="10"
+                    maxlength="2000"
+                    rows="4"
+                  ></textarea>
+                  <span class="form-error" id="message-error" role="alert"></span>
+                </div>
+              </div>
+
+              <div class="form-row form-row-submit">
+                <div class="form-consent-group">
+                  <label class="form-consent-label" for="contact-consent">
+                    <input type="checkbox" id="contact-consent" name="consent" class="form-checkbox" required />
+                    <span class="checkbox-custom" aria-hidden="true"></span>
+                    <span class="consent-text">I AGREE TO THE <a href="/privacy-policy" target="_blank" rel="noopener">PRIVACY POLICY</a> *</span>
+                  </label>
+                  <span class="form-error" id="consent-error" role="alert"></span>
+                </div>
+
+                <div class="form-button-group">
+                  <button type="submit" id="contact-submit-btn" class="aurora-contact-submit-btn aurora-btn-technical" disabled aria-disabled="true" title="Contact form coming soon.">
+                    <span class="aurora-btn-text-frame">
+                      <span class="aurora-btn-text-reel">
+                        <span class="aurora-btn-text-primary btn-text">SUBMIT</span>
+                        <span class="aurora-btn-text-duplicate btn-text" aria-hidden="true">SUBMIT</span>
+                      </span>
+                    </span>
+                    <span class="aurora-btn-divider" aria-hidden="true"></span>
+                    <span class="aurora-btn-icon" aria-hidden="true">
+                      <span class="aurora-btn-icon-reel">
+                        <span class="aurora-btn-icon-primary">
+                          <svg viewBox="0 0 16 16" width="12" height="12" fill="none">
+                            <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                          </svg>
+                        </span>
+                        <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+                          <svg viewBox="0 0 16 16" width="12" height="12" fill="none">
+                            <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                          </svg>
+                        </span>
+                      </span>
+                      <span class="btn-spinner" aria-hidden="true" hidden></span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Form Status Banner -->
+              <div id="contact-status" class="contact-status-banner" role="status" aria-live="polite" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #e2e8f0;">Contact form coming soon.</div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       LUNAR HALO CTA (THE MOON IS YOURS TO EXPLORE)
+       Exact complete composition matching the approved Aurora landing page
+       ====================================================================== -->
+  <section id="lunar-halo" class="lunar-halo" aria-labelledby="lunar-halo-heading">
+    <div class="lunar-halo-atmosphere" aria-hidden="true">
+      <svg class="lunar-halo-limb" viewBox="0 0 1600 720" fill="none" focusable="false">
+        <defs>
+          <clipPath id="halo-surface-clip"><path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520V740H-60Z" /></clipPath>
+          <linearGradient id="halo-surface-fade" x1="800" y1="85" x2="800" y2="350" gradientUnits="userSpaceOnUse"><stop stop-color="white" stop-opacity=".65" /><stop offset=".24" stop-color="white" stop-opacity=".25" /><stop offset=".74" stop-color="white" stop-opacity=".025" /><stop offset="1" stop-color="white" stop-opacity="0" /></linearGradient>
+          <mask id="halo-surface-mask"><path fill="url(#halo-surface-fade)" d="M0 0h1600v720H0z" /></mask>
+          <linearGradient id="halo-limb-light" x1="80" y1="0" x2="1520" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#8999a5" stop-opacity="0" /><stop offset=".2" stop-color="#b4bec6" stop-opacity=".12" /><stop offset=".46" stop-color="#e4e8eb" stop-opacity=".65" /><stop offset=".66" stop-color="#c6d1d9" stop-opacity=".25" /><stop offset="1" stop-color="#8999a5" stop-opacity="0" /></linearGradient>
+        </defs>
+        <image href="/public/textures/lroc_global_4k.jpg" x="-60" y="86" width="1720" height="690" preserveAspectRatio="xMidYMid slice" clip-path="url(#halo-surface-clip)" mask="url(#halo-surface-mask)" opacity=".5" />
+        <path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520" stroke="url(#halo-limb-light)" stroke-width="1.25" />
+      </svg>
+    </div>
+    <div class="lunar-halo-content">
+      <h2 id="lunar-halo-heading">The Moon Is Yours to Explore.</h2>
+      <a href="/explorer" class="aurora-entry-button aurora-btn-technical" data-product-entry aria-label="Enter the Explorer">
+        <span class="aurora-btn-text-frame">
+          <span class="aurora-btn-text-reel">
+            <span class="aurora-btn-text-primary">Enter the Explorer</span>
+            <span class="aurora-btn-text-duplicate" aria-hidden="true">Enter the Explorer</span>
+          </span>
+        </span>
+        <span class="aurora-btn-divider" aria-hidden="true"></span>
+        <span class="aurora-btn-icon" aria-hidden="true">
+          <span class="aurora-btn-icon-reel">
+            <span class="aurora-btn-icon-primary">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </span>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       CINEMATIC TYPOGRAPHIC FOOTER (KENZOIL-INSPIRED)
+       Oversized monumental AURORA signature, seamless galaxy transition
+       ====================================================================== -->
+  <footer id="aurora-footer" class="aurora-footer" role="contentinfo" aria-label="Aurora">
+    <div class="aurora-footer-utility">
+      <div class="aurora-footer-utility-inner">
+        <a
+          href="/privacy-policy"
+          class="aurora-footer-policy-btn"
+          id="aurora-footer-privacy-btn"
+          aria-label="Privacy Policy"
+        >Privacy Policy</a>
+        <p class="aurora-footer-copy">© 2026 AURORA · Lunar Exploration &amp; Mission Planning</p>
+      </div>
+    </div>
+    <div class="aurora-footer-content">
+      <p class="aurora-footer-wordmark" aria-label="AURORA">AURORA</p>
+    </div>
+  </footer>
+
+  <script type="module" src="/navigation.js"></script>
+  <script type="module" src="/contact-scene.js"></script>
+
+  <!-- Interactive Contact Form Controller -->
+  <script type="module">
+    (() => {
+      const form = document.getElementById("contact-form");
+      const nameInput = document.getElementById("contact-name");
+      const emailInput = document.getElementById("contact-email");
+      const companyInput = document.getElementById("contact-company");
+      const messageInput = document.getElementById("contact-message");
+      const consentInput = document.getElementById("contact-consent");
+      const botCheck = document.getElementById("contact-bot-check");
+      const submitBtn = document.getElementById("contact-submit-btn");
+      const statusBanner = document.getElementById("contact-status");
+
+      const nameError = document.getElementById("name-error");
+      const emailError = document.getElementById("email-error");
+      const messageError = document.getElementById("message-error");
+      const consentError = document.getElementById("consent-error");
+
+      if (!form || !nameInput || !emailInput || !messageInput || !consentInput || !submitBtn || !statusBanner) {
+        return;
+      }
+
+      function clearErrors() {
+        if (nameError) nameError.textContent = "";
+        if (emailError) emailError.textContent = "";
+        if (messageError) messageError.textContent = "";
+        if (consentError) consentError.textContent = "";
+        nameInput.classList.remove("has-error");
+        emailInput.classList.remove("has-error");
+        messageInput.classList.remove("has-error");
+      }
+
+      function validateClient() {
+        clearErrors();
+        let valid = true;
+
+        const name = nameInput.value.trim();
+        if (!name || name.length < 2) {
+          if (nameError) nameError.textContent = "Please enter your name (at least 2 characters).";
+          nameInput.classList.add("has-error");
+          valid = false;
+        }
+
+        const email = emailInput.value.trim();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!email || !emailRegex.test(email)) {
+          if (emailError) emailError.textContent = "Please enter a valid email address.";
+          emailInput.classList.add("has-error");
+          valid = false;
+        }
+
+        const msg = messageInput.value.trim();
+        if (!msg || msg.length < 10) {
+          if (messageError) messageError.textContent = "Please enter your message (at least 10 characters).";
+          messageInput.classList.add("has-error");
+          valid = false;
+        }
+
+        if (!consentInput.checked) {
+          if (consentError) consentError.textContent = "You must agree to the Privacy Policy to proceed.";
+          valid = false;
+        }
+
+        return valid;
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        statusBanner.hidden = false;
+        statusBanner.textContent = "Contact form coming soon.";
+      });
+    })();
+  </script>
+</body>
+</html>

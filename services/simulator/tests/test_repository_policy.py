@@ -325,3 +325,52 @@ def test_repository_policy_rejects_magic_byte_and_derived_payload_bypasses(
     issues = policy.violations(tmp_path, [path], 4096)
     assert len(issues) == 1
     assert issues[0].startswith(expected_prefix)
+
+
+def test_repository_policy_allows_web_public_assets_and_preserves_scientific_guards(
+    tmp_path: Path,
+) -> None:
+    policy = load_policy_module()
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+    jpeg_bytes = b"\xff\xd8\xff" + b"\x00" * 100
+    gzip_bytes = b"\x1f\x8b\x08" + b"\x00" * 100
+    geotiff_bytes = b"II*\x00\x08\x00\x00\x00"
+
+    # Legitimate web public assets: images, textures, pre-compressed bundles, 3D meshes (< 10 MiB)
+    write_file(tmp_path, "apps/web/public/marketing/logo.png", png_bytes)
+    write_file(tmp_path, "apps/web/public/marketing/photo.jpg", jpeg_bytes)
+    write_file(tmp_path, "apps/web/public/marketing/public/models/nasa_lro_mesh.bin.gz", gzip_bytes)
+    write_file(tmp_path, "apps/web/public/marketing/large_mesh.bin", b"x" * (2 * 1024 * 1024))
+
+    allowed_paths = [
+        "apps/web/public/marketing/logo.png",
+        "apps/web/public/marketing/photo.jpg",
+        "apps/web/public/marketing/public/models/nasa_lro_mesh.bin.gz",
+        "apps/web/public/marketing/large_mesh.bin",
+    ]
+    assert policy.violations(tmp_path, allowed_paths, 1_048_576) == []
+
+    # Unapproved archives under apps/web/public must still be rejected
+    write_file(tmp_path, "apps/web/public/unapproved.bin.gz", gzip_bytes)
+    assert policy.violations(tmp_path, ["apps/web/public/unapproved.bin.gz"], 1_048_576) == [
+        "prohibited compressed archive artifact: apps/web/public/unapproved.bin.gz"
+    ]
+
+    # Prohibited scientific data disguised inside apps/web/public must still fail
+    write_file(tmp_path, "apps/web/public/terrain.dem", b"synthetic")
+    write_file(tmp_path, "apps/web/public/elevation.tif", b"synthetic")
+    write_file(tmp_path, "apps/web/public/disguised.bin", geotiff_bytes)
+    write_file(tmp_path, "apps/web/public/huge.bin", b"x" * (11 * 1024 * 1024))
+
+    assert policy.violations(tmp_path, ["apps/web/public/terrain.dem"], 1_048_576) == [
+        "prohibited scientific binary format: apps/web/public/terrain.dem"
+    ]
+    assert policy.violations(tmp_path, ["apps/web/public/elevation.tif"], 1_048_576) == [
+        "prohibited scientific binary format: apps/web/public/elevation.tif"
+    ]
+    assert policy.violations(tmp_path, ["apps/web/public/disguised.bin"], 1_048_576) == [
+        "prohibited scientific binary magic header: apps/web/public/disguised.bin"
+    ]
+    assert policy.violations(tmp_path, ["apps/web/public/huge.bin"], 1_048_576) == [
+        f"file exceeds {policy.WEB_PUBLIC_MAX_BYTES} bytes: apps/web/public/huge.bin"
+    ]
