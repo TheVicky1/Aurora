@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/public/aurora-symbol-transparent.svg" />
+  <title>Pricing — Aurora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Exo+2:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Michroma&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="aurora-pricing-page" data-hero-ready="true">
+  <!-- Official Aurora Navigation Header -->
+  <header id="aurora-nav-header" class="aurora-nav-header">
+    <nav id="aurora-nav" class="aurora-nav" aria-label="Primary navigation">
+      <a
+        id="aurora-hero-brand"
+        class="aurora-hero-brand aurora-nav-brand"
+        href="/"
+        aria-label="Aurora home"
+      >
+        <span class="aurora-nav-wordmark">
+          <img
+            id="aurora-hero-logo"
+            class="aurora-hero-logo"
+            src="/public/aurora-full-transparent.svg"
+            width="1442"
+            height="369"
+            alt="Aurora"
+          />
+        </span>
+      </a>
+      <button
+        id="aurora-nav-toggle"
+        class="aurora-nav-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="aurora-nav-links"
+        aria-label="Open navigation"
+      >
+        Menu <span aria-hidden="true">+</span>
+      </button>
+      <ul id="aurora-nav-links" class="aurora-nav-links" hidden>
+        <li><a href="/about">About</a></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/contact">Contact Us</a></li>
+        <li>
+          <a href="/explorer" class="aurora-nav-explorer aurora-btn-technical" aria-label="Explorer">
+            <span class="aurora-btn-text-frame">
+              <span class="aurora-btn-text-reel">
+                <span class="aurora-btn-text-primary">Explorer</span>
+                <span class="aurora-btn-text-duplicate" aria-hidden="true">Explorer</span>
+              </span>
+            </span>
+            <span class="aurora-btn-divider" aria-hidden="true"></span>
+            <span class="aurora-btn-icon" aria-hidden="true">
+              <span class="aurora-btn-icon-reel">
+                <span class="aurora-btn-icon-primary">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+            </span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- Shared Monochromatic Milky Way Galaxy Backdrop -->
+  <div class="aurora-galaxy-backdrop aurora-pricing-galaxy" aria-hidden="true"></div>
+
+  <!-- Dedicated Pricing Hero & Multi-Column Plan Cards -->
+  <main class="aurora-pricing-container" id="aurora-pricing-main">
+    <div class="aurora-pricing-header">
+      <h1 class="aurora-pricing-title cinematic-display-heading">PRICING</h1>
+      <p class="aurora-pricing-subtitle">Explore the Moon at your scale.</p>
+    </div>
+
+    <div class="aurora-pricing-grid" role="list">
+      <!-- Card 01: Aurora Explorer -->
+      <article class="aurora-pricing-card aurora-card-explorer" role="listitem">
+        <div class="aurora-card-header">
+          <div class="aurora-card-plan-meta">
+            <h2 class="aurora-card-title">
+              <span class="aurora-plan-line">AURORA</span>
+              <span class="aurora-plan-line">EXPLORER</span>
+            </h2>
+            <span class="aurora-card-badge aurora-badge-available">Available to try.</span>
+          </div>
+          <div class="aurora-card-price-wrap">
+            <span class="aurora-card-price">$0</span>
+            <span class="aurora-card-period">/month</span>
+          </div>
+        </div>
+
+        <div class="aurora-card-body">
+          <p class="aurora-card-lead">Core platform features for individual exploration and initial site evaluation.</p>
+          <ul class="aurora-feature-list" aria-label="Aurora Explorer features">
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>3D lunar globe with curated sites</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Custom lunar coordinates</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Up to 3 landing sites</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Predefined lunar mission profiles</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Configure landing dates, times and durations</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Sun and Earth position visualisation</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Core environmental measurements</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Overall mission compatibility scores</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="aurora-card-footer">
+          <a href="/explorer" class="aurora-pricing-cta aurora-cta-explorer" aria-label="Explore for Free with Aurora Explorer">
+            Explore for Free <span class="aurora-cta-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </article>
+
+      <!-- Card 02: Aurora Labs -->
+      <article class="aurora-pricing-card aurora-card-labs" role="listitem">
+        <div class="aurora-card-header">
+          <div class="aurora-card-plan-meta">
+            <h2 class="aurora-card-title">
+              <span class="aurora-plan-line">AURORA</span>
+              <span class="aurora-plan-line">LABS</span>
+            </h2>
+            <span class="aurora-card-badge aurora-badge-locked">
+              <svg class="aurora-badge-lock-icon" viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true">
+                <path d="M3 4.5V3C3 1.9 3.9 1 5 1H7C8.1 1 9 1.9 9 3V4.5M2 4.5H10V10C10 10.6 9.6 11 9 11H3C2.4 11 2 10.6 2 10V4.5Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              Contact for access
+            </span>
+          </div>
+          <div class="aurora-card-price-wrap">
+            <span class="aurora-card-price">$199</span>
+            <span class="aurora-card-period">/month</span>
+          </div>
+        </div>
+
+        <div class="aurora-card-body">
+          <p class="aurora-card-intro">Everything in Explorer, plus:</p>
+          <ul class="aurora-feature-list" aria-label="Aurora Labs features">
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Up to 15 landing sites</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Detailed environmental metrics</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Track environmental conditions and scores over time</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Compare locations across dates and mission profiles</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Advanced terrain analysis</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Customise mission priorities and evaluation weights</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="aurora-card-footer">
+          <a href="mailto:teamsaurora@gmail.com" class="aurora-pricing-cta aurora-cta-contact" aria-label="Contact Us for Aurora Labs access">
+            Contact Us
+            <svg class="aurora-lock-icon" viewBox="0 0 14 14" width="14" height="14" fill="none" aria-hidden="true">
+              <path d="M3.5 5.5V3.75C3.5 2.5 4.5 1.5 5.75 1.5H8.25C9.5 1.5 10.5 2.5 10.5 3.75V5.5M2.5 5.5H11.5V11.5C11.5 12.1 11.0 12.5 10.5 12.5H3.5C2.9 12.5 2.5 12.1 2.5 11.5V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </a>
+        </div>
+      </article>
+
+      <!-- Card 03: Aurora Enterprise -->
+      <article class="aurora-pricing-card aurora-card-enterprise" role="listitem">
+        <div class="aurora-card-header">
+          <div class="aurora-card-plan-meta">
+            <h2 class="aurora-card-title">
+              <span class="aurora-plan-line">AURORA</span>
+              <span class="aurora-plan-line">ENTERPRISE</span>
+            </h2>
+            <span class="aurora-card-badge aurora-badge-locked">
+              <svg class="aurora-badge-lock-icon" viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true">
+                <path d="M3 4.5V3C3 1.9 3.9 1 5 1H7C8.1 1 9 1.9 9 3V4.5M2 4.5H10V10C10 10.6 9.6 11 9 11H3C2.4 11 2 10.6 2 10V4.5Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              Contact for access
+            </span>
+          </div>
+          <div class="aurora-card-price-wrap">
+            <span class="aurora-card-price">$1,999</span>
+            <span class="aurora-card-period">/month</span>
+          </div>
+        </div>
+
+        <div class="aurora-card-body">
+          <p class="aurora-card-intro">Everything in Labs, plus:</p>
+          <ul class="aurora-feature-list" aria-label="Aurora Enterprise features">
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>High-Resolution Lunar Mapping &amp; Imagery</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Advanced Terrain &amp; Landing-Hazard Assessment</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Time-Dependent Illumination &amp; Shadow Simulations</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Advanced Environmental Simulations</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Mission-Specific Power &amp; Energy Analysis</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Communication &amp; Relay Analysis</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Region-Wide Site Screening &amp; Batch Evaluation</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Custom Geospatial Data &amp; Mission Integration</span>
+            </li>
+            <li>
+              <svg class="aurora-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Model Validation, Uncertainty &amp; API Access</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="aurora-card-footer">
+          <a href="mailto:teamsaurora@gmail.com" class="aurora-pricing-cta aurora-cta-contact" aria-label="Contact Us for Aurora Enterprise access">
+            Contact Us
+            <svg class="aurora-lock-icon" viewBox="0 0 14 14" width="14" height="14" fill="none" aria-hidden="true">
+              <path d="M3.5 5.5V3.75C3.5 2.5 4.5 1.5 5.75 1.5H8.25C9.5 1.5 10.5 2.5 10.5 3.75V5.5M2.5 5.5H11.5V11.5C11.5 12.1 11.0 12.5 10.5 12.5H3.5C2.9 12.5 2.5 12.1 2.5 11.5V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </a>
+        </div>
+      </article>
+    </div>
+
+    <!-- ======================================================================
+         PLAN COMPARISON TABLE (COMPARE THE POSSIBILITIES)
+         Four-column semantic comparison across Explorer, Labs, and Enterprise
+         ====================================================================== -->
+    <section class="aurora-comparison-section" id="aurora-comparison-section" aria-labelledby="comparison-heading">
+      <div class="aurora-comparison-header">
+        <h2 id="comparison-heading" class="aurora-comparison-title">COMPARE THE POSSIBILITIES</h2>
+        <p class="aurora-comparison-subtitle">Find the right level of lunar exploration for your mission.</p>
+      </div>
+
+      <div class="aurora-comparison-table-wrapper" tabindex="0" role="region" aria-label="Plan comparison table">
+        <table class="aurora-comparison-table">
+          <caption class="sr-only">Detailed feature comparison between Aurora Explorer, Aurora Labs, and Aurora Enterprise plans</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="th-feature">Feature</th>
+              <th scope="col" class="th-plan th-explorer">
+                <span class="table-plan-name">Explorer</span>
+                <span class="table-plan-price-wrap">
+                  <span class="table-plan-price">$0</span>
+                  <span class="table-plan-period">/month</span>
+                </span>
+              </th>
+              <th scope="col" class="th-plan th-labs">
+                <span class="table-plan-name">Labs</span>
+                <span class="table-plan-price-wrap">
+                  <span class="table-plan-price">$199</span>
+                  <span class="table-plan-period">/month</span>
+                </span>
+              </th>
+              <th scope="col" class="th-plan th-enterprise">
+                <span class="table-plan-name">Enterprise</span>
+                <span class="table-plan-price-wrap">
+                  <span class="table-plan-price">$1,999</span>
+                  <span class="table-plan-period">/month</span>
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" class="td-feature">3D Lunar Exploration</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Included</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Included</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Included</span>
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="td-feature">Landing-Site Selection &amp; Comparison</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Up to 3 sites</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Up to 15 sites</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Region-wide screening</span>
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="td-feature">Mission Configuration</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Predefined profiles</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Custom priorities &amp; weights</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Custom mission integration</span>
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="td-feature">Environmental Intelligence</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Core measurements</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Detailed metrics</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Advanced simulations</span>
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="td-feature">Time-Based Mission Analysis</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Sun &amp; Earth positions</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Track and compare over time</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Advanced illumination simulations</span>
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="td-feature">Terrain &amp; Landing-Hazard Analysis</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-lock" title="Not available in Explorer">
+                  <svg class="aurora-table-lock-icon" viewBox="0 0 14 14" width="14" height="14" fill="none" aria-hidden="true">
+                    <path d="M3.5 5.5V3.75C3.5 2.5 4.5 1.5 5.75 1.5H8.25C9.5 1.5 10.5 2.5 10.5 3.75V5.5M2.5 5.5H11.5V11.5C11.5 12.1 11.0 12.5 10.5 12.5H3.5C2.9 12.5 2.5 12.1 2.5 11.5V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="sr-only">Not available in Explorer</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Advanced terrain analysis</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>High-resolution mapping &amp; hazard assessment</span>
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="td-feature">Mission Systems Analysis</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-lock" title="Not available in Explorer">
+                  <svg class="aurora-table-lock-icon" viewBox="0 0 14 14" width="14" height="14" fill="none" aria-hidden="true">
+                    <path d="M3.5 5.5V3.75C3.5 2.5 4.5 1.5 5.75 1.5H8.25C9.5 1.5 10.5 2.5 10.5 3.75V5.5M2.5 5.5H11.5V11.5C11.5 12.1 11.0 12.5 10.5 12.5H3.5C2.9 12.5 2.5 12.1 2.5 11.5V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="sr-only">Not available in Explorer</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-lock" title="Not available in Labs">
+                  <svg class="aurora-table-lock-icon" viewBox="0 0 14 14" width="14" height="14" fill="none" aria-hidden="true">
+                    <path d="M3.5 5.5V3.75C3.5 2.5 4.5 1.5 5.75 1.5H8.25C9.5 1.5 10.5 2.5 10.5 3.75V5.5M2.5 5.5H11.5V11.5C11.5 12.1 11.0 12.5 10.5 12.5H3.5C2.9 12.5 2.5 12.1 2.5 11.5V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="sr-only">Not available in Labs</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Power, energy &amp; communication analysis</span>
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="td-feature">Mission Reports &amp; Data Export</th>
+              <td class="td-plan td-explorer">
+                <span class="table-cell-lock" title="Not available in Explorer">
+                  <svg class="aurora-table-lock-icon" viewBox="0 0 14 14" width="14" height="14" fill="none" aria-hidden="true">
+                    <path d="M3.5 5.5V3.75C3.5 2.5 4.5 1.5 5.75 1.5H8.25C9.5 1.5 10.5 2.5 10.5 3.75V5.5M2.5 5.5H11.5V11.5C11.5 12.1 11.0 12.5 10.5 12.5H3.5C2.9 12.5 2.5 12.1 2.5 11.5V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="sr-only">Not available in Explorer</span>
+                </span>
+              </td>
+              <td class="td-plan td-labs">
+                <span class="table-cell-lock" title="Not available in Labs">
+                  <svg class="aurora-table-lock-icon" viewBox="0 0 14 14" width="14" height="14" fill="none" aria-hidden="true">
+                    <path d="M3.5 5.5V3.75C3.5 2.5 4.5 1.5 5.75 1.5H8.25C9.5 1.5 10.5 2.5 10.5 3.75V5.5M2.5 5.5H11.5V11.5C11.5 12.1 11.0 12.5 10.5 12.5H3.5C2.9 12.5 2.5 12.1 2.5 11.5V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="sr-only">Not available in Labs</span>
+                </span>
+              </td>
+              <td class="td-plan td-enterprise">
+                <span class="table-cell-content">
+                  <svg class="aurora-table-check-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Downloadable mission reports, geospatial exports &amp; simulation outputs</span>
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       LUNAR HALO CTA (THE MOON IS YOURS TO EXPLORE)
+       Exact complete composition matching the approved Aurora landing page
+       ====================================================================== -->
+  <section id="lunar-halo" class="lunar-halo" aria-labelledby="lunar-halo-heading">
+    <div class="lunar-halo-atmosphere" aria-hidden="true">
+      <svg class="lunar-halo-limb" viewBox="0 0 1600 720" fill="none" focusable="false">
+        <defs>
+          <clipPath id="halo-surface-clip"><path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520V740H-60Z" /></clipPath>
+          <linearGradient id="halo-surface-fade" x1="800" y1="85" x2="800" y2="350" gradientUnits="userSpaceOnUse"><stop stop-color="white" stop-opacity=".65" /><stop offset=".24" stop-color="white" stop-opacity=".25" /><stop offset=".74" stop-color="white" stop-opacity=".025" /><stop offset="1" stop-color="white" stop-opacity="0" /></linearGradient>
+          <mask id="halo-surface-mask"><path fill="url(#halo-surface-fade)" d="M0 0h1600v720H0z" /></mask>
+          <linearGradient id="halo-limb-light" x1="80" y1="0" x2="1520" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#8999a5" stop-opacity="0" /><stop offset=".2" stop-color="#b4bec6" stop-opacity=".12" /><stop offset=".46" stop-color="#e4e8eb" stop-opacity=".65" /><stop offset=".66" stop-color="#c6d1d9" stop-opacity=".25" /><stop offset="1" stop-color="#8999a5" stop-opacity="0" /></linearGradient>
+        </defs>
+        <image href="/public/textures/lroc_global_4k.jpg" x="-60" y="86" width="1720" height="690" preserveAspectRatio="xMidYMid slice" clip-path="url(#halo-surface-clip)" mask="url(#halo-surface-mask)" opacity=".5" />
+        <path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520" stroke="url(#halo-limb-light)" stroke-width="1.25" />
+      </svg>
+    </div>
+    <div class="lunar-halo-content">
+      <h2 id="lunar-halo-heading">The Moon Is Yours to Explore.</h2>
+      <a href="/explorer" class="aurora-entry-button aurora-btn-technical" data-product-entry aria-label="Enter the Explorer">
+        <span class="aurora-btn-text-frame">
+          <span class="aurora-btn-text-reel">
+            <span class="aurora-btn-text-primary">Enter the Explorer</span>
+            <span class="aurora-btn-text-duplicate" aria-hidden="true">Enter the Explorer</span>
+          </span>
+        </span>
+        <span class="aurora-btn-divider" aria-hidden="true"></span>
+        <span class="aurora-btn-icon" aria-hidden="true">
+          <span class="aurora-btn-icon-reel">
+            <span class="aurora-btn-icon-primary">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </span>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       CINEMATIC TYPOGRAPHIC FOOTER (KENZOIL-INSPIRED)
+       Oversized monumental AURORA signature, seamless galaxy transition
+       ====================================================================== -->
+  <footer id="aurora-footer" class="aurora-footer" role="contentinfo" aria-label="Aurora">
+    <div class="aurora-footer-utility">
+      <div class="aurora-footer-utility-inner">
+        <a
+          href="/privacy-policy"
+          class="aurora-footer-policy-btn"
+          id="aurora-footer-privacy-btn"
+          aria-label="Privacy Policy"
+        >Privacy Policy</a>
+        <p class="aurora-footer-copy">© 2026 AURORA · Lunar Exploration &amp; Mission Planning</p>
+      </div>
+    </div>
+    <div class="aurora-footer-content">
+      <p class="aurora-footer-wordmark" aria-label="AURORA">AURORA</p>
+    </div>
+  </footer>
+
+  <script type="module" src="/navigation.js"></script>
+</body>
+</html>
+

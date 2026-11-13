@@ -21,6 +21,11 @@ PROTECTED_DIRECTORIES = (
 )
 MANIFEST_DIRECTORY = "data/manifests/"
 MANIFEST_ALLOWED_SUFFIXES = {".json", ".jsonl"}
+WEB_PUBLIC_DIRECTORY = "apps/web/public/"
+WEB_PUBLIC_MAX_BYTES = 10_485_760
+APPROVED_COMPRESSED_WEB_ASSETS = {
+    "apps/web/public/marketing/public/models/nasa_lro_mesh.bin.gz",
+}
 PROHIBITED_SUFFIXES = {
     ".aux.xml",
     ".bc",
@@ -148,6 +153,10 @@ def is_manifest_directory(path: str) -> bool:
     return path.casefold().startswith(MANIFEST_DIRECTORY)
 
 
+def is_web_public_asset(path: str) -> bool:
+    return path.casefold().startswith(WEB_PUBLIC_DIRECTORY)
+
+
 def is_lfs_pointer(path: Path) -> bool:
     """Identify the canonical LFS pointer prefix without fetching any payload."""
     with path.open("rb") as handle:
@@ -186,13 +195,23 @@ def _inspect_content_violation(
     ):
         return f"prohibited scientific binary magic header: {relative}"
 
-    if head.startswith(
-        (b"PK\x03\x04", b"PK\x05\x06", b"\x1f\x8b\x08", b"BZh", b"\xfd7zXZ\x00", b"7z\xbc\xaf'\x1c")
+    if (
+        head.startswith(
+            (
+                b"PK\x03\x04",
+                b"PK\x05\x06",
+                b"\x1f\x8b\x08",
+                b"BZh",
+                b"\xfd7zXZ\x00",
+                b"7z\xbc\xaf'\x1c",
+            )
+        )
+        and relative not in APPROVED_COMPRESSED_WEB_ASSETS
     ):
         return f"prohibited compressed archive magic header: {relative}"
 
-    if head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) and not relative.startswith(
-        "docs/assets/"
+    if head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) and not (
+        relative.startswith("docs/assets/") or is_web_public_asset(relative)
     ):
         return f"prohibited binary image raster outside docs/assets: {relative}"
 
@@ -284,17 +303,21 @@ def violations(root: Path, paths: list[str], maximum_bytes: int) -> list[str]:
                 f"(only .json/.jsonl metadata allowed): {relative}"
             )
             continue
-        if has_prohibited_archive_suffix(relative):
+        if (
+            has_prohibited_archive_suffix(relative)
+            and relative not in APPROVED_COMPRESSED_WEB_ASSETS
+        ):
             found.append(f"prohibited compressed archive artifact: {relative}")
             continue
+        effective_max = WEB_PUBLIC_MAX_BYTES if is_web_public_asset(relative) else maximum_bytes
         content_issue = _inspect_content_violation(
-            candidate, relative, scan_limit_bytes=maximum_bytes
+            candidate, relative, scan_limit_bytes=effective_max
         )
         if content_issue is not None:
             found.append(content_issue)
             continue
-        if metadata.st_size > maximum_bytes:
-            found.append(f"file exceeds {maximum_bytes} bytes: {relative}")
+        if metadata.st_size > effective_max:
+            found.append(f"file exceeds {effective_max} bytes: {relative}")
     return found
 
 

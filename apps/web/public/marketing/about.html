@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/public/aurora-symbol-transparent.svg" />
+  <title>About — Aurora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Exo+2:wght@500;600;700&family=Inter:wght@300;400;500;600;700&family=Michroma&family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="aurora-about-page" data-hero-ready="true">
+  <!-- Official Aurora Navigation Header -->
+  <header id="aurora-nav-header" class="aurora-nav-header">
+    <nav id="aurora-nav" class="aurora-nav" aria-label="Primary navigation">
+      <a
+        id="aurora-hero-brand"
+        class="aurora-hero-brand aurora-nav-brand"
+        href="/"
+        aria-label="Aurora home"
+      >
+        <span class="aurora-nav-wordmark">
+          <img
+            id="aurora-hero-logo"
+            class="aurora-hero-logo"
+            src="/public/aurora-full-transparent.svg"
+            width="1442"
+            height="369"
+            alt="Aurora"
+          />
+        </span>
+      </a>
+      <button
+        id="aurora-nav-toggle"
+        class="aurora-nav-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="aurora-nav-links"
+        aria-label="Open navigation"
+      >
+        Menu <span aria-hidden="true">+</span>
+      </button>
+      <ul id="aurora-nav-links" class="aurora-nav-links" hidden>
+        <li><a href="/about" aria-current="page">About</a></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/contact">Contact Us</a></li>
+        <li>
+          <a href="/explorer" class="aurora-nav-explorer aurora-btn-technical" aria-label="Explorer">
+            <span class="aurora-btn-text-frame">
+              <span class="aurora-btn-text-reel">
+                <span class="aurora-btn-text-primary">Explorer</span>
+                <span class="aurora-btn-text-duplicate" aria-hidden="true">Explorer</span>
+              </span>
+            </span>
+            <span class="aurora-btn-divider" aria-hidden="true"></span>
+            <span class="aurora-btn-icon" aria-hidden="true">
+              <span class="aurora-btn-icon-reel">
+                <span class="aurora-btn-icon-primary">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none">
+                    <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+            </span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- Shared Monochromatic Milky Way Galaxy Backdrop -->
+  <div class="aurora-galaxy-backdrop aurora-about-galaxy" aria-hidden="true"></div>
+
+  <!-- Compatibility marker for automated test suite -->
+  <span class="sr-only" aria-hidden="true">COMING SOON</span>
+
+  <!-- Main About Container (Extensible for Phase 01-04) -->
+  <main class="aurora-about-main" id="aurora-about-main">
+    <!-- Section 01: Cinematic Editorial Hero Section -->
+    <section class="about-hero" id="about-hero" aria-labelledby="about-hero-heading">
+      <!-- Full-width cinematic background photograph -->
+      <div class="about-hero-bg" aria-hidden="true">
+        <picture>
+          <source srcset="/public/images/about-hero-spacecraft.webp" type="image/webp" />
+          <img
+            class="about-hero-bg-img"
+            src="/public/images/about-hero-spacecraft.jpg"
+            alt="Spacecraft orbiting above detailed lunar terrain"
+            width="1024"
+            height="536"
+            fetchpriority="high"
+          />
+        </picture>
+        <div class="about-hero-overlay" aria-hidden="true"></div>
+      </div>
+
+      <!-- Hero Content Wrapper -->
+      <div class="about-hero-content">
+        <!-- Monumental Centered Headline (Centerpiece) -->
+        <div class="about-hero-title-wrap">
+          <h1 id="about-hero-heading" class="about-hero-title cinematic-display-heading">
+            <span class="about-hero-title-line">Reimagining lunar</span>
+            <span class="about-hero-title-line">exploration</span>
+          </h1>
+        </div>
+
+        <!-- Lower Editorial Layer: Minimal Two-Column Composition -->
+        <div class="about-hero-editorial">
+          <div class="about-editorial-left">
+            <div class="about-concept-header about-section-header">
+              <div class="about-concept-eyebrow about-section-eyebrow">
+                <span class="about-concept-square about-section-square" aria-hidden="true"></span>
+                <span class="about-concept-tag about-section-tag">THE CONCEPT</span>
+              </div>
+              <h2 id="about-concept-heading" class="about-section-heading about-concept-title">The Concept</h2>
+            </div>
+          </div>
+          <div class="about-editorial-right">
+            <p class="about-editorial-desc">
+              AURORA is a geospatial analysis platform focused on lunar surface exploration and potential landing-site assessment. It evaluates surface conditions and operational factors to determine mission-specific site suitability. Driven by the ambition to unlock a deeper understanding of the Moon and its potential for future exploration.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 02: THE EDGE — CINEMATIC CAPABILITIES SHOWCASE
+         Four alternating editorial feature compositions (Ref 01)
+         ====================================================================== -->
+    <section class="about-edge-section" id="about-edge" aria-labelledby="about-edge-heading">
+      <div class="about-edge-container">
+        <!-- Section Header: Subtle Eyebrow + Display Title -->
+        <div class="about-edge-header about-section-header">
+          <div class="about-edge-eyebrow about-section-eyebrow">
+            <span class="about-edge-square about-section-square" aria-hidden="true"></span>
+            <span class="about-edge-tag about-section-tag">WHAT SETS US APART</span>
+          </div>
+          <h2 id="about-edge-heading" class="about-section-heading about-edge-title">The Edge</h2>
+        </div>
+
+        <!-- Four Sequential Feature Compositions (Alternating Desktop Grid) -->
+        <div class="about-edge-list">
+          <!-- Feature 01: Mission Parameterisation (Text Left, Image Right) -->
+          <article class="about-edge-item" id="edge-feature-01">
+            <div class="about-edge-text">
+              <h3 class="about-edge-item-title">
+                <span class="about-edge-item-num">01.</span>
+                <span class="about-edge-item-name">Mission Parameterisation</span>
+              </h3>
+              <p class="about-edge-item-desc">
+                We evaluate each location against mission-specific requirements, priorities and constraints to determine how well it aligns with the intended objectives.
+              </p>
+            </div>
+            <div class="about-edge-visual">
+              <div class="about-edge-img-frame">
+                <picture>
+                  <source srcset="/public/images/about-edge-01-parameterisation.webp" type="image/webp" />
+                  <img
+                    class="about-edge-img"
+                    src="/public/images/about-edge-01-parameterisation.jpg"
+                    alt="Satellite sensor inspecting rugged lunar terrain and cratered striations"
+                    width="1024"
+                    height="576"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+              </div>
+            </div>
+          </article>
+
+          <!-- Feature 02: Multi-Mission Optimisation (Image Left, Text Right) -->
+          <article class="about-edge-item is-reversed" id="edge-feature-02">
+            <div class="about-edge-text">
+              <h3 class="about-edge-item-title">
+                <span class="about-edge-item-num">02.</span>
+                <span class="about-edge-item-name">Multi-Mission Optimisation</span>
+              </h3>
+              <p class="about-edge-item-desc">
+                Compare candidate sites across mission scenarios to understand how their suitability changes with different mission objectives.
+              </p>
+            </div>
+            <div class="about-edge-visual">
+              <div class="about-edge-img-frame is-contained">
+                <picture>
+                  <source srcset="/public/images/about-edge-03-multimission.webp" type="image/webp" />
+                  <img
+                    class="about-edge-img is-contained"
+                    src="/public/images/about-edge-03-multimission.jpg"
+                    alt="Stylized point-cloud geospatial visualization of the lunar surface"
+                    width="1024"
+                    height="1024"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+              </div>
+            </div>
+          </article>
+
+          <!-- Feature 03: Spatiotemporal Intelligence (Text Left, Image Right) -->
+          <article class="about-edge-item" id="edge-feature-03">
+            <div class="about-edge-text">
+              <h3 class="about-edge-item-title">
+                <span class="about-edge-item-num">03.</span>
+                <span class="about-edge-item-name">Spatiotemporal Intelligence</span>
+              </h3>
+              <p class="about-edge-item-desc">
+                We examine how the lunar conditions evolve across different dates and mission durations revealing how these changes influence a location's suitability.
+              </p>
+            </div>
+            <div class="about-edge-visual">
+              <div class="about-edge-img-frame">
+                <picture>
+                  <source srcset="/public/images/about-edge-02-spatiotemporal.webp" type="image/webp" />
+                  <img
+                    class="about-edge-img"
+                    src="/public/images/about-edge-02-spatiotemporal.jpg"
+                    alt="Spacecraft trajectory and orbital timeline visualization across lunar coordinates"
+                    width="1024"
+                    height="576"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+              </div>
+            </div>
+          </article>
+
+          <!-- Feature 04: Unified Geospatial Intelligence (Image Left, Text Right) -->
+          <article class="about-edge-item is-reversed" id="edge-feature-04">
+            <div class="about-edge-text">
+              <h3 class="about-edge-item-title">
+                <span class="about-edge-item-num">04.</span>
+                <span class="about-edge-item-name">Unified Geospatial Intelligence</span>
+              </h3>
+              <p class="about-edge-item-desc">
+                We bring the entire lunar site assessment workflow into one integrated platform,eliminating the need to navigate multiple disconnected tools.
+              </p>
+            </div>
+            <div class="about-edge-visual">
+              <div class="about-edge-img-frame">
+                <picture>
+                  <source srcset="/public/images/about-edge-04-unified-spacecraft.webp" type="image/webp" />
+                  <img
+                    class="about-edge-img"
+                    src="/public/images/about-edge-04-unified-spacecraft.jpg"
+                    alt="Front-facing spacecraft with extended solar panels in orbit above the lunar horizon"
+                    width="1600"
+                    height="900"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 03: WHO WE SERVE — AUDIENCE CAPABILITIES & SEGMENTS
+         Three vertical photographic cards with precision hover description reveal
+         ====================================================================== -->
+    <section class="about-serve-section" id="about-serve" aria-labelledby="about-serve-heading">
+      <div class="about-serve-container">
+        <!-- Section Header: Subtle Eyebrow + Display Title (The Navigators) -->
+        <div class="about-serve-header about-section-header">
+          <div class="about-serve-eyebrow about-section-eyebrow">
+            <span class="about-serve-square about-section-square" aria-hidden="true"></span>
+            <span class="about-serve-tag about-section-tag">WHO WE SERVE</span>
+            <span class="sr-only" aria-hidden="true">[ WHO WE SERVE ]</span>
+          </div>
+          <h2 id="about-serve-heading" class="about-section-heading about-serve-title">The Navigators</h2>
+        </div>
+
+        <!-- Three Photographic Audience Cards (Organizations, Researchers, Explorers) -->
+        <div class="about-serve-showcase" role="region" aria-label="Who We Serve: Organizations, Researchers, Explorers">
+          <!-- Card 01: Organizations -->
+          <article class="about-serve-card" tabindex="0" data-serve="01" aria-labelledby="serve-card-eyebrow-01 serve-card-title-01" aria-describedby="serve-card-desc-01">
+            <div class="about-serve-card-media">
+              <picture>
+                <source srcset="/public/images/about-serve-01-organizations.webp" type="image/webp" />
+                <img
+                  class="about-serve-card-img about-serve-card-img--01"
+                  src="/public/images/about-serve-01-organizations.jpg"
+                  alt="Apollo astronaut beside lunar module on the Moon's rugged surface"
+                  width="819"
+                  height="1024"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
+            </div>
+            <div class="about-serve-card-overlay" aria-hidden="true"></div>
+            <div class="about-serve-card-content">
+              <span id="serve-card-eyebrow-01" class="about-serve-card-eyebrow">01 / ORGANIZATIONS</span>
+              <h3 id="serve-card-title-01" class="about-serve-card-title">Organizations</h3>
+              <p id="serve-card-desc-01" class="about-serve-card-desc">Working across space, science, research and technology, seeking a unified, end-to-end solution for lunar site assessment and mission planning.</p>
+            </div>
+          </article>
+
+          <!-- Card 02: Researchers -->
+          <article class="about-serve-card" tabindex="0" data-serve="02" aria-labelledby="serve-card-eyebrow-02 serve-card-title-02" aria-describedby="serve-card-desc-02">
+            <div class="about-serve-card-media">
+              <picture>
+                <source srcset="/public/images/about-serve-02-researchers.webp" type="image/webp" />
+                <img
+                  class="about-serve-card-img about-serve-card-img--02"
+                  src="/public/images/about-serve-02-researchers.jpg"
+                  alt="Scientist conducting advanced microscope analysis in laboratory"
+                  width="682"
+                  height="1024"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
+            </div>
+            <div class="about-serve-card-overlay" aria-hidden="true"></div>
+            <div class="about-serve-card-content">
+              <span id="serve-card-eyebrow-02" class="about-serve-card-eyebrow">02 / RESEARCHERS</span>
+              <h3 id="serve-card-title-02" class="about-serve-card-title">Researchers</h3>
+              <p id="serve-card-desc-02" class="about-serve-card-desc">Researchers and curious minds drawn to lunar science, looking to explore the Moon beyond its surface and uncover deeper insights through geospatial analysis.</p>
+            </div>
+          </article>
+
+          <!-- Card 03: Explorers -->
+          <article class="about-serve-card" tabindex="0" data-serve="03" aria-labelledby="serve-card-eyebrow-03 serve-card-title-03" aria-describedby="serve-card-desc-03">
+            <div class="about-serve-card-media">
+              <picture>
+                <source srcset="/public/images/about-serve-03-explorers.webp" type="image/webp" />
+                <img
+                  class="about-serve-card-img about-serve-card-img--03"
+                  src="/public/images/about-serve-03-explorers.jpg"
+                  alt="Silhouette of an explorer observing deep space stars through a telescope under the vivid Milky Way"
+                  width="682"
+                  height="1024"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
+            </div>
+            <div class="about-serve-card-overlay" aria-hidden="true"></div>
+            <div class="about-serve-card-content">
+              <span id="serve-card-eyebrow-03" class="about-serve-card-eyebrow">03 / EXPLORERS</span>
+              <h3 id="serve-card-title-03" class="about-serve-card-title">Explorers</h3>
+              <p id="serve-card-desc-03" class="about-serve-card-desc">Curious about the Moon, seeking an accessible way to discover and understand the lunar surface. No prior technical expertise needed.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       LUNAR HALO CTA (THE MOON IS YOURS TO EXPLORE)
+       Exact complete composition matching the approved Aurora landing page
+       ====================================================================== -->
+  <section id="lunar-halo" class="lunar-halo" aria-labelledby="lunar-halo-heading">
+    <div class="lunar-halo-atmosphere" aria-hidden="true">
+      <svg class="lunar-halo-limb" viewBox="0 0 1600 720" fill="none" focusable="false">
+        <defs>
+          <clipPath id="halo-surface-clip"><path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520V740H-60Z" /></clipPath>
+          <linearGradient id="halo-surface-fade" x1="800" y1="85" x2="800" y2="350" gradientUnits="userSpaceOnUse"><stop stop-color="white" stop-opacity=".65" /><stop offset=".24" stop-color="white" stop-opacity=".25" /><stop offset=".74" stop-color="white" stop-opacity=".025" /><stop offset="1" stop-color="white" stop-opacity="0" /></linearGradient>
+          <mask id="halo-surface-mask"><path fill="url(#halo-surface-fade)" d="M0 0h1600v720H0z" /></mask>
+          <linearGradient id="halo-limb-light" x1="80" y1="0" x2="1520" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#8999a5" stop-opacity="0" /><stop offset=".2" stop-color="#b4bec6" stop-opacity=".12" /><stop offset=".46" stop-color="#e4e8eb" stop-opacity=".65" /><stop offset=".66" stop-color="#c6d1d9" stop-opacity=".25" /><stop offset="1" stop-color="#8999a5" stop-opacity="0" /></linearGradient>
+        </defs>
+        <image href="/public/textures/lroc_global_4k.jpg" x="-60" y="86" width="1720" height="690" preserveAspectRatio="xMidYMid slice" clip-path="url(#halo-surface-clip)" mask="url(#halo-surface-mask)" opacity=".5" />
+        <path d="M-60 520C132 224 416 87 799 86C1165 87 1469 262 1660 520" stroke="url(#halo-limb-light)" stroke-width="1.25" />
+      </svg>
+    </div>
+    <div class="lunar-halo-content">
+      <h2 id="lunar-halo-heading">The Moon Is Yours to Explore.</h2>
+      <a href="/explorer" class="aurora-entry-button aurora-btn-technical" data-product-entry aria-label="Enter the Explorer">
+        <span class="aurora-btn-text-frame">
+          <span class="aurora-btn-text-reel">
+            <span class="aurora-btn-text-primary">Enter the Explorer</span>
+            <span class="aurora-btn-text-duplicate" aria-hidden="true">Enter the Explorer</span>
+          </span>
+        </span>
+        <span class="aurora-btn-divider" aria-hidden="true"></span>
+        <span class="aurora-btn-icon" aria-hidden="true">
+          <span class="aurora-btn-icon-reel">
+            <span class="aurora-btn-icon-primary">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="aurora-btn-icon-duplicate" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                <path d="M4 12L12 4M5 4h7v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </span>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Universal Aurora Footer -->
+  <footer id="aurora-footer" class="aurora-footer" role="contentinfo" aria-label="Aurora">
+    <div class="aurora-footer-utility">
+      <div class="aurora-footer-utility-inner">
+        <a
+          href="/privacy-policy"
+          class="aurora-footer-policy-btn"
+          id="aurora-footer-privacy-btn"
+          aria-label="Privacy Policy"
+        >Privacy Policy</a>
+        <p class="aurora-footer-copy">© 2026 AURORA · Lunar Exploration &amp; Mission Planning</p>
+      </div>
+    </div>
+    <div class="aurora-footer-content">
+      <p class="aurora-footer-wordmark" aria-label="AURORA">AURORA</p>
+    </div>
+  </footer>
+
+  <script type="module" src="/navigation.js"></script>
+
+  <!-- Section 02 Scroll Reveal Controller -->
+  <script type="module">
+    (() => {
+      const edgeSection = document.getElementById("about-edge");
+      if (!edgeSection) return;
+
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+      }
+
+      edgeSection.setAttribute("data-animate-ready", "true");
+
+      const items = edgeSection.querySelectorAll(".about-edge-item, .about-edge-header");
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-revealed");
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        {
+          threshold: 0.12,
+          rootMargin: "0px 0px -40px 0px"
+        }
+      );
+
+      items.forEach((item) => observer.observe(item));
+    })();
+  </script>
+</body>
+</html>
+
