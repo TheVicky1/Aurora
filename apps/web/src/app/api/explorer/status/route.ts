@@ -93,6 +93,13 @@ export async function GET() {
           communication_los: true,
           operational_windows: true,
           live_connected: true
+        },
+        M5_mission_simulation: {
+          status: "ACTIVE",
+          scenario_simulation: true,
+          multi_scenario_comparison: true,
+          sensitivity_analysis: true,
+          live_connected: true
         }
       }
     : {
@@ -143,6 +150,14 @@ export async function GET() {
           spacecraft_visibility: true,
           communication_los: true,
           operational_windows: true,
+          live_python_engine_ready: false
+        },
+        M5_mission_simulation: {
+          status: "BENCHMARK_ONLY",
+          operational_source: "PRESET_BENCHMARK_SIMULATION",
+          scenario_simulation: true,
+          multi_scenario_comparison: true,
+          sensitivity_analysis: true,
           live_python_engine_ready: false
         }
       };
