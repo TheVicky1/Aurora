@@ -199,8 +199,18 @@ class MissionDesignService:
             mission_id=config.mission_id,
             target_candidate_id=config.target_candidate_id,
             trajectory_id=config.spacecraft_trajectory.trajectory_id,
-            terrain_dataset_id=terrain_dataset_id,
+            terrain_dataset_id=terrain_dataset_id
+            if elevation_grid is not None
+            else "NONE_UNPROVIDED",
             coordinate_frame=CoordinateFrame.MOON_ME,
+            ephemeris_model_used=(
+                comm_results[0].ephemeris_model_used
+                if comm_results
+                else "APPROXIMATE_ANALYTICAL_MODEL"
+            ),
+            terrain_source_used="EMPIRICAL_LOLA_20M"
+            if elevation_grid is not None
+            else "NONE_UNPROVIDED",
             analysis_start_utc=config.analysis_start_utc,
             analysis_end_utc=config.analysis_end_utc,
             algorithm_version=M4_ALGORITHM_VERSION,

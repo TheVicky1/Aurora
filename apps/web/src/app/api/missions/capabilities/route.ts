@@ -32,6 +32,17 @@ export async function GET() {
     status: "BENCHMARK_PRESET_MODE",
     capability_status: "BENCHMARK_ONLY",
     service: "MISSION_DESIGN_ANALYSIS",
+    engines_installed: {
+      mission_geometry: true,
+      approach_corridor: true,
+      target_visibility: true,
+      communication_visibility: true,
+      operational_windows: true
+    },
+    live_data_readiness: {
+      spice_de421_staged: false,
+      lola_20m_dem_staged: false
+    },
     capabilities: {
       mission_geometry: true,
       approach_corridor: true,
@@ -45,3 +56,4 @@ export async function GET() {
     timestamp_utc: new Date().toISOString()
   });
 }
+

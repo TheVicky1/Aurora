@@ -10,7 +10,7 @@ import math
 
 from simulator.geodesy.datum import LUNAR_REFERENCE_RADIUS_M
 from simulator.geometry.spice.client import SpiceClient
-from simulator.geometry.spice.manager import are_canonical_kernels_staged
+from simulator.geometry.spice.manager import KernelManager, are_canonical_kernels_staged
 from simulator.mission_design.contracts import (
     CommunicationEndpointConfig,
     CommunicationEndpointType,
@@ -20,6 +20,11 @@ from simulator.mission_design.contracts import (
     VisibilityState,
 )
 from simulator.mission_design.geometry import MissionGeometryEngine
+
+
+class SpiceEphemerisExecutionError(RuntimeError):
+    """Raised when SPICE ephemeris evaluation fails on staged kernels."""
+
 
 # Canonical Moon-Earth center distance and orbital libration parameters
 MEAN_EARTH_MOON_DISTANCE_M = 384_400_000.0  # 384,400 km
@@ -37,6 +42,8 @@ class CommunicationVisibilityEngine:
         self.reference_radius_m = reference_radius_m
         self.geom_engine = MissionGeometryEngine(reference_radius_m=reference_radius_m)
         self.spice_client = SpiceClient()
+        self.last_ephemeris_model_used: str = "APPROXIMATE_ANALYTICAL_MODEL"
+        self.last_ephemeris_warning: str | None = None
 
     def get_endpoint_position_m(
         self,
@@ -49,6 +56,9 @@ class CommunicationVisibilityEngine:
             # Check if SPICE kernels are currently staged and loaded
             if are_canonical_kernels_staged():
                 try:
+                    km = KernelManager()
+                    if not km.is_loaded:
+                        km.load_kernels()
                     pos_km, _ = self.spice_client.spkpos(
                         targ="EARTH",
                         et=epoch_et,
@@ -56,13 +66,24 @@ class CommunicationVisibilityEngine:
                         abcorr="NONE",
                         obs="MOON",
                     )
+                    self.last_ephemeris_model_used = "SPICE_DE421"
+                    self.last_ephemeris_warning = None
                     return (pos_km[0] * 1000.0, pos_km[1] * 1000.0, pos_km[2] * 1000.0)
-                except Exception:
-                    pass  # Fall through to analytical high-precision baseline
+                except Exception as exc:
+                    raise SpiceEphemerisExecutionError(
+                        f"SPICE ephemeris evaluation for EARTH failed at ET {epoch_et:.3f}: {exc}. "
+                        "Fail-closed policy prevents silent fallback."
+                    ) from exc
 
-            # Analytical Ephemeris Baseline (DE421 Mean Earth / Polar Axis frame)
+            # Approximate Analytical Model (DE421 Mean Earth / Polar Axis frame)
             # In MOON_ME, Earth's mean sub-Earth point is at (0 deg N, 0 deg E) along +X axis.
             # Optical and physical librations oscillate +/- 6.8 deg in lat, +/- 8.1 deg in lon.
+            self.last_ephemeris_model_used = "APPROXIMATE_ANALYTICAL_MODEL"
+            self.last_ephemeris_warning = (
+                "APPROXIMATE_ANALYTICAL_MODEL used (SPICE kernels not staged). "
+                "Accuracy envelope: distance within ±2500 km, sub-Earth coordinates within ±0.6°. "
+                "Not equivalent to SPICE DE421 numerical integration."
+            )
             phase_lon = (2.0 * math.pi * epoch_et) / LUNAR_SYNODIC_MONTH_SEC
             phase_lat = (2.0 * math.pi * epoch_et) / LUNAR_SIDEREAL_MONTH_SEC
 
@@ -244,8 +265,12 @@ class CommunicationVisibilityEngine:
         total_occulted = sum(
             iv.duration_seconds for iv in intervals if iv.status == VisibilityState.OBSTRUCTED
         )
-        total_time = total_visible + total_occulted
-        vis_pct = (total_visible / max(total_time, 1e-6)) * 100.0
+        total_unknown = sum(
+            iv.duration_seconds for iv in intervals if iv.status == VisibilityState.UNKNOWN
+        )
+        total_duration = total_visible + total_occulted + total_unknown
+        vis_pct = (total_visible / max(total_duration, 1e-6)) * 100.0
+        unk_pct = (total_unknown / max(total_duration, 1e-6)) * 100.0
 
         visible_intervals = [iv for iv in intervals if iv.status == VisibilityState.CLEAR]
         longest_window = max((iv.duration_seconds for iv in visible_intervals), default=0.0)
@@ -257,6 +282,10 @@ class CommunicationVisibilityEngine:
             intervals=tuple(intervals),
             total_visible_duration_sec=total_visible,
             total_occulted_duration_sec=total_occulted,
+            total_unknown_duration_sec=total_unknown,
             visibility_percentage=round(vis_pct, 2),
+            unknown_percentage=round(unk_pct, 2),
             longest_continuous_window_sec=longest_window,
+            ephemeris_model_used=self.last_ephemeris_model_used,
+            ephemeris_accuracy_warning=self.last_ephemeris_warning,
         )

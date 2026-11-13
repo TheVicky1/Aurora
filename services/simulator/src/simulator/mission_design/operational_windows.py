@@ -39,27 +39,28 @@ class OperationalWindowsEngine:
         end_et = min(config.spacecraft_trajectory.end_epoch_et, traj.states[-1].epoch_et)
         step_sec = config.analysis_step_sec
 
-        # Build fast interval lookup helpers
-        def is_target_visible(et: float) -> bool:
+        # Build fast interval lookup helpers preserving tri-state visibility
+        def get_target_visibility_state(et: float) -> VisibilityState:
             for iv in target_vis_result.intervals:
                 if iv.start_epoch_et <= et <= iv.end_epoch_et:
-                    return iv.status == VisibilityState.CLEAR
-            return False
+                    return iv.status
+            return VisibilityState.UNKNOWN
 
-        def is_comm_visible(et: float) -> bool:
+        def get_comm_visibility_state(et: float) -> VisibilityState:
             if not comm_results:
-                return True
-            # Require all configured endpoints to be clear, or at least primary (Earth)
+                return VisibilityState.CLEAR
+            has_unknown = False
             for cr in comm_results:
-                endpoint_visible = False
+                endpoint_state = VisibilityState.UNKNOWN
                 for iv in cr.intervals:
                     if iv.start_epoch_et <= et <= iv.end_epoch_et:
-                        if iv.status == VisibilityState.CLEAR:
-                            endpoint_visible = True
-                            break
-                if not endpoint_visible:
-                    return False
-            return True
+                        endpoint_state = iv.status
+                        break
+                if endpoint_state == VisibilityState.OBSTRUCTED:
+                    return VisibilityState.OBSTRUCTED
+                if endpoint_state == VisibilityState.UNKNOWN:
+                    has_unknown = True
+            return VisibilityState.UNKNOWN if has_unknown else VisibilityState.CLEAR
 
         # Evaluate at each discrete time step
         time_steps: list[tuple[float, str, bool, list[ConstraintEvaluationDetail], list[str]]] = []
@@ -71,8 +72,8 @@ class OperationalWindowsEngine:
             closest_state = min(traj.states, key=lambda s: abs(s.epoch_et - cur_et))
             utc_str = closest_state.epoch_utc
 
-            t_vis = is_target_visible(cur_et)
-            c_vis = is_comm_visible(cur_et)
+            t_state = get_target_visibility_state(cur_et)
+            c_state = get_comm_visibility_state(cur_et)
 
             step_details: list[ConstraintEvaluationDetail] = []
             reasons_fail: list[str] = []
@@ -87,27 +88,66 @@ class OperationalWindowsEngine:
                 expl = "Constraint satisfied."
 
                 if c_type == MissionConstraintType.REQUIRE_TARGET_VISIBILITY:
-                    observed = 1.0 if t_vis else 0.0
-                    if not t_vis:
+                    if t_state == VisibilityState.CLEAR:
+                        observed = 1.0
+                        status = ConstraintStatus.SATISFIED
+                        expl = "Target landing site is geometrically visible (CLEAR line-of-sight)."
+                    elif t_state == VisibilityState.UNKNOWN:
+                        observed = 0.0
+                        status = ConstraintStatus.UNKNOWN
+                        expl = (
+                            "Target landing site visibility is INDETERMINATE/UNKNOWN due to "
+                            "missing or incomplete terrain elevation data."
+                        )
+                        if constraint.is_mandatory:
+                            all_mandatory_pass = False
+                            reasons_fail.append("Target visibility indeterminate (UNKNOWN)")
+                    else:
+                        observed = 0.0
                         status = ConstraintStatus.NOT_SATISFIED
-                        expl = "Target landing site is not geometrically visible."
+                        expl = (
+                            "Target site is geometrically OBSTRUCTED by lunar body or terrain."
+                        )
                         if constraint.is_mandatory:
                             all_mandatory_pass = False
                             reasons_fail.append("Target obstructed")
 
                 elif c_type == MissionConstraintType.MIN_COMMUNICATION_DURATION:
-                    # In this time step, check communication visibility
-                    observed = 1.0 if c_vis else 0.0
-                    if not c_vis:
+                    if c_state == VisibilityState.CLEAR:
+                        observed = 1.0
+                        status = ConstraintStatus.SATISFIED
+                        expl = "Communication link to endpoint is CLEAR."
+                    elif c_state == VisibilityState.UNKNOWN:
+                        observed = 0.0
+                        status = ConstraintStatus.UNKNOWN
+                        expl = "Communication link visibility is INDETERMINATE/UNKNOWN."
+                        if constraint.is_mandatory:
+                            all_mandatory_pass = False
+                            reasons_fail.append(
+                                "Communication link visibility indeterminate (UNKNOWN)"
+                            )
+                    else:
+                        observed = 0.0
                         status = ConstraintStatus.NOT_SATISFIED
-                        expl = "Communication link to endpoint is occulted."
+                        expl = "Communication link to endpoint is OCCULTED."
                         if constraint.is_mandatory:
                             all_mandatory_pass = False
                             reasons_fail.append("Communication link occulted")
 
                 elif c_type == MissionConstraintType.MIN_APPROACH_TERRAIN_COVERAGE:
                     observed = corridor_result.spatial_coverage_fraction
-                    if observed < thresh:
+                    if (
+                        corridor_result.spatial_coverage_fraction == 0.0
+                        and corridor_result.unknown_terrain_encountered
+                    ):
+                        status = ConstraintStatus.UNKNOWN
+                        expl = (
+                            "Corridor terrain DEM unprovided; coverage cannot be evaluated."
+                        )
+                        if constraint.is_mandatory:
+                            all_mandatory_pass = False
+                            reasons_fail.append("Corridor terrain unprovided (UNKNOWN)")
+                    elif observed < thresh:
                         status = ConstraintStatus.NOT_SATISFIED
                         expl = (
                             f"Approach corridor terrain coverage {observed:.1%} "
@@ -118,16 +158,28 @@ class OperationalWindowsEngine:
                             reasons_fail.append("Incomplete corridor coverage")
 
                 elif c_type == MissionConstraintType.MAX_APPROACH_SLOPE:
-                    observed = corridor_result.max_slope_deg
-                    if observed > thresh:
-                        status = ConstraintStatus.NOT_SATISFIED
+                    if corridor_result.max_slope_deg is None:
+                        observed = float("nan")
+                        status = ConstraintStatus.UNKNOWN
                         expl = (
-                            f"Maximum approach corridor slope {observed:.1f}° "
-                            f"exceeds limit {thresh:.1f}°."
+                            "Approach corridor slope is UNKNOWN because terrain DEM was unprovided."
                         )
                         if constraint.is_mandatory:
                             all_mandatory_pass = False
-                            reasons_fail.append(f"Steep slope ({observed:.1f}° > {thresh:.1f}°)")
+                            reasons_fail.append("Corridor slope unknown (no DEM)")
+                    else:
+                        observed = corridor_result.max_slope_deg
+                        if observed > thresh:
+                            status = ConstraintStatus.NOT_SATISFIED
+                            expl = (
+                                f"Maximum approach corridor slope {observed:.1f}° "
+                                f"exceeds limit {thresh:.1f}°."
+                            )
+                            if constraint.is_mandatory:
+                                all_mandatory_pass = False
+                                reasons_fail.append(
+                                    f"Steep slope ({observed:.1f}° > {thresh:.1f}°)"
+                                )
 
                 elif c_type == MissionConstraintType.MIN_ILLUMINATION_DURATION:
                     # Target site illumination check (assume nominal illumination condition)
@@ -149,11 +201,21 @@ class OperationalWindowsEngine:
 
             # If no constraints configured, default to target and comm visibility
             if not config.constraints:
-                all_mandatory_pass = t_vis and c_vis
-                if not t_vis:
-                    reasons_fail.append("Target site obstructed")
-                if not c_vis:
-                    reasons_fail.append("Communication occulted")
+                t_clear = t_state == VisibilityState.CLEAR
+                c_clear = c_state == VisibilityState.CLEAR
+                all_mandatory_pass = t_clear and c_clear
+                if not t_clear:
+                    reasons_fail.append(
+                        "Target site obstructed"
+                        if t_state == VisibilityState.OBSTRUCTED
+                        else "Target site visibility indeterminate (UNKNOWN)"
+                    )
+                if not c_clear:
+                    reasons_fail.append(
+                        "Communication occulted"
+                        if c_state == VisibilityState.OBSTRUCTED
+                        else "Communication link visibility indeterminate (UNKNOWN)"
+                    )
 
             time_steps.append((cur_et, utc_str, all_mandatory_pass, step_details, reasons_fail))
             cur_et += step_sec
@@ -202,6 +264,21 @@ class OperationalWindowsEngine:
                     )
                     window_counter += 1
                 else:
+                    is_indeterminate = (
+                        all(
+                            "UNKNOWN" in r
+                            or "indeterminate" in r.lower()
+                            or "unprovided" in r.lower()
+                            for r in win_reasons
+                        )
+                        if win_reasons
+                        else False
+                    )
+                    prefix = (
+                        "INDETERMINATE_UNKNOWN: Window uncertified due to missing evidence"
+                        if is_indeterminate
+                        else "CONSTRAINT_VIOLATION: Non-compliant interval"
+                    )
                     reasons_str = (
                         "; ".join(set(win_reasons)) if win_reasons else "Requirements not met"
                     )
@@ -213,7 +290,7 @@ class OperationalWindowsEngine:
                             duration_hours=round(dur_hrs, 2),
                             is_fully_compliant=False,
                             evaluated_constraints=tuple(win_details),
-                            trade_off_notes=f"Non-compliant interval: {reasons_str}.",
+                            trade_off_notes=f"{prefix}: {reasons_str}.",
                         )
                     )
                     reject_counter += 1
@@ -244,6 +321,19 @@ class OperationalWindowsEngine:
                 )
             )
         else:
+            is_indeterminate = (
+                all(
+                    "UNKNOWN" in r or "indeterminate" in r.lower() or "unprovided" in r.lower()
+                    for r in win_reasons
+                )
+                if win_reasons
+                else False
+            )
+            prefix = (
+                "INDETERMINATE_UNKNOWN: Window uncertified due to missing evidence"
+                if is_indeterminate
+                else "CONSTRAINT_VIOLATION: Non-compliant interval"
+            )
             reasons_str = "; ".join(set(win_reasons)) if win_reasons else "Requirements not met"
             rejected_windows.append(
                 OperationalWindow(
@@ -253,7 +343,7 @@ class OperationalWindowsEngine:
                     duration_hours=round(final_dur_hrs, 2),
                     is_fully_compliant=False,
                     evaluated_constraints=tuple(win_details),
-                    trade_off_notes=f"Non-compliant interval: {reasons_str}.",
+                    trade_off_notes=f"{prefix}: {reasons_str}.",
                 )
             )
 

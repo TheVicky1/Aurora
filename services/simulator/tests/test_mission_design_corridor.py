@@ -62,17 +62,23 @@ def test_corridor_analysis_nominal(sample_trajectory: SpacecraftTrajectory) -> N
     assert result.mission_id == "TRAJ_CORRIDOR_TEST"
     assert result.corridor_length_m > 0.0
     assert result.corridor_width_m == 800.0
-    assert result.spatial_coverage_fraction == 1.0
+    # Finding 3 remediation: missing empirical DEM strictly results in 0.0 coverage,
+    # unknown_terrain_encountered = True, and None for slope/roughness
+    assert result.spatial_coverage_fraction == 0.0
+    assert result.unknown_terrain_encountered is True
+    assert result.mean_slope_deg is None
+    assert result.max_slope_deg is None
+    assert any("MISSING_EMPIRICAL_DEM" in f for seg in result.segments for f in seg.findings)
     assert len(result.segments) == 2
     assert "Not a flight control" in result.disclaimer
 
 
 def test_corridor_analysis_with_grid(sample_trajectory: SpacecraftTrajectory) -> None:
     engine = ApproachCorridorEngine()
-    # 50x50 elevation grid centered around target region
-    grid = np.full((50, 50), 1000.0, dtype=float)
+    # 100x100 elevation grid positioned over trajectory projected coordinates
+    grid = np.full((100, 100), 1000.0, dtype=float)
     # Add a slope ramp
-    for r in range(50):
+    for r in range(100):
         grid[r, :] += r * 5.0
 
     result = engine.sample_corridor_terrain(
@@ -82,11 +88,13 @@ def test_corridor_analysis_with_grid(sample_trajectory: SpacecraftTrajectory) ->
         target_elevation_m=1000.0,
         corridor_width_m=500.0,
         elevation_grid=grid,
-        grid_resolution_m=100.0,
-        grid_origin_x_m=-20000.0,
-        grid_origin_y_m=10000.0,
+        grid_resolution_m=200.0,
+        grid_origin_x_m=10000.0,
+        grid_origin_y_m=-20000.0,
     )
     assert result.corridor_length_m > 0.0
+    assert result.spatial_coverage_fraction == 1.0
+    assert result.max_slope_deg is not None
     assert result.max_slope_deg >= 0.0
 
 

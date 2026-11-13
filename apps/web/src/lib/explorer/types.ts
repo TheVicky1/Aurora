@@ -315,9 +315,9 @@ export interface ApproachCorridorResult {
   corridorLengthM: number;
   corridorWidthM: number;
   spatialCoverageFraction: number;
-  meanSlopeDeg: number;
-  maxSlopeDeg: number;
-  maxRoughnessM: number;
+  meanSlopeDeg: number | null;
+  maxSlopeDeg: number | null;
+  maxRoughnessM: number | null;
   unknownTerrainEncountered: boolean;
   segments: CorridorSegmentAnalysis[];
   disclaimer: string;
@@ -365,8 +365,12 @@ export interface CommunicationVisibilityResult {
   intervals: CommunicationVisibilityInterval[];
   totalVisibleDurationSec: number;
   totalOccultedDurationSec: number;
+  totalUnknownDurationSec?: number;
   visibilityPercentage: number;
+  unknownPercentage?: number;
   longestContinuousWindowSec: number;
+  ephemerisModelUsed?: string;
+  ephemerisAccuracyWarning?: string | null;
   disclaimer: string;
 }
 
@@ -405,6 +409,8 @@ export interface MissionDesignProvenance {
   trajectoryId: string;
   terrainDatasetId: string;
   coordinateFrame: string;
+  ephemerisModelUsed?: string;
+  terrainSourceUsed?: string;
   analysisStartUtc: string;
   analysisEndUtc: string;
   algorithmVersion: string;

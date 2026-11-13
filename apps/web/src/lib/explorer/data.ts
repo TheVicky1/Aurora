@@ -998,8 +998,12 @@ export const BENCHMARK_MISSION_ANALYSIS: Record<string, MissionDesignAnalysisRes
         ],
         totalVisibleDurationSec: 2700.0,
         totalOccultedDurationSec: 0.0,
+        totalUnknownDurationSec: 0.0,
         visibilityPercentage: 100.0,
+        unknownPercentage: 0.0,
         longestContinuousWindowSec: 2700.0,
+        ephemerisModelUsed: "APPROXIMATE_ANALYTICAL_MODEL",
+        ephemerisAccuracyWarning: "Reference benchmark uses approximate analytical libration baseline; full SPICE DE421 numerical integration active when kernels are staged.",
         disclaimer: "Geometric line-of-sight analysis only. Radio frequency link budget, antenna gain, receiver sensitivity, and station availability are not evaluated."
       }
     ],
@@ -1047,6 +1051,8 @@ export const BENCHMARK_MISSION_ANALYSIS: Record<string, MissionDesignAnalysisRes
       trajectoryId: "TRAJ_SHACKLETON_APPROACH_V1",
       terrainDatasetId: "DEM_LOLA_SOUTH_POLE_20M",
       coordinateFrame: "MOON_ME",
+      ephemerisModelUsed: "APPROXIMATE_ANALYTICAL_MODEL",
+      terrainSourceUsed: "DEM_LOLA_SOUTH_POLE_20M",
       analysisStartUtc: "2026-11-13T00:00:00Z",
       analysisEndUtc: "2026-11-13T00:45:00Z",
       algorithmVersion: "AURORA-M4-ENGINE-V1.0.0",

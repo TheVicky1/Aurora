@@ -60,10 +60,12 @@ def test_chord_intercepting_lunar_body(visibility_engine: TargetVisibilityEngine
 
 
 def test_terrain_relief_obstruction(visibility_engine: TargetVisibilityEngine) -> None:
-    # Target at origin, spacecraft low on horizon
-    # 20x20 grid with high ridge in front
-    grid = np.zeros((20, 20), dtype=float)
-    grid[10, :] = 5000.0  # 5 km high ridge
+    # Target at (-89.54, 129.78), projected ~ (10720, -8925)
+    # Spacecraft downrange ~ (16325, -8839)
+    # 100x100 grid spanning [10000, 20000] in x and [-9500, 500] in y
+    grid = np.zeros((100, 100), dtype=float)
+    # High ridge between columns 10 and 30 intersecting line of sight
+    grid[:, 10:30] = 5000.0  # 5 km high ridge
 
     # Spacecraft slightly downrange
     r_sc = (-13890.0 + 5000.0, 11420.0 + 5000.0, -1747400.0)
@@ -74,11 +76,12 @@ def test_terrain_relief_obstruction(visibility_engine: TargetVisibilityEngine) -
         spacecraft_pos_m=r_sc,
         elevation_grid=grid,
         grid_resolution_m=100.0,
-        grid_origin_x_m=-13890.0,
-        grid_origin_y_m=11420.0,
+        grid_origin_x_m=10000.0,
+        grid_origin_y_m=-9500.0,
     )
     # The high mountain ridge blocks line of sight
-    assert state in (VisibilityState.OBSTRUCTED, VisibilityState.CLEAR)
+    assert state == VisibilityState.OBSTRUCTED
+    assert "Terrain relief obstruction" in reason
 
 
 def test_evaluate_target_visibility_timeline(visibility_engine: TargetVisibilityEngine) -> None:

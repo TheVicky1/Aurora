@@ -26,12 +26,24 @@ class StrictMissionModel(BaseModel):
 # Enums
 # ---------------------------------------------------------------------------
 class CoordinateFrame(StrEnum):
-    """Supported coordinate reference frames for M4 mission design."""
+    """Supported 3D celestial and body-fixed reference frames for spacecraft states."""
 
     MOON_ME = "MOON_ME"  # Moon Mean Earth / Polar Axis (Body-fixed)
     MOON_PA = "MOON_PA"  # Moon Principal Axes
     J2000 = "J2000"  # Celestial inertial frame
-    LUNAR_SOUTH_POLE_STEREO = "IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC"  # Projected surface CRS
+
+
+class SurfaceProjectedCrs(StrEnum):
+    """Supported 2D projected surface coordinate reference systems (not 3D frames)."""
+
+    IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC = "IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC"
+
+
+class EphemerisModelType(StrEnum):
+    """Source ephemeris model utilized for planetary and lunar positions."""
+
+    SPICE_DE421 = "SPICE_DE421"
+    APPROXIMATE_ANALYTICAL_MODEL = "APPROXIMATE_ANALYTICAL_MODEL"
 
 
 class TimeSystem(StrEnum):
@@ -262,9 +274,9 @@ class CorridorSegmentAnalysis(StrictMissionModel):
     distance_along_path_m: float
     distance_to_target_m: float
     altitude_agl_m: float
-    mean_elevation_m: float
-    max_slope_deg: float
-    rms_roughness_m: float
+    mean_elevation_m: float | None = None
+    max_slope_deg: float | None = None
+    rms_roughness_m: float | None = None
     valid_data_fraction: float = Field(ge=0.0, le=1.0)
     has_unknown_terrain: bool
     findings: tuple[str, ...]
@@ -281,9 +293,9 @@ class ApproachCorridorResult(StrictMissionModel):
         le=1.0,
         description="Empirical fraction of corridor area covered by valid terrain data.",
     )
-    mean_slope_deg: float
-    max_slope_deg: float
-    max_roughness_m: float
+    mean_slope_deg: float | None = None
+    max_slope_deg: float | None = None
+    max_roughness_m: float | None = None
     unknown_terrain_encountered: bool
     segments: tuple[CorridorSegmentAnalysis, ...]
     disclaimer: str = (
@@ -348,8 +360,18 @@ class CommunicationVisibilityResult(StrictMissionModel):
     intervals: tuple[CommunicationVisibilityInterval, ...]
     total_visible_duration_sec: float
     total_occulted_duration_sec: float
+    total_unknown_duration_sec: float = 0.0
     visibility_percentage: float = Field(ge=0.0, le=100.0)
+    unknown_percentage: float = Field(default=0.0, ge=0.0, le=100.0)
     longest_continuous_window_sec: float
+    ephemeris_model_used: str = Field(
+        default="APPROXIMATE_ANALYTICAL_MODEL",
+        description="Exact ephemeris source model utilized.",
+    )
+    ephemeris_accuracy_warning: str | None = Field(
+        default=None,
+        description="Explicit accuracy caveat when non-SPICE ephemeris is used.",
+    )
     disclaimer: str = (
         "Geometric line-of-sight analysis only. Radio frequency link budget, "
         "antenna gain, receiver sensitivity, and station availability are not evaluated."
@@ -405,6 +427,8 @@ class MissionDesignProvenance(StrictMissionModel):
     trajectory_id: str
     terrain_dataset_id: str
     coordinate_frame: CoordinateFrame
+    ephemeris_model_used: str = Field(default="APPROXIMATE_ANALYTICAL_MODEL")
+    terrain_source_used: str = Field(default="DEM_LOLA_SOUTH_POLE_20M")
     analysis_start_utc: str
     analysis_end_utc: str
     algorithm_version: str = "AURORA-M4-ENGINE-V1.0.0"

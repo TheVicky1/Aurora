@@ -113,25 +113,44 @@ class TargetVisibilityEngine:
                     f"({min_chord_radius:.1f}m < {self.reference_radius_m:.1f}m).",
                 )
 
-        # 4. Optional terrain elevation grid clearance check
-        if elevation_grid is not None:
-            # Sample along line of sight ray across raster
-            target_x_proj, target_y_proj = forward_polar_stereographic(
-                target_lat_deg, target_lon_deg, self.crs_params
-            )
-            sc_lat, sc_lon, _ = cartesian_to_selenographic(
-                sc_x, sc_y, sc_z, radius_m=self.reference_radius_m
-            )
-            sc_x_proj, sc_y_proj = forward_polar_stereographic(sc_lat, sc_lon, self.crs_params)
+        # 4. Geometrically consistent terrain elevation grid clearance check
+        MAX_PLAUSIBLE_LUNAR_TOPOGRAPHY_M = 6_500.0
 
+        if elevation_grid is not None:
+            # Derive adaptive sampling density from ground distance and terrain resolution
+            r_target_norm = math.sqrt(tx * tx + ty * ty + tz * tz)
+            r_sc_norm = math.sqrt(sc_x * sc_x + sc_y * sc_y + sc_z * sc_z)
+            cos_ang = (tx * sc_x + ty * sc_y + tz * sc_z) / max(r_target_norm * r_sc_norm, 1e-9)
+            central_angle_rad = math.acos(max(-1.0, min(1.0, cos_ang)))
+            ground_dist_m = self.reference_radius_m * central_angle_rad
+
+            num_steps = max(50, min(500, int(ground_dist_m / max(grid_resolution_m, 20.0))))
             grid_h, grid_w = elevation_grid.shape
-            num_steps = 20
-            has_nodata = False
+            has_indeterminate_nodata = False
 
             for step in range(1, num_steps):
-                frac = step / float(num_steps)
-                curr_x_proj = target_x_proj + frac * (sc_x_proj - target_x_proj)
-                curr_y_proj = target_y_proj + frac * (sc_y_proj - target_y_proj)
+                s = step / float(num_steps)
+                # Exact 3D point along ray
+                curr_x = tx + s * rx
+                curr_y = ty + s * ry
+                curr_z = tz + s * rz
+                curr_radius = math.sqrt(curr_x * curr_x + curr_y * curr_y + curr_z * curr_z)
+                ray_alt_m = curr_radius - self.reference_radius_m
+
+                if ray_alt_m <= 0.0:
+                    return (
+                        VisibilityState.OBSTRUCTED,
+                        elev_deg,
+                        f"Ray chord dips below lunar datum (altitude {ray_alt_m:.1f}m <= 0m).",
+                    )
+
+                # Convert 3D point to Selenographic and Polar Stereographic
+                lat_k, lon_k, _ = cartesian_to_selenographic(
+                    curr_x, curr_y, curr_z, radius_m=self.reference_radius_m
+                )
+                curr_x_proj, curr_y_proj = forward_polar_stereographic(
+                    lat_k, lon_k, self.crs_params
+                )
 
                 col = int(round((curr_x_proj - grid_origin_x_m) / grid_resolution_m))
                 row = int(round((curr_y_proj - grid_origin_y_m) / grid_resolution_m))
@@ -139,31 +158,43 @@ class TargetVisibilityEngine:
                 if 0 <= row < grid_h and 0 <= col < grid_w:
                     terrain_elev = float(elevation_grid[row, col])
                     if math.isfinite(terrain_elev) and terrain_elev != -9999.0:
-                        # Ray altitude along tangent line above reference sphere
-                        ray_alt = target_elevation_m + frac * (
-                            dist * math.sin(math.radians(elev_deg))
-                        )
-                        if terrain_elev > ray_alt + 2.0:
+                        if terrain_elev > ray_alt_m + 0.5:
                             return (
                                 VisibilityState.OBSTRUCTED,
                                 elev_deg,
-                                f"Terrain relief obstruction at step {step}: "
-                                f"terrain elevation {terrain_elev:.1f}m exceeds "
-                                f"ray altitude {ray_alt:.1f}m.",
+                                f"Terrain relief obstruction at step {step}/{num_steps} "
+                                f"({s * dist / 1000.0:.2f}km from target): terrain elevation "
+                                f"{terrain_elev:.1f}m exceeds ray altitude {ray_alt_m:.1f}m.",
                             )
                     else:
-                        has_nodata = True
+                        if ray_alt_m <= MAX_PLAUSIBLE_LUNAR_TOPOGRAPHY_M:
+                            has_indeterminate_nodata = True
                 else:
-                    has_nodata = True
+                    if ray_alt_m <= MAX_PLAUSIBLE_LUNAR_TOPOGRAPHY_M:
+                        has_indeterminate_nodata = True
 
-            if has_nodata and elev_deg < 2.0:
+            if has_indeterminate_nodata:
                 return (
                     VisibilityState.UNKNOWN,
                     elev_deg,
-                    "Low elevation angle passes through incomplete/NoData terrain coverage.",
+                    "Ray path passes through incomplete/NoData terrain coverage where "
+                    "topography could obstruct line of sight.",
+                )
+        else:
+            # Empirical DEM unprovided: grazing rays (< 10.0 deg) cannot verify terrain clearance
+            if elev_deg < 10.0:
+                return (
+                    VisibilityState.UNKNOWN,
+                    elev_deg,
+                    f"Terrain elevation raster unprovided; local terrain clearance at grazing "
+                    f"elevation ({elev_deg:.1f}° < 10.0°) cannot be certified without DEM.",
                 )
 
-        return VisibilityState.CLEAR, elev_deg, "Unobstructed line of sight above local horizon."
+        return (
+            VisibilityState.CLEAR,
+            elev_deg,
+            "Unobstructed line of sight above local horizon and terrain.",
+        )
 
     def evaluate_target_visibility(
         self,

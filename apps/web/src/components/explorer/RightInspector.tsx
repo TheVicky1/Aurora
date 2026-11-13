@@ -609,16 +609,23 @@ export function RightInspector() {
                     <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
                       <span className="text-slate-500 block text-[10px]">CORRIDOR SLOPE</span>
                       <span className="text-base font-bold text-slate-200">
-                        {missionAnalysis.approachCorridor.meanSlopeDeg.toFixed(1)}°
+                        {missionAnalysis.approachCorridor.meanSlopeDeg !== null
+                          ? `${missionAnalysis.approachCorridor.meanSlopeDeg.toFixed(1)}°`
+                          : "UNKNOWN"}
                       </span>
                       <span className="text-[10px] text-slate-400 block mt-0.5">
-                        Max {missionAnalysis.approachCorridor.maxSlopeDeg.toFixed(1)}°
+                        Max{" "}
+                        {missionAnalysis.approachCorridor.maxSlopeDeg !== null
+                          ? `${missionAnalysis.approachCorridor.maxSlopeDeg.toFixed(1)}°`
+                          : "UNKNOWN"}
                       </span>
                     </div>
                     <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
                       <span className="text-slate-500 block text-[10px]">MAX ROUGHNESS</span>
                       <span className="text-base font-bold text-slate-200">
-                        {missionAnalysis.approachCorridor.maxRoughnessM.toFixed(2)} m
+                        {missionAnalysis.approachCorridor.maxRoughnessM !== null
+                          ? `${missionAnalysis.approachCorridor.maxRoughnessM.toFixed(2)} m`
+                          : "UNKNOWN"}
                       </span>
                       <span className="text-[10px] text-slate-400 block mt-0.5">1 km swath filter</span>
                     </div>
@@ -666,6 +673,15 @@ export function RightInspector() {
                         <span>Window: {(comm.longestContinuousWindowSec / 60).toFixed(0)} min</span>
                         <span>Occulted: {comm.totalOccultedDurationSec}s</span>
                       </div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono border-t border-slate-900 pt-1">
+                        <span className="text-slate-500">Ephemeris:</span>
+                        <span className="text-cyan-400 font-semibold">{comm.ephemerisModelUsed ?? "APPROXIMATE_ANALYTICAL_MODEL"}</span>
+                      </div>
+                      {comm.ephemerisAccuracyWarning && (
+                        <div className="text-[9px] text-amber-400/90 font-sans italic bg-amber-950/30 p-1 rounded border border-amber-900/40">
+                          ⚠️ {comm.ephemerisAccuracyWarning}
+                        </div>
+                      )}
                       <p className="text-[10px] text-slate-500 font-sans italic mt-1">
                         {comm.disclaimer}
                       </p>

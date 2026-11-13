@@ -26,6 +26,10 @@ class TrajectoryCoverageError(ValueError):
     """Raised when an epoch query falls outside the trajectory temporal bounds."""
 
 
+class IncompatibleCoordinateFrameError(ValueError):
+    """Raised when trajectory state frame cannot be reconciled with common physical frame."""
+
+
 class MissionGeometryEngine:
     """Authoritative scientific engine for M4.1 Mission Geometry calculations."""
 
@@ -91,6 +95,70 @@ class MissionGeometryEngine:
             frame=trajectory.frame,
         )
 
+    def transform_state_to_moon_me(self, state: SpacecraftStateVector) -> SpacecraftStateVector:
+        """Transform spacecraft state vector into canonical physical frame MOON_ME.
+
+        Rejects projected surface CRS (such as Polar Stereographic) and transforms
+        MOON_PA / J2000 using SPICE frame rotations when kernels are staged.
+        Raises IncompatibleCoordinateFrameError fail-closed if conversion is unsupported.
+        """
+        frame_str = str(state.frame)
+        if "STEREOGRAPHIC" in frame_str.upper() or "PROJ" in frame_str.upper():
+            raise IncompatibleCoordinateFrameError(
+                f"Projected surface coordinate system '{state.frame}' cannot be used as a "
+                f"3D Cartesian trajectory reference frame. Trajectories must be specified in "
+                f"3D frames (MOON_ME, MOON_PA, or J2000)."
+            )
+
+        if state.frame == CoordinateFrame.MOON_ME:
+            return state
+
+        if state.frame in (CoordinateFrame.MOON_PA, CoordinateFrame.J2000):
+            from simulator.geometry.spice.manager import (
+                KernelManager,
+                are_canonical_kernels_staged,
+            )
+
+            if not are_canonical_kernels_staged():
+                raise IncompatibleCoordinateFrameError(
+                    f"Cannot transform trajectory state from '{state.frame}' to 'MOON_ME' "
+                    f"without active SPICE frame kernels staged."
+                )
+            try:
+                km = KernelManager()
+                if not km.is_loaded:
+                    km.load_kernels()
+
+                from simulator.geometry.frames.transform import transform_position_vector
+
+                pos_me = transform_position_vector(
+                    state.position_m,
+                    from_frame=str(state.frame),
+                    to_frame="MOON_ME",
+                    et=state.epoch_et,
+                )
+                vel_me = transform_position_vector(
+                    state.velocity_mps,
+                    from_frame=str(state.frame),
+                    to_frame="MOON_ME",
+                    et=state.epoch_et,
+                )
+                return SpacecraftStateVector(
+                    epoch_utc=state.epoch_utc,
+                    epoch_et=state.epoch_et,
+                    position_m=pos_me,
+                    velocity_mps=vel_me,
+                    frame=CoordinateFrame.MOON_ME,
+                )
+            except Exception as exc:
+                raise IncompatibleCoordinateFrameError(
+                    f"SPICE rotation from '{state.frame}' to 'MOON_ME' failed: {exc}"
+                ) from exc
+
+        raise IncompatibleCoordinateFrameError(
+            f"Unsupported reference frame '{state.frame}' for relative geometry calculations."
+        )
+
     def calculate_relative_geometry(
         self,
         spacecraft_state: SpacecraftStateVector,
@@ -99,7 +167,10 @@ class MissionGeometryEngine:
         target_elevation_m: float = 0.0,
     ) -> RelativeGeometrySample:
         """Compute relative geometric relationship from target site to spacecraft in MOON_ME."""
-        # 1. Target Cartesian in MOON_ME
+        # 1. Transform spacecraft state into common physical frame MOON_ME
+        sc_me = self.transform_state_to_moon_me(spacecraft_state)
+
+        # 2. Target Cartesian in MOON_ME
         target_x, target_y, target_z = selenographic_to_cartesian(
             target_lat_deg,
             target_lon_deg,
@@ -107,8 +178,8 @@ class MissionGeometryEngine:
             radius_m=self.reference_radius_m,
         )
 
-        sc_x, sc_y, sc_z = spacecraft_state.position_m
-        vx, vy, vz = spacecraft_state.velocity_mps
+        sc_x, sc_y, sc_z = sc_me.position_m
+        vx, vy, vz = sc_me.velocity_mps
 
         # Relative vector from target site to spacecraft
         rx = sc_x - target_x
@@ -153,10 +224,10 @@ class MissionGeometryEngine:
         altitude_m = sc_radius - self.reference_radius_m
 
         return RelativeGeometrySample(
-            epoch_utc=spacecraft_state.epoch_utc,
-            epoch_et=spacecraft_state.epoch_et,
-            spacecraft_position_m=spacecraft_state.position_m,
-            spacecraft_velocity_mps=spacecraft_state.velocity_mps,
+            epoch_utc=sc_me.epoch_utc,
+            epoch_et=sc_me.epoch_et,
+            spacecraft_position_m=sc_me.position_m,
+            spacecraft_velocity_mps=sc_me.velocity_mps,
             distance_to_target_m=dist,
             range_rate_mps=range_rate,
             relative_position_vector_m=(rx, ry, rz),

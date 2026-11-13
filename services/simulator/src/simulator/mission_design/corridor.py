@@ -155,39 +155,37 @@ class ApproachCorridorEngine:
                     else:
                         unknown_encountered = True
                 else:
-                    # Synthetic / reference fallback datum
-                    # Smooth topography model for polar highlands
-                    synth_elev = target_elevation_m + 120.0 * math.sin(
-                        sample_x / 10000.0
-                    ) * math.cos(sample_y / 10000.0)
-                    segment_elevations.append(synth_elev)
-                    segment_valid_count += 1
-                    total_valid_samples += 1
+                    # Empirical DEM unprovided: terrain is unknown (fail-closed)
+                    unknown_encountered = True
 
             seg_coverage = segment_valid_count / max(segment_total_count, 1)
 
             if segment_elevations:
-                mean_elev = float(np.mean(segment_elevations))
+                mean_elev: float | None = float(np.mean(segment_elevations))
                 elev_range = float(np.ptp(segment_elevations))
-                roughness = float(np.std(segment_elevations))
+                roughness: float | None = float(np.std(segment_elevations))
                 # Segment slope: along-track gradient + cross-track relief
                 along_gradient = math.degrees(math.atan2(abs(elev1 - elev0), max(seg_len, 1e-3)))
                 cross_gradient = math.degrees(math.atan2(elev_range, max(corridor_width_m, 1e-3)))
-                seg_max_slope = max(along_gradient, cross_gradient)
+                seg_max_slope: float | None = max(along_gradient, cross_gradient)
+                all_slopes.append(seg_max_slope)
+                all_roughness.append(roughness)
             else:
-                mean_elev = target_elevation_m
-                roughness = 0.0
-                seg_max_slope = 0.0
-
-            all_slopes.append(seg_max_slope)
-            all_roughness.append(roughness)
+                mean_elev = None
+                roughness = None
+                seg_max_slope = None
 
             findings: list[str] = []
-            if seg_coverage < 1.0:
+            if elevation_grid is None:
+                findings.append(
+                    "MISSING_EMPIRICAL_DEM: Empirical terrain elevation raster unprovided; "
+                    "corridor terrain unknown."
+                )
+            elif seg_coverage < 1.0:
                 findings.append(f"Incomplete terrain coverage: {seg_coverage:.1%} valid cells")
-            if seg_max_slope > 15.0:
+            if seg_max_slope is not None and seg_max_slope > 15.0:
                 findings.append(f"Steep terrain hazard: max slope {seg_max_slope:.1f}°")
-            if roughness > 5.0:
+            if roughness is not None and roughness > 5.0:
                 findings.append(f"High local relief: RMS roughness {roughness:.2f}m")
             if not findings:
                 findings.append("Nominal approach terrain conditions")
@@ -210,10 +208,12 @@ class ApproachCorridorEngine:
             )
             segments.append(segment_analysis)
 
-        overall_coverage = total_valid_samples / max(total_samples, 1)
-        mean_slope = float(np.mean(all_slopes)) if all_slopes else 0.0
-        max_slope = float(np.max(all_slopes)) if all_slopes else 0.0
-        max_rough = float(np.max(all_roughness)) if all_roughness else 0.0
+        overall_coverage = (
+            total_valid_samples / max(total_samples, 1) if elevation_grid is not None else 0.0
+        )
+        mean_slope = float(np.mean(all_slopes)) if all_slopes else None
+        max_slope = float(np.max(all_slopes)) if all_slopes else None
+        max_rough = float(np.max(all_roughness)) if all_roughness else None
 
         return ApproachCorridorResult(
             mission_id=trajectory.trajectory_id,
@@ -223,7 +223,7 @@ class ApproachCorridorEngine:
             mean_slope_deg=mean_slope,
             max_slope_deg=max_slope,
             max_roughness_m=max_rough,
-            unknown_terrain_encountered=unknown_encountered,
+            unknown_terrain_encountered=unknown_encountered or (elevation_grid is None),
             segments=tuple(segments),
         )
 

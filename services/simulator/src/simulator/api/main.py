@@ -66,18 +66,47 @@ def mission_capabilities() -> dict[str, Any]:
     """Inspect readiness of M4 mission design and approach analysis services."""
     from simulator.geometry.spice.manager import are_canonical_kernels_staged
 
+    spice_staged = are_canonical_kernels_staged()
+
     return {
         "status": "ONLINE",
         "service": "AURORA_MISSION_DESIGN_ANALYSIS",
         "version": "AURORA-M4-ENGINE-V1.0.0",
+        "engines_installed": {
+            "mission_geometry": True,
+            "approach_corridor": True,
+            "target_visibility": True,
+            "communication_visibility": True,
+            "operational_windows": True,
+        },
         "capabilities": {
             "mission_geometry": True,
             "approach_corridor": True,
             "target_visibility": True,
             "communication_visibility": True,
             "operational_windows": True,
-            "spice_ephemeris_available": are_canonical_kernels_staged(),
+            "spice_ephemeris_available": spice_staged,
         },
+        "live_data_readiness": {
+            "spice_de421_staged": spice_staged,
+            "lola_20m_dem_staged": False,
+        },
+        "operational_capability_status": {
+            "mission_geometry": "ACTIVE_SPICE" if spice_staged else "ACTIVE_LOCAL_KINEMATICS",
+            "approach_corridor": "FAIL_CLOSED_WHEN_DEM_UNSTAGED",
+            "target_visibility": "ACTIVE_RAY_SPHERE_OCCULTATION",
+            "communication_visibility": (
+                "ACTIVE_SPICE_DE421" if spice_staged else "APPROXIMATE_ANALYTICAL_MODEL"
+            ),
+            "operational_windows": "ACTIVE_MULTI_CONSTRAINT_INTERSECTION",
+        },
+        "ephemeris_model_default": (
+            "SPICE_DE421" if spice_staged else "APPROXIMATE_ANALYTICAL_MODEL"
+        ),
+        "notes": (
+            "Code engines are fully installed. Live scientific readiness is governed by "
+            "SPICE DE421 kernel and LOLA 20m raster DEM staging status."
+        ),
     }
 
 

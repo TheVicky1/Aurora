@@ -196,8 +196,29 @@ def test_m4_ac_06_operational_windows_synthesis(
     standard_mission_config: MissionConfiguration,
 ) -> None:
     service = MissionDesignService()
-    result = service.analyze_mission(standard_mission_config)
-    windows = result.operational_windows
+
+    # 1. Without DEM grid: mandatory terrain coverage constraint fails closed (UNKNOWN)
+    result_nodata = service.analyze_mission(standard_mission_config)
+    windows_nodata = result_nodata.operational_windows
+    assert len(windows_nodata.candidate_windows) == 0
+    assert len(windows_nodata.rejected_intervals) >= 1
+    assert any(
+        "INDETERMINATE_UNKNOWN" in rej.trade_off_notes or "UNKNOWN" in rej.rejection_reasons[0]
+        for rej in windows_nodata.rejected_intervals
+    )
+
+    # 2. With DEM grid: mandatory terrain coverage constraint is satisfied -> candidate window
+    import numpy as np
+
+    grid = np.full((100, 100), 1000.0, dtype=float)
+    result_with_grid = service.analyze_mission(
+        standard_mission_config,
+        elevation_grid=grid,
+        grid_resolution_m=500.0,
+        grid_origin_x_m=0.0,
+        grid_origin_y_m=-25000.0,
+    )
+    windows = result_with_grid.operational_windows
     assert len(windows.candidate_windows) >= 1
     for win in windows.candidate_windows:
         assert win.is_fully_compliant is True
