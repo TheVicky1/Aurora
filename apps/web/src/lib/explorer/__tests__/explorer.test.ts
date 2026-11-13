@@ -158,4 +158,47 @@ describe("Gate G8: Lunar Mission Explorer Data Integrity & Contracts", () => {
     expect(relaxed.suitabilityScore).toBeTypeOf("number");
     expect(relaxed.suitabilityScore!).toBeGreaterThan(0);
   });
+
+  it("strictly enforces illumination constraint match, evaluates messages, and aligns criterionScores", () => {
+    const candidate = LANDING_CANDIDATES[0]; // sunVisibilityFraction = 0.862
+
+    // Tighten min illumination to 0.95 (above 86.2%): must fail hard constraint
+    const tightenedIllum = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      minIlluminationFraction: 0.95
+    });
+
+    expect(tightenedIllum.hardConstraintsPassed).toBe(false);
+    expect(tightenedIllum.outcome).toBe("UNSUITABLE");
+    expect(tightenedIllum.suitabilityScore).toBeNull();
+    expect(tightenedIllum.failedConstraints.some((f) => f.includes("Sun visibility"))).toBe(true);
+
+    const illumResult = tightenedIllum.constraintResults.find(
+      (c) => c.constraintId === "MIN_ILLUMINATION"
+    );
+    expect(illumResult).toBeDefined();
+    expect(illumResult!.status).toBe("FAILED");
+    expect(illumResult!.thresholdValue).toBe(0.95);
+    expect(illumResult!.message).toContain("below required threshold");
+
+    // Rebuild criterionScores reflects the preview scoring weights
+    expect(tightenedIllum.criterionScores.length).toBe(4);
+    expect(tightenedIllum.criterionScores[0].weightedContribution).toBe(0);
+
+    // When passing, criterionScores match suitabilityScore
+    const passedCandidate = evaluateCandidateUnderConstraints(candidate, {
+      ...DEFAULT_CONSTRAINTS,
+      maxSlopeDeg: 20.0,
+      minIlluminationFraction: 0.7
+    });
+    expect(passedCandidate.hardConstraintsPassed).toBe(true);
+    expect(passedCandidate.suitabilityScore).toBeTypeOf("number");
+
+    const totalContribution = passedCandidate.criterionScores.reduce(
+      (acc, c) => acc + c.weightedContribution,
+      0
+    );
+    // Total contribution should closely match suitabilityScore * 100
+    expect(Math.abs(totalContribution - (passedCandidate.suitabilityScore! * 100))).toBeLessThanOrEqual(0.2);
+  });
 });

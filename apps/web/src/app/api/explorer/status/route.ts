@@ -12,26 +12,29 @@ export async function checkSimulatorRuntime(): Promise<SimulatorRuntimeStatus> {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 800);
-    const res = await fetch(`${origin}/api/v1/capabilities`, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" }
-    });
-    clearTimeout(timeoutId);
-    if (!res.ok) {
+    try {
+      const res = await fetch(`${origin}/api/v1/capabilities`, {
+        signal: controller.signal,
+        headers: { Accept: "application/json" }
+      });
+      if (!res.ok) {
+        return {
+          connected: false,
+          spiceEphemeris: false,
+          terrainHorizon: false,
+          reason: `Simulator responded with HTTP ${res.status}`
+        };
+      }
+      const data = await res.json();
       return {
-        connected: false,
-        spiceEphemeris: false,
-        terrainHorizon: false,
-        reason: `Simulator responded with HTTP ${res.status}`
+        connected: true,
+        spiceEphemeris: Boolean(data?.spice_ephemeris),
+        terrainHorizon: Boolean(data?.terrain_horizon),
+        reason: data?.reason
       };
+    } finally {
+      clearTimeout(timeoutId);
     }
-    const data = await res.json();
-    return {
-      connected: true,
-      spiceEphemeris: Boolean(data?.spice_ephemeris),
-      terrainHorizon: Boolean(data?.terrain_horizon),
-      reason: data?.reason
-    };
   } catch (err) {
     return {
       connected: false,
