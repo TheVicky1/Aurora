@@ -113,9 +113,13 @@
             </div>
             <h2 id="contact-heading" class="aurora-contact-heading">Get in touch</h2>
 
-            <form id="contact-form" class="aurora-minimal-form" novalidate>
+            <form id="contact-form" class="aurora-minimal-form" action="https://formsubmit.co/teamsaurora@gmail.com" method="POST" novalidate>
               <!-- Honeypot spam trap -->
               <input type="text" name="bot_check" id="contact-bot-check" style="display:none !important;" tabindex="-1" autocomplete="off" />
+              <!-- FormSubmit configuration: structured tabular formatting -->
+              <input type="hidden" name="_template" value="table" />
+              <input type="hidden" name="_subject" value="New Aurora Contact Inquiry" />
+              <input type="hidden" name="_captcha" value="false" />
 
               <div class="form-row form-row-two-col">
                 <div class="form-group">
@@ -191,7 +195,7 @@
                 </div>
 
                 <div class="form-button-group">
-                  <button type="submit" id="contact-submit-btn" class="aurora-contact-submit-btn aurora-btn-technical" disabled aria-disabled="true" title="Contact form coming soon.">
+                  <button type="submit" id="contact-submit-btn" class="aurora-contact-submit-btn aurora-btn-technical">
                     <span class="aurora-btn-text-frame">
                       <span class="aurora-btn-text-reel">
                         <span class="aurora-btn-text-primary btn-text">SUBMIT</span>
@@ -219,7 +223,7 @@
               </div>
 
               <!-- Form Status Banner -->
-              <div id="contact-status" class="contact-status-banner" role="status" aria-live="polite" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #e2e8f0;">Contact form coming soon.</div>
+              <div id="contact-status" class="contact-status-banner" role="status" aria-live="polite" hidden></div>
             </form>
           </div>
         </div>
@@ -362,10 +366,76 @@
         return valid;
       }
 
-      form.addEventListener("submit", (e) => {
+      form.addEventListener("submit", async (e) => {
         e.preventDefault();
-        statusBanner.hidden = false;
-        statusBanner.textContent = "Contact form coming soon.";
+        statusBanner.hidden = true;
+        statusBanner.className = "contact-status-banner";
+        statusBanner.textContent = "";
+
+        if (!validateClient()) {
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.classList.add("is-loading");
+        const btnTexts = submitBtn.querySelectorAll(".btn-text");
+        btnTexts.forEach((el) => { el.textContent = "SENDING..."; });
+
+        const payload = {
+          "Name": nameInput.value.trim(),
+          "Email": emailInput.value.trim(),
+          "Company": companyInput.value.trim() || "N/A",
+          "Message": messageInput.value.trim(),
+          "_template": "table",
+          "_subject": "New Aurora Contact Inquiry from " + nameInput.value.trim(),
+          "_captcha": "false"
+        };
+        if (botCheck && botCheck.value) {
+          payload["bot_check"] = botCheck.value;
+        }
+
+        try {
+          const res = await fetch("https://formsubmit.co/ajax/teamsaurora@gmail.com", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json"
+            },
+            body: JSON.stringify(payload)
+          });
+
+          const data = await res.json().catch(() => ({}));
+
+          if (res.ok && (data.success === "true" || data.success === true)) {
+            statusBanner.className = "contact-status-banner is-success";
+            statusBanner.textContent = data.message || "Thank you! Your message has been sent to the Aurora team.";
+            statusBanner.hidden = false;
+            form.reset();
+          } else if (data.message && data.message.includes("Activation")) {
+            statusBanner.className = "contact-status-banner is-success";
+            statusBanner.textContent = "Thank you! An activation confirmation has been sent to the team. Once confirmed, your message will be processed.";
+            statusBanner.hidden = false;
+            form.reset();
+          } else {
+            statusBanner.className = "contact-status-banner is-error";
+            statusBanner.textContent = data.message || "Failed to submit message. Please try again.";
+            statusBanner.hidden = false;
+          }
+        } catch (err) {
+          try {
+            form.submit();
+            return;
+          } catch {
+            statusBanner.className = "contact-status-banner is-error";
+            statusBanner.textContent = "Network error. Please check your connection and try again.";
+            statusBanner.hidden = false;
+          }
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove("is-loading");
+          const btnTexts = submitBtn.querySelectorAll(".btn-text");
+          btnTexts.forEach((el) => { el.textContent = "SUBMIT"; });
+        }
       });
     })();
   </script>

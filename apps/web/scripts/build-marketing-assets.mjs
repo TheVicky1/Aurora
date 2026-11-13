@@ -243,40 +243,126 @@ function connectExplorerCtas(html) {
   return out;
 }
 
-// Temporarily disables contact form submission pending backend implementation,
-// displaying a clear, accessible notice while preserving the form layout.
-function disableContactForm(html) {
-  // 1. Disable submit button
+// Configures contact form submission to FormSubmit (teamsaurora@gmail.com)
+// with structured tabular email presentation, field validation, and accessible feedback.
+function configureContactForm(html) {
+  // 1. Configure form element with FormSubmit action, method, and hidden fields for table format & captcha
   let out = html.replace(
+    /<form id=["']contact-form["'][^>]*>/gi,
+    `<form id="contact-form" class="aurora-minimal-form" action="https://formsubmit.co/teamsaurora@gmail.com" method="POST" novalidate>
+              <!-- FormSubmit configuration: structured tabular formatting -->
+              <input type="hidden" name="_template" value="table" />
+              <input type="hidden" name="_subject" value="New Aurora Contact Inquiry" />
+              <input type="hidden" name="_captcha" value="false" />`
+  );
+
+  // 2. Ensure submit button is active and accessible (not disabled)
+  out = out.replace(
     /<button([^>]*id=["']contact-submit-btn["'][^>]*)>/gi,
     (_m, attrs) => {
       const clean = attrs
         .replace(/\s*\bdisabled\b/gi, "")
         .replace(/\s*\baria-disabled=["'][^"']*["']/gi, "")
         .replace(/\s*\btitle=["'][^"']*["']/gi, "");
-      return `<button${clean} disabled aria-disabled="true" title="Contact form coming soon.">`;
+      return `<button${clean}>`;
     }
   );
 
-  // 2. Make status banner visible with 'Contact form coming soon.'
+  // 3. Ensure status banner is initially hidden and ready for polite announcements
   out = out.replace(
     /<div id=["']contact-status["'][^>]*>[\s\S]*?<\/div>/gi,
-    '<div id="contact-status" class="contact-status-banner" role="status" aria-live="polite" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #e2e8f0;">Contact form coming soon.</div>'
+    '<div id="contact-status" class="contact-status-banner" role="status" aria-live="polite" hidden></div>'
   );
 
-  // 3. Disable submit handler so it prevents submission and avoids calling unimplemented endpoint
+  // 4. Transform the submit handler to post to FormSubmit AJAX endpoint with structured tabular fields
+  const ajaxHandler = `form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        statusBanner.hidden = true;
+        statusBanner.className = "contact-status-banner";
+        statusBanner.textContent = "";
+
+        if (!validateClient()) {
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.classList.add("is-loading");
+        const btnTexts = submitBtn.querySelectorAll(".btn-text");
+        btnTexts.forEach((el) => { el.textContent = "SENDING..."; });
+
+        const payload = {
+          "Name": nameInput.value.trim(),
+          "Email": emailInput.value.trim(),
+          "Company": companyInput.value.trim() || "N/A",
+          "Message": messageInput.value.trim(),
+          "_template": "table",
+          "_subject": "New Aurora Contact Inquiry from " + nameInput.value.trim(),
+          "_captcha": "false"
+        };
+        if (botCheck && botCheck.value) {
+          payload["bot_check"] = botCheck.value;
+        }
+
+        try {
+          const res = await fetch("https://formsubmit.co/ajax/teamsaurora@gmail.com", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json"
+            },
+            body: JSON.stringify(payload)
+          });
+
+          const data = await res.json().catch(() => ({}));
+
+          if (res.ok && (data.success === "true" || data.success === true)) {
+            statusBanner.className = "contact-status-banner is-success";
+            statusBanner.textContent = data.message || "Thank you! Your message has been sent to the Aurora team.";
+            statusBanner.hidden = false;
+            form.reset();
+          } else if (data.message && data.message.includes("Activation")) {
+            statusBanner.className = "contact-status-banner is-success";
+            statusBanner.textContent = "Thank you! An activation confirmation has been sent to the team. Once confirmed, your message will be processed.";
+            statusBanner.hidden = false;
+            form.reset();
+          } else {
+            statusBanner.className = "contact-status-banner is-error";
+            statusBanner.textContent = data.message || "Failed to submit message. Please try again.";
+            statusBanner.hidden = false;
+          }
+        } catch (err) {
+          try {
+            form.submit();
+            return;
+          } catch {
+            statusBanner.className = "contact-status-banner is-error";
+            statusBanner.textContent = "Network error. Please check your connection and try again.";
+            statusBanner.hidden = false;
+          }
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove("is-loading");
+          const btnTexts = submitBtn.querySelectorAll(".btn-text");
+          btnTexts.forEach((el) => { el.textContent = "SUBMIT"; });
+        }
+      });
+    })();`;
+
   out = out.replace(
-    /form\.addEventListener\("submit",\s*async\s*\([^)]*\)\s*=>\s*\{[\s\S]*?\}\);\s*\}\)\(\);/gi,
-    'form.addEventListener("submit", (e) => {\n        e.preventDefault();\n        statusBanner.hidden = false;\n        statusBanner.textContent = "Contact form coming soon.";\n      });\n    })();'
+    /form\.addEventListener\("submit",\s*(?:async\s*)?\([^)]*\)\s*=>\s*\{[\s\S]*?\}\);\s*\}\)\(\);/gi,
+    ajaxHandler
   );
 
   return out;
 }
 
+// Deprecated alias preserved for backwards compatibility with any tooling
+const disableContactForm = configureContactForm;
+
 function transformMarketingHtml(page, html) {
   let transformed = connectExplorerCtas(html);
   if (page === "contact") {
-    transformed = disableContactForm(transformed);
+    transformed = configureContactForm(transformed);
   }
   if (page === "pricing") {
     transformed = transformed.replace(
@@ -426,7 +512,7 @@ function build(args) {
   }
 }
 
-export { collectRefs, connectExplorerCtas, disableContactForm, transformMarketingHtml };
+export { collectRefs, configureContactForm, connectExplorerCtas, disableContactForm, transformMarketingHtml };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
