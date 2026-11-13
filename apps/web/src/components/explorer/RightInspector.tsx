@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import { BENCHMARK_MISSION_ANALYSIS, TRAVERSE_ROUTES } from "@/lib/explorer/data";
-import type { CandidateAssessmentOutcome } from "@/lib/explorer/types";
+import type { CandidateAssessmentOutcome, MissionDesignAnalysisResult } from "@/lib/explorer/types";
 
 type InspectorTab = "overview" | "approach" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
 
@@ -32,13 +32,140 @@ export function RightInspector() {
     );
   }, [selectedCandidate]);
 
-  const missionAnalysis = useMemo(() => {
+  // M4 Interactive Mission Configuration & API Fetch State
+  const [corridorWidthM, setCorridorWidthM] = useState<number>(1000);
+  const [maxSlopeDeg, setMaxSlopeDeg] = useState<number>(15);
+  const [minElevationDeg, setMinElevationDeg] = useState<number>(15);
+  const [minCoveragePct, setMinCoveragePct] = useState<number>(85);
+  const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
+
+  const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
+  const [apiResult, setApiResult] = useState<MissionDesignAnalysisResult | null>(null);
+  const [dataSourceMode, setDataSourceMode] = useState<string>("REFERENCE_BENCHMARK_PRESET");
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const defaultBenchmarkAnalysis = useMemo(() => {
     if (!selectedCandidate) return BENCHMARK_MISSION_ANALYSIS["CANDIDATE_SHACKLETON_PEAK_A"];
     return (
       BENCHMARK_MISSION_ANALYSIS[selectedCandidate.id] ??
       BENCHMARK_MISSION_ANALYSIS["CANDIDATE_SHACKLETON_PEAK_A"]
     );
   }, [selectedCandidate]);
+
+  const executeMissionAnalysis = useCallback(async () => {
+    if (!selectedCandidate) return;
+    setLoadingAnalysis(true);
+    setApiError(null);
+    try {
+      const payload = {
+        mission_id: `MISSION_${selectedCandidate.id}_CONFIG`,
+        mission_name: `${selectedCandidate.name} Approach Profile`,
+        target_candidate_id: selectedCandidate.id,
+        target_coordinates: {
+          latitude_deg: selectedCandidate.latitudeDeg,
+          longitude_deg: selectedCandidate.longitudeDeg,
+          elevation_datum_m: selectedCandidate.terrainStats?.elevationMeanM ?? 0.0,
+          height_m: 0.0,
+          frame: "MOON_ME"
+        },
+        trajectory: {
+          trajectory_id: `TRAJ_${selectedCandidate.id}_APPROACH`,
+          source_type: "KINEMATIC_REFERENCE_ARC",
+          coordinate_frame: "MOON_ME",
+          time_system: "UTC",
+          states: [
+            {
+              epoch_utc: "2026-11-13T00:00:00Z",
+              epoch_et: 847843200.0,
+              position_m: [
+                selectedCandidate.polarStereoXM * 0.1,
+                selectedCandidate.polarStereoYM * 0.1,
+                1737400.0 + 30000.0
+              ],
+              velocity_m_per_s: [120.0, -80.0, -15.0],
+              coordinate_frame: "MOON_ME"
+            },
+            {
+              epoch_utc: "2026-11-13T00:45:00Z",
+              epoch_et: 847845900.0,
+              position_m: [
+                selectedCandidate.polarStereoXM,
+                selectedCandidate.polarStereoYM,
+                1737400.0 + (selectedCandidate.terrainStats?.elevationMeanM ?? 0.0) + 50.0
+              ],
+              velocity_m_per_s: [0.0, 0.0, -2.0],
+              coordinate_frame: "MOON_ME"
+            }
+          ]
+        },
+        corridor_width_m: corridorWidthM,
+        constraints: [
+          {
+            constraint_id: "CONSTRAINT_TARGET_VIS",
+            constraint_type: "REQUIRE_TARGET_VISIBILITY",
+            threshold_value: 1.0,
+            unit: "boolean",
+            is_mandatory: true
+          },
+          {
+            constraint_id: "CONSTRAINT_APPROACH_COVERAGE",
+            constraint_type: "MIN_APPROACH_TERRAIN_COVERAGE",
+            threshold_value: minCoveragePct / 100.0,
+            unit: "fraction",
+            is_mandatory: true
+          },
+          {
+            constraint_id: "CONSTRAINT_MAX_SLOPE",
+            constraint_type: "MAX_APPROACH_SLOPE_DEG",
+            threshold_value: maxSlopeDeg,
+            unit: "deg",
+            is_mandatory: false
+          },
+          {
+            constraint_id: "CONSTRAINT_MIN_ELEVATION",
+            constraint_type: "MIN_TARGET_ELEVATION_DEG",
+            threshold_value: minElevationDeg,
+            unit: "deg",
+            is_mandatory: false
+          }
+        ]
+      };
+
+      const res = await fetch("/api/missions/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        // Fallback to GET for benchmark presets
+        const getRes = await fetch(`/api/missions/analyze?candidateId=${selectedCandidate.id}`);
+        if (getRes.ok) {
+          const getData = await getRes.json();
+          setApiResult(getData.result);
+          setDataSourceMode(getData.data_source_mode ?? "REFERENCE_BENCHMARK_PRESET");
+        } else {
+          setApiError(`API returned status ${res.status}`);
+        }
+      } else {
+        const data = await res.json();
+        setApiResult(data.result);
+        setDataSourceMode(data.data_source_mode ?? "LIVE_EMPIRICAL_SIMULATION");
+      }
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : "Failed to invoke mission API");
+    } finally {
+      setLoadingAnalysis(false);
+    }
+  }, [selectedCandidate, corridorWidthM, maxSlopeDeg, minElevationDeg, minCoveragePct]);
+
+  useEffect(() => {
+    if (selectedCandidate && activeTab === "approach") {
+      executeMissionAnalysis();
+    }
+  }, [selectedCandidate, activeTab, executeMissionAnalysis]);
+
+  const missionAnalysis = apiResult ?? defaultBenchmarkAnalysis;
 
   const isCompared = useMemo(() => {
     if (!selectedCandidate) return false;
@@ -342,6 +469,126 @@ export function RightInspector() {
                     Analytical corridor and geometry analysis only. This analysis does not model spacecraft descent dynamics, thrust, guidance, or flight control, and does not constitute certified landing safety clearance.
                   </p>
                 </div>
+
+                {/* Active Backend Service Status Bar */}
+                <div className="flex items-center justify-between p-2 rounded bg-slate-900/80 border border-cyan-900/50 text-[10px] font-mono">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        dataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
+                          ? "bg-emerald-400 animate-pulse"
+                          : "bg-cyan-400"
+                      }`}
+                    />
+                    <span className="font-semibold text-slate-200">
+                      {dataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
+                        ? "LIVE SIMULATOR (PYTHON)"
+                        : "REFERENCE BENCHMARK PRESET"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsConfigOpen((v) => !v)}
+                    className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                  >
+                    {isConfigOpen ? "Hide Config" : "Configure Mission"}
+                  </button>
+                </div>
+
+                {/* Mission Parameter Configuration Accordion */}
+                {isConfigOpen && (
+                  <div className="p-3 rounded-lg border border-cyan-700/50 bg-slate-900/70 space-y-3">
+                    <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                      <span>Mission Parameters & Constraints</span>
+                      <span className="text-[10px] font-normal text-slate-400">Customizable</span>
+                    </div>
+
+                    <div className="space-y-2 text-[11px]">
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Corridor Width (W):</span>
+                          <span className="font-mono text-cyan-300">{corridorWidthM} m</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="500"
+                          max="5000"
+                          step="250"
+                          value={corridorWidthM}
+                          onChange={(e) => setCorridorWidthM(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Max Approach Slope:</span>
+                          <span className="font-mono text-cyan-300">{maxSlopeDeg}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="5"
+                          max="30"
+                          step="1"
+                          value={maxSlopeDeg}
+                          onChange={(e) => setMaxSlopeDeg(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Min Target Elevation:</span>
+                          <span className="font-mono text-cyan-300">{minElevationDeg}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0"
+                          max="45"
+                          step="5"
+                          value={minElevationDeg}
+                          onChange={(e) => setMinElevationDeg(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-slate-300 mb-1">
+                          <span>Min Terrain Coverage:</span>
+                          <span className="font-mono text-cyan-300">{minCoveragePct}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="50"
+                          max="100"
+                          step="5"
+                          value={minCoveragePct}
+                          onChange={(e) => setMinCoveragePct(Number(e.target.value))}
+                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={loadingAnalysis}
+                      onClick={executeMissionAnalysis}
+                      className="w-full py-1.5 mt-2 rounded bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 text-white font-mono text-xs font-semibold tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {loadingAnalysis ? (
+                        <>
+                          <span className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <span>EVALUATING VIA BACKEND API...</span>
+                        </>
+                      ) : (
+                        <span>RUN MISSION ANALYSIS (API)</span>
+                      )}
+                    </button>
+                    {apiError && (
+                      <div className="text-[10px] text-rose-400 mt-1">{apiError}</div>
+                    )}
+                  </div>
+                )}
 
                 {/* Corridor Dimensions & Topography */}
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
