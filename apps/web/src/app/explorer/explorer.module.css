@@ -5,37 +5,334 @@
   --explorer-muted: #8492a5;
   --explorer-accent: #7bc9f4;
   --explorer-border: rgb(255 255 255 / 12%);
-
   position: relative;
   inline-size: 100%;
   block-size: 100vh;
   block-size: 100dvh;
-  overflow: auto;
-  background-color: var(--explorer-canvas);
+  overflow: hidden;
+  background: var(--explorer-canvas);
   color: var(--explorer-foreground);
-}
-
-.viewport {
-  position: relative;
-  block-size: min(100vw, 80vh);
-  block-size: min(100%, 100vw, 80dvh);
-  min-block-size: 1px;
-  border-block: 1px solid var(--explorer-border);
-}
-
-/* The renderer measures its own container before it inserts the canvas. */
-.viewport > div {
-  position: relative;
+  font: 12px/1.5 Inter, system-ui, sans-serif;
   isolation: isolate;
-  inline-size: 100%;
-  block-size: 100%;
+}
+.root *, .root *::before, .root *::after { box-sizing: border-box; }
+.root button, .root input, .root select, .root summary { font: inherit; }
+.root button {
+  min-block-size: 32px; padding: 6px 10px;
+  background: #141a22; color: var(--explorer-secondary);
+  border: 1px solid var(--explorer-border); border-radius: 6px;
+  font-weight: 500; cursor: pointer;
+}
+.root button:hover { background: #202a35; color: var(--explorer-foreground); }
+.root button[aria-pressed="true"] { color: var(--explorer-accent); background: #1b2a37; border-color: #7bc9f466; }
+.root button:disabled { opacity: .45; cursor: not-allowed; }
+.root :is(button, a, input, select, summary):focus-visible { outline: 2px solid var(--explorer-accent); outline-offset: 3px; }
+.root :is(input, select) { color: var(--explorer-foreground); background: #0c1118; border: 1px solid #ffffff26; border-radius: 6px; padding: 8px; min-width: 0; max-width: 100%; min-height: 36px; }
+.root input[type="range"] { padding: 0; width: 100%; accent-color: var(--explorer-accent); }
+.root :is(h2,h3,h4) { font-family: "Space Grotesk", Inter, sans-serif; line-height: 1.3; margin: 0 0 8px; }
+.root p { margin: 6px 0; color: var(--explorer-secondary); }
+.root label { display: block; }
+.root a { color: inherit; text-decoration: none; }
+.root :is(aside, dialog) { scrollbar-width: thin; scrollbar-color: #3c4858 transparent; }
+.viewport { position: absolute; inset: 66px 344px 112px 304px; min-width: 0; min-height: 1px; }
+/* Keep a single measured renderer container; canvas never participates in layout. */
+.viewport > div { position: relative; isolation: isolate; width: 100%; height: 100%; overflow: hidden; }
+.viewport > div > canvas { position: absolute; inset: 0; z-index: -1; display: block; max-width: 100%; max-height: 100%; }
+.panelControls, .panelDismiss { display: none; }
+.missionSlot, .inspectorSlot { display: contents; }
+@media (max-width: 1100px) {
+  .viewport { inset: 116px 12px 142px; }
+  .panelControls { position: absolute; top: 66px; left: 16px; right: 16px; z-index: 35; display: flex; justify-content: space-between; gap: 8px; }
+  .missionSlot, .inspectorSlot { display: none; }
+  .root[data-panel="mission"] .missionSlot, .root[data-panel="inspector"] .inspectorSlot { display: contents; }
+  .panelDismiss { position: absolute; display: block; z-index: 36; right: 16px; top: 108px; }
+}
+@media (max-width: 600px) {
+  .viewport { inset: 146px 0 178px; display: flex; align-items: center; }
+  .root .viewport > div { height: min(100%, 100vw); overflow: visible; }
+  .panelControls { top: 104px; left: 12px; right: 12px; }
+  .panelDismiss { top: auto; bottom: 170px; right: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root *, .root *::before, .root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-.viewport > div > canvas {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  display: block;
-  max-inline-size: 100%;
-  max-block-size: 100%;
-}
+/* Scoped layout vocabulary for the existing Explorer JSX. No global utilities or science logic. */
+.root [class~="absolute"] { position:absolute; }
+.root [class~="bg-["] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-amber-400"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-amber-500/80"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-amber-950"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-amber-950/20"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-amber-950/30"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-amber-950/80"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-cyan-400"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-cyan-500"] { background:#7bc9f4; }
+.root [class~="bg-cyan-600"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-cyan-950"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-cyan-950/20"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-cyan-950/30"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-cyan-950/40"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-cyan-950/60"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-emerald-400"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-emerald-500/80"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-emerald-950"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-emerald-950/20"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-emerald-950/80"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-red-500/80"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-rose-400"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-rose-950"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-rose-950/20"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-rose-950/30"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-rose-950/80"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-400"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-700"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-800"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-900"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-900/40"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-900/50"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-900/60"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-900/70"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-900/80"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-900/90"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-950"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-950/50"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-950/60"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-950/70"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-slate-950/90"] { background-color:rgb(18 24 32 / 85%); }
+.root [class~="bg-white"] { background:#f4f6fa; }
+.root [class~="block"] { display:block; }
+.root [class~="border"] { border:1px solid var(--explorer-border); }
+.root [class~="border-2"] { border:2px solid var(--explorer-border); }
+.root [class~="border-amber-300"] { border-color:var(--explorer-border); }
+.root [class~="border-amber-500/40"] { border-color:var(--explorer-border); }
+.root [class~="border-amber-500/50"] { border-color:var(--explorer-border); }
+.root [class~="border-amber-900/40"] { border-color:var(--explorer-border); }
+.root [class~="border-b"] { border-bottom:1px solid var(--explorer-border); }
+.root [class~="border-b-2"] { border-bottom:2px solid var(--explorer-border); }
+.root [class~="border-collapse"] { border-collapse:collapse; }
+.root [class~="border-cyan-400"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-400/50"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-500"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-500/30"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-500/40"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-500/50"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-600/40"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-700/50"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-700/60"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-800"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-800/60"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-800/80"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-900/40"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-900/50"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-900/60"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-950"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-950/50"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-950/60"] { border-color:var(--explorer-border); }
+.root [class~="border-cyan-950/80"] { border-color:var(--explorer-border); }
+.root [class~="border-emerald-300"] { border-color:var(--explorer-border); }
+.root [class~="border-emerald-500/40"] { border-color:var(--explorer-border); }
+.root [class~="border-emerald-500/50"] { border-color:var(--explorer-border); }
+.root [class~="border-emerald-500/60"] { border-color:var(--explorer-border); }
+.root [class~="border-emerald-900/40"] { border-color:var(--explorer-border); }
+.root [class~="border-emerald-900/50"] { border-color:var(--explorer-border); }
+.root [class~="border-rose-500/40"] { border-color:var(--explorer-border); }
+.root [class~="border-rose-500/50"] { border-color:var(--explorer-border); }
+.root [class~="border-rose-900/40"] { border-color:var(--explorer-border); }
+.root [class~="border-slate-600"] { border-color:var(--explorer-border); }
+.root [class~="border-slate-700"] { border-color:var(--explorer-border); }
+.root [class~="border-slate-800"] { border-color:var(--explorer-border); }
+.root [class~="border-slate-800/80"] { border-color:var(--explorer-border); }
+.root [class~="border-slate-900"] { border-color:var(--explorer-border); }
+.root [class~="border-t"] { border-top:1px solid var(--explorer-border); }
+.root [class~="border-transparent"] { border-color:transparent; }
+.root [class~="bottom-16"] { bottom:64px; }
+.root [class~="break-all"] { overflow-wrap:anywhere; }
+.root [class~="cursor-grab"] { cursor:grab; }
+.root [class~="flex"] { display:flex; }
+.root [class~="flex-1"] { flex:1 1 0%;min-height:0;min-width:0; }
+.root [class~="flex-col"] { flex-direction:column; }
+.root [class~="flex-wrap"] { flex-wrap:wrap; }
+.root [class~="font-bold"] { font-weight:700; }
+.root [class~="font-medium"] { font-weight:500; }
+.root [class~="font-mono"] { font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums; }
+.root [class~="font-normal"] { font-weight:400; }
+.root [class~="font-sans"] { font-family:Inter,system-ui,sans-serif; }
+.root [class~="font-semibold"] { font-weight:600; }
+.root [class~="gap-1"] { gap:4px; }
+.root [class~="gap-1.5"] { gap:6px; }
+.root [class~="gap-2"] { gap:8px; }
+.root [class~="gap-3"] { gap:12px; }
+.root [class~="gap-4"] { gap:16px; }
+.root [class~="gap-x-3"] { column-gap:12px; }
+.root [class~="gap-y-1"] { row-gap:4px; }
+.root [class~="grid"] { display:grid; }
+.root [class~="grid-cols-1"] { grid-template-columns:repeat(1,minmax(0,1fr)); }
+.root [class~="grid-cols-2"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.root [class~="grid-cols-3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.root [class~="grid-cols-5"] { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.root [class~="grid-cols-6"] { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.root [class~="grid-rows-6"] { grid-template-rows:repeat(6,minmax(0,1fr)); }
+.root [class~="h-1.5"] { height:6px; }
+.root [class~="h-10"] { height:40px; }
+.root [class~="h-12"] { height:48px; }
+.root [class~="h-2"] { height:8px; }
+.root [class~="h-2.5"] { height:10px; }
+.root [class~="h-3"] { height:12px; }
+.root [class~="h-4"] { height:16px; }
+.root [class~="h-5"] { height:20px; }
+.root [class~="h-6"] { height:24px; }
+.root [class~="h-8"] { height:32px; }
+.root [class~="h-full"] { height:100%; }
+.root [class~="hidden"] { display:none; }
+.root [class~="inline-block"] { display:inline-block; }
+.root [class~="inline-flex"] { display:inline-flex; }
+.root [class~="inset-0"] { inset:0; }
+.root [class~="items-center"] { align-items:center; }
+.root [class~="items-end"] { align-items:flex-end; }
+.root [class~="items-start"] { align-items:flex-start; }
+.root [class~="justify-between"] { justify-content:space-between; }
+.root [class~="justify-center"] { justify-content:center; }
+.root [class~="justify-end"] { justify-content:flex-end; }
+.root [class~="leading-relaxed"] { line-height:1.65; }
+.root [class~="leading-tight"] { line-height:1.3; }
+.root [class~="left-1/2"] { left:50%; }
+.root [class~="list-disc"] { list-style-type:disc; }
+.root [class~="list-inside"] { list-style-position:inside; }
+.root [class~="mb-1"] { margin-bottom:4px; }
+.root [class~="mb-1.5"] { margin-bottom:6px; }
+.root [class~="mb-2"] { margin-bottom:8px; }
+.root [class~="mb-3"] { margin-bottom:12px; }
+.root [class~="ml-2"] { margin-left:8px; }
+.root [class~="mr-1"] { margin-right:4px; }
+.root [class~="mt-0.5"] { margin-top:2px; }
+.root [class~="mt-1"] { margin-top:4px; }
+.root [class~="mt-2"] { margin-top:8px; }
+.root [class~="mt-3"] { margin-top:12px; }
+.root [class~="mt-4"] { margin-top:16px; }
+.root [class~="my-4"] { margin-block:16px; }
+.root [class~="overflow-auto"] { overflow:auto; }
+.root [class~="overflow-hidden"] { overflow:hidden; }
+.root [class~="overflow-x-auto"] { overflow-x:auto; }
+.root [class~="overflow-y-auto"] { overflow-y:auto; }
+.root [class~="p-0.5"] { padding:2px; }
+.root [class~="p-1"] { padding:4px; }
+.root [class~="p-1.5"] { padding:6px; }
+.root [class~="p-2"] { padding:8px; }
+.root [class~="p-2.5"] { padding:10px; }
+.root [class~="p-3"] { padding:12px; }
+.root [class~="p-4"] { padding:16px; }
+.root [class~="p-6"] { padding:24px; }
+.root [class~="pb-2"] { padding-bottom:8px; }
+.root [class~="pl-4"] { padding-left:16px; }
+.root [class~="pointer-events-auto"] { pointer-events:auto; }
+.root [class~="pointer-events-none"] { pointer-events:none; }
+.root [class~="pr-2"] { padding-right:8px; }
+.root [class~="pt-1"] { padding-top:4px; }
+.root [class~="pt-2"] { padding-top:8px; }
+.root [class~="px-1"] { padding-inline:4px; }
+.root [class~="px-1.5"] { padding-inline:6px; }
+.root [class~="px-2"] { padding-inline:8px; }
+.root [class~="px-2.5"] { padding-inline:10px; }
+.root [class~="px-3"] { padding-inline:12px; }
+.root [class~="px-4"] { padding-inline:16px; }
+.root [class~="px-5"] { padding-inline:20px; }
+.root [class~="px-6"] { padding-inline:24px; }
+.root [class~="py-0.2"] { padding-block:0.8px; }
+.root [class~="py-0.5"] { padding-block:2px; }
+.root [class~="py-1"] { padding-block:4px; }
+.root [class~="py-1.5"] { padding-block:6px; }
+.root [class~="py-12"] { padding-block:48px; }
+.root [class~="py-2"] { padding-block:8px; }
+.root [class~="py-2.5"] { padding-block:10px; }
+.root [class~="py-3"] { padding-block:12px; }
+.root [class~="py-4"] { padding-block:16px; }
+.root [class~="relative"] { position:relative; }
+.root [class~="right-6"] { right:24px; }
+.root [class~="rounded"] { border-radius:4px; }
+.root [class~="rounded-full"] { border-radius:999px; }
+.root [class~="rounded-lg"] { border-radius:8px; }
+.root [class~="rounded-xl"] { border-radius:10px; }
+.root [class~="space-y-0.5"] > * + * { margin-top:2px; }
+.root [class~="space-y-1"] > * + * { margin-top:4px; }
+.root [class~="space-y-1.5"] > * + * { margin-top:6px; }
+.root [class~="space-y-2"] > * + * { margin-top:8px; }
+.root [class~="space-y-2.5"] > * + * { margin-top:10px; }
+.root [class~="space-y-3"] > * + * { margin-top:12px; }
+.root [class~="space-y-4"] > * + * { margin-top:16px; }
+.root [class~="sr-only"] { position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap; }
+.root [class~="text-2xl"] { font-size:24px; }
+.root [class~="text-[10px]"] { font-size:10px; }
+.root [class~="text-[11px]"] { font-size:11px; }
+.root [class~="text-[9px]"] { font-size:9px; }
+.root [class~="text-amber-200"] { color:#e3c587; }
+.root [class~="text-amber-200/80"] { color:#e3c587; }
+.root [class~="text-amber-300"] { color:#e3c587; }
+.root [class~="text-amber-400"] { color:#e3c587; }
+.root [class~="text-amber-400/90"] { color:#e3c587; }
+.root [class~="text-base"] { font-size:16px; }
+.root [class~="text-center"] { text-align:center; }
+.root [class~="text-cyan-200"] { color:#7bc9f4; }
+.root [class~="text-cyan-200/80"] { color:#7bc9f4; }
+.root [class~="text-cyan-300"] { color:#7bc9f4; }
+.root [class~="text-cyan-400"] { color:#7bc9f4; }
+.root [class~="text-cyan-400/80"] { color:#7bc9f4; }
+.root [class~="text-cyan-400/90"] { color:#7bc9f4; }
+.root [class~="text-cyan-500"] { color:#7bc9f4; }
+.root [class~="text-emerald-300"] { color:#9bd3b6; }
+.root [class~="text-emerald-400"] { color:#9bd3b6; }
+.root [class~="text-emerald-400/90"] { color:#9bd3b6; }
+.root [class~="text-left"] { text-align:left; }
+.root [class~="text-lg"] { font-size:18px; }
+.root [class~="text-purple-300"] { color:#c8b7dd; }
+.root [class~="text-purple-400"] { color:#c8b7dd; }
+.root [class~="text-right"] { text-align:right; }
+.root [class~="text-rose-200"] { color:#eda7ac; }
+.root [class~="text-rose-300"] { color:#eda7ac; }
+.root [class~="text-rose-400"] { color:#eda7ac; }
+.root [class~="text-slate-100"] { color:#b8c2d0; }
+.root [class~="text-slate-200"] { color:#b8c2d0; }
+.root [class~="text-slate-300"] { color:#b8c2d0; }
+.root [class~="text-slate-400"] { color:#8492a5; }
+.root [class~="text-slate-500"] { color:#8492a5; }
+.root [class~="text-sm"] { font-size:13px; }
+.root [class~="text-white"] { color:#f4f6fa; }
+.root [class~="text-xl"] { font-size:20px; }
+.root [class~="text-xs"] { font-size:12px; }
+.root [class~="top-20"] { top:80px; }
+.root [class~="tracking-wider"] { letter-spacing:.06em; }
+.root [class~="tracking-widest"] { letter-spacing:.1em; }
+.root [class~="translate-x-0"] { transform:translateX(0); }
+.root [class~="translate-x-4"] { transform:translateX(16px); }
+.root [class~="truncate"] { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.root [class~="uppercase"] { text-transform:uppercase; }
+.root [class~="w-1.5"] { width:6px; }
+.root [class~="w-10"] { width:40px; }
+.root [class~="w-12"] { width:48px; }
+.root [class~="w-2"] { width:8px; }
+.root [class~="w-2.5"] { width:10px; }
+.root [class~="w-3"] { width:12px; }
+.root [class~="w-4"] { width:16px; }
+.root [class~="w-48"] { width:192px; }
+.root [class~="w-6"] { width:24px; }
+.root [class~="w-8"] { width:32px; }
+.root [class~="w-9"] { width:36px; }
+.root [class~="w-full"] { width:100%; }
+.root [class~="whitespace-nowrap"] { white-space:nowrap; }
+.root [class~="z-10"] { z-index:10; }
+.root [class~="z-20"] { z-index:20; }
+
+.root [class~="border-b-2"][class~="border-cyan-400"] { border-bottom-color: var(--explorer-accent); }
+.root [class~="min-w-[200px]"] { min-width:200px; }
+.root [class~="max-w-xs"] { max-width:320px; }
+.root [class~="grid-cols-3"] > * { min-width:0; }
+.root [class~="max-w-[calc(100vw-2rem)]"] { max-width:calc(100vw - 32px); }
+.root [class~="top-20"] { top:16px; }
+.root [class~="bottom-16"] { bottom:16px; }
+.root [class~="right-6"] { right:12px; }
+.root [class~="w-[480px]"] { width:min(480px,90%); aspect-ratio:1; height:auto; }
+.root [class~="w-[320px]"] { width:67%; aspect-ratio:1; height:auto; }
+.root [class~="w-[180px]"] { width:56%; aspect-ratio:1; height:auto; }
+.root [class~="top-20"][class~="left-1/2"] { max-width:70%; }
+@media (min-width:640px) { .root [class~="sm:inline"] { display:inline; } .root [class~="sm:grid-cols-3"] { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:600px) { .root [class~="px-6"] { padding-inline:16px; } .root [class~="p-6"] { padding:16px; } .root [class~="text-[10px]"] { font-size:11px; } }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import styles from "./workspace.module.css";
+
+import { useEffect, useRef, useState } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import {
   LANDING_CANDIDATES,
@@ -29,7 +31,13 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
 
   const [step, setStep] = useState<number>(1);
 
-  if (!isOpen) return null;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (isOpen) dialog?.showModal();
+    else dialog?.close();
+    return () => { dialog?.close(); };
+  }, [isOpen]);
 
   const handleFinish = () => {
     setMode("explore");
@@ -37,8 +45,19 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-3xl rounded-2xl border border-cyan-800/60 bg-slate-950/95 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden text-slate-200 font-mono">
+    <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="guided-dialog-title" onCancel={onClose}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'
+        )).filter((element) => element.getClientRects().length > 0);
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }}
+    >
+      <div className={styles.dialogSurface}>
         {/* Modal Top Bar */}
         <div className="flex items-center justify-between border-b border-cyan-950/80 bg-slate-900/60 px-6 py-4">
           <div className="flex items-center gap-3">
@@ -46,7 +65,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
               🧭
             </div>
             <div>
-              <h2 className="text-sm font-bold tracking-wider text-white uppercase">
+              <h2 id="guided-dialog-title" className="text-sm font-bold tracking-wider text-white uppercase">
                 Guided Lunar Mission Planning
               </h2>
               <div className="text-[10px] text-cyan-400">
@@ -58,6 +77,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close dialog"
             className="text-slate-400 hover:text-white text-lg p-1"
           >
             ✕
@@ -75,6 +95,8 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
           ].map((s) => (
             <button
               key={s.num}
+              aria-label={`Step ${s.num}: ${s.label}`}
+              aria-current={step === s.num ? "step" : undefined}
               type="button"
               onClick={() => setStep(s.num)}
               className={`py-2 px-1 text-center border-b-2 transition ${
@@ -210,6 +232,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                     <span className="text-xs font-bold text-cyan-400">{state.constraints.maxSlopeDeg}°</span>
                   </div>
                   <input
+                    aria-label="Guided maximum slope"
                     type="range"
                     min="5"
                     max="30"
@@ -229,6 +252,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                     <span className="text-xs font-bold text-cyan-400">{state.constraints.maxRoughnessM} m</span>
                   </div>
                   <input
+                    aria-label="Guided maximum roughness"
                     type="range"
                     min="0.2"
                     max="2.5"
@@ -250,6 +274,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                     </span>
                   </div>
                   <input
+                    aria-label="Guided minimum illumination"
                     type="range"
                     min="0.1"
                     max="0.9"
@@ -269,6 +294,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                     <span className="text-xs font-bold text-cyan-400">{state.constraints.maxContinuousDarknessHours}h</span>
                   </div>
                   <input
+                    aria-label="Guided maximum darkness"
                     type="range"
                     min="12"
                     max="150"
@@ -444,6 +470,6 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

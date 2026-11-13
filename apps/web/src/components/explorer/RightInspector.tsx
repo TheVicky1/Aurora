@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "./workspace.module.css";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import { BENCHMARK_MISSION_ANALYSIS, TRAVERSE_ROUTES } from "@/lib/explorer/data";
@@ -177,7 +179,7 @@ export function RightInspector() {
       <button
         type="button"
         onClick={toggleRightInspector}
-        className="fixed right-4 top-20 z-30 flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-slate-950/85 px-3 py-2 text-xs font-mono uppercase tracking-wider text-cyan-300 shadow-xl backdrop-blur-md transition hover:border-cyan-400 hover:bg-slate-900"
+        className={styles.reopenInspector}
         title="Open Site Inspector"
       >
         <span className="inline-block h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
@@ -230,16 +232,15 @@ export function RightInspector() {
   return (
     <aside
       aria-label="Site Inspector Panel"
-      className="fixed right-4 top-20 bottom-16 z-30 w-96 max-w-[calc(100vw-2rem)] flex flex-col rounded-xl border border-cyan-900/50 bg-slate-950/90 shadow-2xl backdrop-blur-xl text-slate-200 overflow-hidden"
+      id="inspector-panel"
+      className={styles.inspectorPanel}
     >
       {/* Mac-style Window Top Bar */}
       <div className="flex items-center justify-between border-b border-cyan-950/60 bg-slate-900/70 px-4 py-2.5 select-none">
         <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-rose-500/80 hover:bg-rose-400 cursor-pointer" onClick={() => selectCandidate(null)} title="Deselect" />
-          <span className="h-3 w-3 rounded-full bg-amber-500/80 cursor-pointer" onClick={toggleRightInspector} title="Minimize" />
-          <span className="h-3 w-3 rounded-full bg-emerald-500/80 cursor-pointer" title="Active" />
+          <button type="button" onClick={() => selectCandidate(null)} title="Deselect site" aria-label="Deselect site">Clear</button>
           <span className="ml-2 text-xs font-mono uppercase tracking-widest text-cyan-400/90 font-semibold">
-            TELEMETRY // SITE INSPECTOR
+            Site Inspector
           </span>
         </div>
         <button
@@ -261,7 +262,7 @@ export function RightInspector() {
             No Landing Candidate Selected
           </h3>
           <p className="mt-1 text-xs text-slate-400 max-w-xs">
-            Select a candidate from the left panel or click directly on a lunar candidate pin in the 3D viewport to inspect high-resolution telemetry.
+            Select a candidate from the left panel or click directly on a lunar candidate pin in the 3D viewport to inspect reference benchmark data.
           </p>
         </div>
       ) : (
@@ -287,6 +288,7 @@ export function RightInspector() {
               <span>Y: {selectedCandidate.polarStereoYM.toLocaleString()} m</span>
             </div>
 
+            <p className={styles.provenanceNote}>Reference benchmark · Not live NASA analysis. Metrics below describe the selected preset; the Moon is an interim visualizer.</p>
             {/* Hero Metrics Row */}
             <div className="mt-4 grid grid-cols-2 gap-2">
               {/* Suitability Score Tile */}
@@ -364,6 +366,7 @@ export function RightInspector() {
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as InspectorTab)}
                 className={`px-3 py-2 border-b-2 font-medium whitespace-nowrap transition ${
                   activeTab === tab.id
@@ -482,7 +485,7 @@ export function RightInspector() {
                     />
                     <span className="font-semibold text-slate-200">
                       {dataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
-                        ? "LIVE SIMULATOR (PYTHON)"
+                        ? "API RESPONSE · ATTRIBUTION UNVERIFIED"
                         : "REFERENCE BENCHMARK PRESET"}
                     </span>
                   </div>
@@ -510,7 +513,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{corridorWidthM} m</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Corridor width"
                           min="500"
                           max="5000"
                           step="250"
@@ -526,7 +529,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{maxSlopeDeg}°</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Maximum approach slope"
                           min="5"
                           max="30"
                           step="1"
@@ -542,7 +545,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{minElevationDeg}°</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Minimum target elevation"
                           min="0"
                           max="45"
                           step="5"
@@ -558,7 +561,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{minCoveragePct}%</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Minimum terrain coverage"
                           min="50"
                           max="100"
                           step="5"
@@ -590,6 +593,10 @@ export function RightInspector() {
                   </div>
                 )}
 
+                {!selectedCandidate || apiError || loadingAnalysis || missionAnalysis !== BENCHMARK_MISSION_ANALYSIS[selectedCandidate.id] ? (
+                  <div role="status" className={styles.provenanceNote}>Selected-site M4 results unavailable for verified attribution. {apiError ?? (loadingAnalysis ? "Analysis request pending." : "The existing adapter response cannot be verified against this candidate.")} Live adapter validation requires a separate milestone.</div>
+                ) : (
+                <>
                 {/* Corridor Dimensions & Topography */}
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2 flex items-center justify-between">
@@ -752,6 +759,8 @@ export function RightInspector() {
                     </ul>
                   </div>
                 </div>
+                </>
+                )}
               </div>
             )}
 
