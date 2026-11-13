@@ -44,7 +44,7 @@ export function createTaglineOverlayController()                       {
       // The new entry follows the approved second-line reveal, without changing its timing.
       if (entry) {
         const op = state.line2Opacity.toFixed(3);
-        const vis = state.line2Opacity > 0.02 ? "visible" : "hidden";
+        const vis = state.line2Opacity > 0.02 ? "inherit" : "hidden";
         if (op !== prevEntryOp) {
           entry.style.opacity = op;
           prevEntryOp = op;

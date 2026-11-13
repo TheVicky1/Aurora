@@ -78,7 +78,7 @@ vec3 sampleStarLayer(
   // Crisp point-like star radius with anti-aliased falloff (never large glowing orbs)
   float sizeRank = fract(seed * 91.7);
   float radius = mix(minRadius, maxRadius, sizeRank * sizeRank);
-  float core = smoothstep(radius, 0.0, dist);
+  float core = 1.0 - smoothstep(0.0, radius, dist);
   if (core <= 0.0) {
     return vec3(0.0);
   }

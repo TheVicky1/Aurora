@@ -339,16 +339,22 @@ def test_repository_policy_allows_web_public_assets_and_preserves_scientific_gua
     # Legitimate web public assets: images, textures, pre-compressed bundles, 3D meshes (< 10 MiB)
     write_file(tmp_path, "apps/web/public/marketing/logo.png", png_bytes)
     write_file(tmp_path, "apps/web/public/marketing/photo.jpg", jpeg_bytes)
-    write_file(tmp_path, "apps/web/public/marketing/mesh.bin.gz", gzip_bytes)
+    write_file(tmp_path, "apps/web/public/marketing/public/models/nasa_lro_mesh.bin.gz", gzip_bytes)
     write_file(tmp_path, "apps/web/public/marketing/large_mesh.bin", b"x" * (2 * 1024 * 1024))
 
     allowed_paths = [
         "apps/web/public/marketing/logo.png",
         "apps/web/public/marketing/photo.jpg",
-        "apps/web/public/marketing/mesh.bin.gz",
+        "apps/web/public/marketing/public/models/nasa_lro_mesh.bin.gz",
         "apps/web/public/marketing/large_mesh.bin",
     ]
     assert policy.violations(tmp_path, allowed_paths, 1_048_576) == []
+
+    # Unapproved archives under apps/web/public must still be rejected
+    write_file(tmp_path, "apps/web/public/unapproved.bin.gz", gzip_bytes)
+    assert policy.violations(tmp_path, ["apps/web/public/unapproved.bin.gz"], 1_048_576) == [
+        "prohibited compressed archive artifact: apps/web/public/unapproved.bin.gz"
+    ]
 
     # Prohibited scientific data disguised inside apps/web/public must still fail
     write_file(tmp_path, "apps/web/public/terrain.dem", b"synthetic")

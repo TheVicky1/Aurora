@@ -278,6 +278,18 @@ function transformMarketingHtml(page, html) {
   if (page === "contact") {
     transformed = disableContactForm(transformed);
   }
+  if (page === "pricing") {
+    transformed = transformed.replace(
+      /<a\b([^>]*\baurora-cta-contact\b[^>]*)>/gi,
+      (_match, attrs) => `<a${attrs.replace(/\bhref=["']\/contact["']/gi, 'href="mailto:teamsaurora@gmail.com"')}>`
+    );
+  }
+  if (page === "index") {
+    transformed = transformed.replace(
+      /(<script type="module" src="\/moon-scene\.js"><\/script>\s*)(<script type="module" src="\/navigation\.js"><\/script>)/gi,
+      "$2\n  $1"
+    );
+  }
   return transformed;
 }
 

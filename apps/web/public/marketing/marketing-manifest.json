@@ -33,7 +33,7 @@
     {
       "path": "index.html",
       "bytes": 52745,
-      "sha256": "1b2073bb4ab88440d73e99ed3861f72b97ef6cb560dff4d9996426e2364b0340"
+      "sha256": "0e22e20bef4842ec0b7513cdabf69b83f92a81c236e076833d08c1d9ffa13a8c"
     },
     {
       "path": "about.html",
@@ -42,8 +42,8 @@
     },
     {
       "path": "pricing.html",
-      "bytes": 38171,
-      "sha256": "eb69d920dd1869607d1859d1ccc72967d7fd6065947dcfd2318c4bede46ae14e"
+      "bytes": 38211,
+      "sha256": "9a5f835a616fda99c367b16980ecf38d620fde6aef7b92dac9b4338c6c9e6c6d"
     },
     {
       "path": "contact.html",
@@ -77,8 +77,8 @@
     },
     {
       "path": "starfield.js",
-      "bytes": 6640,
-      "sha256": "9b09f311a4fa0d4a172e0f3b0f75336af7d1aef06738f888c603572f87147325"
+      "bytes": 6646,
+      "sha256": "d95376a490f8d037146e9117197349e4f9d7b71c0986e8eeae1cfe93125df196"
     },
     {
       "path": "lunar-lod-shader.js",
@@ -87,18 +87,18 @@
     },
     {
       "path": "lunar-orbiter.js",
-      "bytes": 27178,
-      "sha256": "76f69c60bfe79ec43162e47c62a575efab0b998d8ba116d88a0d77e3352b3014"
+      "bytes": 27394,
+      "sha256": "6b10338b06dcb96f1913615354666eba048b0135e21ade5a2be9cb6df85d5aa3"
     },
     {
       "path": "tagline-overlay.js",
       "bytes": 3377,
-      "sha256": "592e266a7fa212c69c0f538f35af0d9037d53501aa355fc6e676b9bdf66e90a8"
+      "sha256": "d415037a111a6cf90588226729b3771f8d8c3a497bc35f99006209eb321c1d02"
     },
     {
       "path": "moon-scene.js",
-      "bytes": 32708,
-      "sha256": "b69cd0138f6c41ca66123f3faad5c1836f189413d3a36325beb2d44b9e27a26c"
+      "bytes": 33586,
+      "sha256": "202f4f9027010489f4c8798ad5147f960774c5e89ae0f27cb5e02570a41d2442"
     },
     {
       "path": "contact-scene.js",

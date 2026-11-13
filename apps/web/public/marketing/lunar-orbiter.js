@@ -125,26 +125,34 @@ export function evaluateSpacecraftMotion(
   const p = clamp01(scrollProgress);
   const t = Math.max(0, entranceElapsedSec);
 
+  // Compute the current entrance theta at time t
+  const entranceU = clamp01(t / ENTRANCE_DURATION_SEC);
+  const entranceEase = 1.0 - Math.pow(1.0 - entranceU, 3.0);
+  const entranceTheta = THETA_START_RAD * (1.0 - entranceEase) + THETA_CENTER_RAD * entranceEase;
+
   if (thetaOverrideRad !== undefined) {
     thetaRad = thetaOverrideRad;
     phase = "center-hold";
   } else if (reducedMotion) {
-    thetaRad = THETA_CENTER_RAD;
-    phase = "center-hold";
+    if (p > 0.2) {
+      phase = "scroll-departure";
+      thetaRad = THETA_END_RAD;
+    } else {
+      thetaRad = THETA_CENTER_RAD;
+      phase = "center-hold";
+    }
   } else if (p > 0.001) {
     // User is scrolling: Phase 3 (Scroll Departure to Left) or Phase 4 (Scroll Return)
     phase = "scroll-departure";
     const s = clamp01(p / DEPARTURE_SCROLL_SPAN);
-    thetaRad = THETA_CENTER_RAD * (1.0 - s) + THETA_END_RAD * s;
+    const startTheta = t < ENTRANCE_DURATION_SEC ? entranceTheta : THETA_CENTER_RAD;
+    thetaRad = startTheta * (1.0 - s) + THETA_END_RAD * s;
   } else {
     // Scroll progress is 0.0 (top of page):
     if (t < ENTRANCE_DURATION_SEC) {
       // Phase 1: Fast Entrance from Right (2.5 seconds)
       phase = "entrance";
-      const u = clamp01(t / ENTRANCE_DURATION_SEC);
-      // Decelerate smoothly to a complete stop using ease-out cubic
-      const easeOutCubic = 1.0 - Math.pow(1.0 - u, 3.0);
-      thetaRad = THETA_START_RAD * (1.0 - easeOutCubic) + THETA_CENTER_RAD * easeOutCubic;
+      thetaRad = entranceTheta;
     } else {
       // Phase 2: Complete Stop at Center (holds indefinitely, waiting for user scroll)
       phase = "center-hold";

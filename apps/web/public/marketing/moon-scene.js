@@ -254,11 +254,20 @@ export function initAuroraMoonHeroScene()                           {
   };
   window.__AURORA_HERO_METRICS__ = metrics;
 
-  if (!gl) {
+  const activateWebGLFallback = () => {
     canvas.hidden = true;
     if (fallbackEl) {
       fallbackEl.hidden = false;
     }
+    const overlay = document.getElementById("hero-tagline-overlay");
+    if (overlay) {
+      overlay.style.visibility = "visible";
+      overlay.style.opacity = "1";
+    }
+  };
+
+  if (!gl) {
+    activateWebGLFallback();
     return undefined;
   }
 
@@ -267,10 +276,7 @@ export function initAuroraMoonHeroScene()                           {
   const spacecraftProgram = createProgram(gl, SPACECRAFT_VERTEX_SHADER, SPACECRAFT_FRAGMENT_SHADER);
 
   if (!moonProgram || !starProgram || !spacecraftProgram) {
-    canvas.hidden = true;
-    if (fallbackEl) {
-      fallbackEl.hidden = false;
-    }
+    activateWebGLFallback();
     return undefined;
   }
 
@@ -309,16 +315,18 @@ export function initAuroraMoonHeroScene()                           {
   }
 
   function populateTextureFromUrl(
-    tex                     ,
-    url        ,
-    onDone            
-  )       {
+    tex,
+    url,
+    onDone,
+    shouldUpload
+  ) {
     if (!gl || !tex) return;
     const img = new Image();
     img.crossOrigin = "anonymous";
 
     const upload = () => {
       if (!gl || !tex) return;
+      if (shouldUpload && !shouldUpload()) return;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -367,14 +375,25 @@ export function initAuroraMoonHeroScene()                           {
   const galaxyDesktopRes                   = [2560, 1440];
   const galaxyMobileRes                   = [1080, 1920];
   let activeGalaxyRes                   = isMobileGalaxy ? galaxyMobileRes : galaxyDesktopRes;
+  let currentGalaxyRequestId = 0;
 
   function loadGalaxyTexture(mobile         )       {
+    const reqId = ++currentGalaxyRequestId;
     const url = mobile
       ? "/public/images/aurora-galaxy-bg-mobile.webp"
       : "/public/images/aurora-galaxy-bg-desktop.webp";
-    populateTextureFromUrl(galaxyTex, url, () => {
-      galaxyLoaded = true;
-    });
+    const targetRes = mobile ? galaxyMobileRes : galaxyDesktopRes;
+    populateTextureFromUrl(
+      galaxyTex,
+      url,
+      () => {
+        if (reqId === currentGalaxyRequestId) {
+          activeGalaxyRes = targetRes;
+          galaxyLoaded = true;
+        }
+      },
+      () => reqId === currentGalaxyRequestId
+    );
   }
 
   loadGalaxyTexture(isMobileGalaxy);
@@ -541,6 +560,18 @@ export function initAuroraMoonHeroScene()                           {
   let smoothedProgress = 0;
   let manualProgressOverride                = null;
   let isPageVisible = true;
+  let isHeroInView = true;
+  let heroObserver = null;
+
+  if (typeof IntersectionObserver !== "undefined" && scrollTrack) {
+    heroObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        isHeroInView = entry.isIntersecting;
+      }
+    }, { threshold: 0.01 });
+    heroObserver.observe(scrollTrack);
+  }
+
   let rafId = 0;
 
   // Frame-rate measurement window
@@ -635,7 +666,7 @@ export function initAuroraMoonHeroScene()                           {
 
   function renderFrame(nowMs        )       {
     rafId = requestAnimationFrame(renderFrame);
-    if (!isPageVisible || !canvas || !gl) {
+    if (!isPageVisible || !isHeroInView || !canvas || !gl) {
       return;
     }
 
@@ -845,7 +876,6 @@ export function initAuroraMoonHeroScene()                           {
     const nowMobile = window.innerWidth <= 768;
     if (nowMobile !== isMobileGalaxy) {
       isMobileGalaxy = nowMobile;
-      activeGalaxyRes = isMobileGalaxy ? galaxyMobileRes : galaxyDesktopRes;
       loadGalaxyTexture(isMobileGalaxy);
     }
   };
@@ -864,6 +894,9 @@ export function initAuroraMoonHeroScene()                           {
 
   return () => {
     cancelAnimationFrame(rafId);
+    if (heroObserver) {
+      heroObserver.disconnect();
+    }
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onResize);
     document.removeEventListener("visibilitychange", onVisibilityChange);
