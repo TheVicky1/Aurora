@@ -509,7 +509,7 @@ export function LunarEnvironment(): JSX.Element {
             ⚠️ ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER
           </div>
           <div className="text-[10px] font-mono text-slate-300 mt-0.5">
-            Rendered for conceptual orientation. For verified LOLA 20m empirical metrics, switch to 2D Projection &amp; Site Inspector.
+            Rendered for conceptual orientation. For reference benchmark metrics and assessment data, switch to 2D Projection &amp; Site Inspector.
           </div>
         </div>
       )}

@@ -164,7 +164,7 @@ The following six limitations are documented transparently as open items for the
 1. **Empirical NASA PDS GeoTIFF Staging (`AURORA_RUN_REAL_DATA=1`):**
    162 tests were skipped because multi-gigabyte NASA PDS LOLA South Pole DEMs and SPICE DE421 kernels are not checked into the git repository. Synthetic and mathematical pipelines are 100% verified.
 2. **Frontend-to-Python Dynamic Service Boundary:**
-   The G8 Explorer currently operates in `BENCHMARK_PRESET_MODE`. An ad-hoc dynamic calculation submitted from the UI requires the Python simulator service to be running and populated with SPICE ephemerides.
+   The G8 Explorer currently operates in `BENCHMARK_PRESET_MODE`. The frontend-to-Python ad-hoc execution boundary is not yet wired in G8, so starting the Python simulator service alone does not enable dynamic in-browser calculation runs; full interactive RPC integration is scheduled for the M4 mission design integration phase.
 3. **Client-Side Preview Rescoring Approximation:**
    The client-side rescoring algorithm in `apps/web/src/lib/explorer/context.tsx` provides instant interactive feedback using simplified weights. It is labeled as `CLIENT_PREVIEW_RESCORING` and does not substitute for the full Python `SuitabilityScoringEngine`.
 4. **POSIX-Specific Security Descriptors on Windows:**

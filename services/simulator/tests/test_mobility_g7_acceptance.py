@@ -735,6 +735,44 @@ def test_mobility_provenance_binds_elevation_grid_content() -> None:
     assert plan_flat.provenance.sha256_digest != plan_bump.provenance.sha256_digest
 
 
+def test_mobility_provenance_binds_elevation_dtype() -> None:
+    """Verify MobilityProvenance digest changes when raster dtype differs."""
+    service = SurfaceMobilityService()
+    res = 10.0
+    waypoints = [
+        create_waypoint("WP0", row=2, col=2),
+        create_waypoint("WP1", row=5, col=5),
+    ]
+
+    elev_f32 = np.zeros((10, 10), dtype=np.float32)
+    elev_f64 = np.zeros((10, 10), dtype=np.float64)
+
+    plan_f32 = service.plan_mission(
+        mission_id="DTYPE_TEST",
+        candidate_id="SITE_DTYPE",
+        waypoints=waypoints,
+        elevation_grid=elev_f32,
+        grid_origin_x_m=0.0,
+        grid_origin_y_m=0.0,
+        resolution_m=res,
+        rover=STANDARD_POLAR_ROVER,
+        computation_timestamp_utc="2026-11-13T00:00:00Z",
+    )
+    plan_f64 = service.plan_mission(
+        mission_id="DTYPE_TEST",
+        candidate_id="SITE_DTYPE",
+        waypoints=waypoints,
+        elevation_grid=elev_f64,
+        grid_origin_x_m=0.0,
+        grid_origin_y_m=0.0,
+        resolution_m=res,
+        rover=STANDARD_POLAR_ROVER,
+        computation_timestamp_utc="2026-11-13T00:00:00Z",
+    )
+
+    assert plan_f32.provenance.sha256_digest != plan_f64.provenance.sha256_digest
+
+
 def test_plan_from_g6_handoff_rejects_missing_coordinates() -> None:
     """Verify plan_from_g6_handoff strictly rejects handoffs without explicit coordinates."""
     service = SurfaceMobilityService()
@@ -811,6 +849,104 @@ def test_plan_from_g6_handoff_rejects_missing_coordinates() -> None:
             resolution_m=res,
             rover=STANDARD_POLAR_ROVER,
         )
+
+
+def test_plan_from_g6_handoff_preserves_zero_valued_coordinates() -> None:
+    """Verify plan_from_g6_handoff preserves zero-valued geographic coordinates (e.g. lon=0.0)."""
+    service = SurfaceMobilityService()
+    res = 20.0
+    elev = np.zeros((100, 100), dtype=float)
+
+    terrain_stats = FootprintTerrainStatistics(
+        mean_slope_deg=5.0,
+        max_slope_deg=9.0,
+        p95_slope_deg=8.0,
+        p50_slope_deg=4.5,
+        fraction_below_slope_threshold=1.0,
+        mean_roughness_m=0.10,
+        max_roughness_m=0.20,
+        total_footprint_cells=100,
+        valid_terrain_cells=100,
+        missing_terrain_cells=0,
+        terrain_coverage_fraction=1.0,
+    )
+    illum_stats = FootprintIlluminationStatistics(
+        mean_illumination_fraction=0.88,
+        min_illumination_fraction=0.75,
+        max_continuous_darkness_seconds=3600.0,
+        fraction_meeting_illum_threshold=0.90,
+        persistent_shadow_cell_fraction=0.05,
+        intermittent_cell_fraction=0.10,
+        total_temporal_samples=100,
+        valid_temporal_samples=100,
+        temporal_coverage_fraction=1.0,
+    )
+    prov = AssessmentProvenance(
+        candidate_id="SHACKLETON_RIDGE_01",
+        candidate_version=1,
+        mission_profile_id="CREWED_OUTPOST_PROFILE",
+        mission_profile_version=1,
+        terrain_dataset_id="DEM_LOLA_20M",
+        terrain_crs="IAU_LUNAR_SOUTH_POLE_STEREO",
+        evaluation_timestamp_utc="2026-11-13T00:00:00Z",
+    )
+    assessment = CandidateAssessmentResult(
+        candidate_id="SHACKLETON_RIDGE_01",
+        candidate_name="Shackleton Ridge Site A",
+        profile_id="CREWED_OUTPOST_PROFILE",
+        profile_name="Crewed Polar Outpost",
+        outcome=AssessmentOutcome.SUITABLE,
+        suitability_score=87.5,
+        is_evaluable=True,
+        hard_constraints_passed=True,
+        terrain_statistics=terrain_stats,
+        illumination_statistics=illum_stats,
+        spatial_coverage_fraction=1.0,
+        temporal_coverage_fraction=1.0,
+        explanation_summary="Nominal crewed site.",
+        provenance=prov,
+    )
+    # longitude_deg = 0.0 is valid and must NOT be replaced by None
+    handoff_zero_coords = G7HandoffBundle(
+        mission_profile_id="CREWED_OUTPOST_PROFILE",
+        mission_profile_name="Crewed Polar Outpost",
+        profile_version="1.0.0",
+        candidate_assessments=(assessment,),
+        ranked_candidate_ids=("SHACKLETON_RIDGE_01",),
+        candidate_fingerprints={"SHACKLETON_RIDGE_01": "a1b2c3d4e5f600001111222233334444"},
+        candidate_versions={"SHACKLETON_RIDGE_01": {"scientific_version": 1, "record_version": 1}},
+        total_evaluated=1,
+        evaluable_count=1,
+        ineligible_count=0,
+        handoff_timestamp_utc="2026-11-13T00:00:00Z",
+        provenance=prov,
+        metadata={
+            "candidate_coordinates": {
+                "SHACKLETON_RIDGE_01": {
+                    "latitude_deg": -89.99,
+                    "longitude_deg": 0.0,
+                }
+            }
+        },
+    )
+
+    science_targets = [
+        create_waypoint("WP_1", row=10, col=10, dwell_time_sec=1800.0, resolution_m=res),
+    ]
+
+    # Must project and plan without raising ValueError about missing coordinates
+    plan = service.plan_from_g6_handoff(
+        g6_handoff=handoff_zero_coords,
+        candidate_id="SHACKLETON_RIDGE_01",
+        science_targets=science_targets,
+        elevation_grid=elev,
+        resolution_m=res,
+        grid_origin_x_m=-1000.0,
+        grid_origin_y_m=-1000.0,
+        rover=STANDARD_POLAR_ROVER,
+    )
+    assert plan is not None
+    assert plan.candidate_id == "SHACKLETON_RIDGE_01"
 
 
 # ---------------------------------------------------------------------------

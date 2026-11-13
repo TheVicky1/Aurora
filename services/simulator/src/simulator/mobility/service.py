@@ -232,11 +232,14 @@ class SurfaceMobilityService:
         ]
 
         # Compute content hash of physical input rasters
-        elevation_data_hash = hashlib.sha256(
-            np.ascontiguousarray(elevation_grid).tobytes()
-        ).hexdigest()
+        elevation_hasher = hashlib.sha256()
+        elevation_hasher.update(elevation_grid.dtype.str.encode("ascii"))
+        elevation_hasher.update(np.ascontiguousarray(elevation_grid).tobytes())
+        elevation_data_hash = elevation_hasher.hexdigest()
         psr_data_hash = (
-            hashlib.sha256(np.ascontiguousarray(psr_mask).tobytes()).hexdigest()
+            hashlib.sha256(
+                psr_mask.dtype.str.encode("ascii") + np.ascontiguousarray(psr_mask).tobytes()
+            ).hexdigest()
             if psr_mask is not None
             else None
         )
@@ -367,11 +370,17 @@ class SurfaceMobilityService:
                     calc_x_m = coord_meta.get("x_m")
                     calc_y_m = coord_meta.get("y_m")
                     if calc_x_m is None or calc_y_m is None:
-                        lat = coord_meta.get("latitude_deg") or coord_meta.get(
-                            "center_latitude_deg"
+                        lat_val = coord_meta.get("latitude_deg")
+                        lat = (
+                            lat_val
+                            if lat_val is not None
+                            else coord_meta.get("center_latitude_deg")
                         )
-                        lon = coord_meta.get("longitude_deg") or coord_meta.get(
-                            "center_longitude_deg"
+                        lon_val = coord_meta.get("longitude_deg")
+                        lon = (
+                            lon_val
+                            if lon_val is not None
+                            else coord_meta.get("center_longitude_deg")
                         )
 
             if (calc_x_m is None or calc_y_m is None) and lat is not None and lon is not None:
