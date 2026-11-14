@@ -86,7 +86,7 @@ class SunVisibilityEvaluator:
 
         # 3. Intersect with terrain horizon profile
         horizon_elev = horizon_profile.get_horizon_elevation(solar_az)
-        margin = solar_elev - horizon_elev
+        margin = None if horizon_elev is None else solar_elev - horizon_elev
 
         # Extract propagated angular uncertainty from nearest horizon sample
         closest_sample = min(
@@ -103,7 +103,7 @@ class SunVisibilityEvaluator:
         )
 
         # Check completeness of profile
-        if not horizon_profile.is_complete and horizon_elev <= -89.9:
+        if horizon_elev is None:
             status = SunVisibilityStatus.INVALID_OR_UNKNOWN
             is_vis = False
         elif solar_elev > (horizon_elev + tolerance_deg):

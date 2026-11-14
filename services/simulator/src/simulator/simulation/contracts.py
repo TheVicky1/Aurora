@@ -167,32 +167,34 @@ class TerrainHorizonProfile(StrictSimulationModel):
                 )
         return v
 
-    def get_horizon_elevation(self, azimuth_deg: float) -> float:
-        """Evaluate terrain horizon elevation at an azimuth using circular interpolation."""
+    def get_horizon_elevation(self, azimuth_deg: float) -> float | None:
+        """Interpolate only from valid support; None denotes unknown terrain.
+
+        At an exact sample only that sample contributes. Between samples both
+        brackets must be valid, including the circular last/first interval.
+        Numeric legacy sentinels never substitute for the is_valid contract.
+        """
         az = azimuth_deg % 360.0
-        n = len(self.samples)
-
-        az_list = [s.azimuth_deg for s in self.samples]
-        if az <= az_list[0] or az >= az_list[-1]:
-            s_prev = self.samples[-1]
-            s_next = self.samples[0]
-            az_prev = s_prev.azimuth_deg - 360.0 if az <= az_list[0] else s_prev.azimuth_deg
-            az_next = s_next.azimuth_deg if az <= az_list[0] else s_next.azimuth_deg + 360.0
-            fraction = (az - az_prev) / (az_next - az_prev)
-            return s_prev.horizon_elevation_deg + fraction * (
-                s_next.horizon_elevation_deg - s_prev.horizon_elevation_deg
-            )
-
-        for i in range(n - 1):
-            if az_list[i] <= az <= az_list[i + 1]:
-                s0 = self.samples[i]
-                s1 = self.samples[i + 1]
-                fraction = (az - s0.azimuth_deg) / (s1.azimuth_deg - s0.azimuth_deg)
-                return s0.horizon_elevation_deg + fraction * (
-                    s1.horizon_elevation_deg - s0.horizon_elevation_deg
+        for sample in self.samples:
+            if az == sample.azimuth_deg:
+                return sample.horizon_elevation_deg if sample.is_valid else None
+        for index, previous in enumerate(self.samples):
+            following = self.samples[(index + 1) % len(self.samples)]
+            start = previous.azimuth_deg
+            end = following.azimuth_deg
+            query = az
+            if index == len(self.samples) - 1:
+                end += 360.0
+                if query < start:
+                    query += 360.0
+            if start < query < end:
+                if not previous.is_valid or not following.is_valid:
+                    return None
+                fraction = (query - start) / (end - start)
+                return previous.horizon_elevation_deg + fraction * (
+                    following.horizon_elevation_deg - previous.horizon_elevation_deg
                 )
-
-        return self.samples[0].horizon_elevation_deg
+        return None
 
 
 # ---------------------------------------------------------------------------

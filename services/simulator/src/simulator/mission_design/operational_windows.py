@@ -8,8 +8,8 @@ Preserves trade-off rationales, constraint breakdowns, and fail-closed uncertain
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
 
+from simulator.mission_design import time as mission_time
 from simulator.mission_design.contracts import (
     ApproachCorridorResult,
     CommunicationVisibilityResult,
@@ -41,9 +41,9 @@ class OperationalWindowsEngine:
     ) -> OperationalWindowsResult:
         """Synthesize candidate operational windows meeting all mandatory constraints."""
         traj = config.spacecraft_trajectory
-        start_et = max(config.spacecraft_trajectory.start_epoch_et, traj.states[0].epoch_et)
-        end_et = min(config.spacecraft_trajectory.end_epoch_et, traj.states[-1].epoch_et)
-        step_sec = config.analysis_step_sec
+        epochs = mission_time.analysis_epochs(config)
+        start_et, end_et = epochs[0], epochs[-1]
+        converter = mission_time.verified_converter(traj)
 
         # Build fast interval lookup helpers preserving tri-state visibility
         def get_target_visibility_state(et: float) -> VisibilityState:
@@ -70,22 +70,8 @@ class OperationalWindowsEngine:
 
         # Evaluate at discrete time steps covering exact bounds [start_et, end_et]
         time_steps: list[tuple[float, str, bool, list[ConstraintEvaluationDetail], list[str]]] = []
-        cur_et = start_et
-        s0 = traj.states[0]
-        try:
-            s0_dt = datetime.fromisoformat(s0.epoch_utc.replace("Z", "+00:00"))
-        except Exception:
-            s0_dt = None
-
-        while True:
-            sample_et = min(cur_et, end_et)
-            if s0_dt is not None:
-                delta_sec = sample_et - s0.epoch_et
-                sample_dt = s0_dt + timedelta(seconds=delta_sec)
-                utc_str = sample_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-            else:
-                closest_state = min(traj.states, key=lambda s: abs(s.epoch_et - sample_et))
-                utc_str = closest_state.epoch_utc
+        for sample_et in epochs:
+            utc_str = converter.et_to_utc(sample_et, precision=6)
 
             t_state = get_target_visibility_state(sample_et)
             c_state = get_comm_visibility_state(sample_et)
@@ -170,7 +156,7 @@ class OperationalWindowsEngine:
 
                 elif c_type == MissionConstraintType.MAX_APPROACH_SLOPE:
                     if corridor_result.max_slope_deg is None:
-                        observed = float("nan")
+                        observed = None
                         status = ConstraintStatus.UNKNOWN
                         expl = (
                             "Approach corridor slope is UNKNOWN because terrain DEM was unprovided."
@@ -194,7 +180,7 @@ class OperationalWindowsEngine:
 
                 elif c_type == MissionConstraintType.MIN_ILLUMINATION_DURATION:
                     if illumination_result is None:
-                        observed = float("nan")
+                        observed = None
                         status = ConstraintStatus.UNKNOWN
                         expl = (
                             "G5 temporal illumination time-series unprovided; "
@@ -205,7 +191,7 @@ class OperationalWindowsEngine:
                             reasons_fail.append("Solar illumination indeterminate (UNKNOWN)")
                     else:
                         if not illumination_result.samples:
-                            observed = float("nan")
+                            observed = None
                             status = ConstraintStatus.UNKNOWN
                             expl = "G5 illumination result contains no samples."
                             if constraint.is_mandatory:
@@ -215,24 +201,32 @@ class OperationalWindowsEngine:
                             # Match closest illumination sample by timestamp
                             sample = min(
                                 illumination_result.samples,
-                                key=lambda s: (
-                                    abs(
-                                        datetime.fromisoformat(
-                                            s.epoch_utc.replace("Z", "+00:00")
-                                        ).timestamp()
-                                        - datetime.fromisoformat(
-                                            utc_str.replace("Z", "+00:00")
-                                        ).timestamp()
-                                    )
-                                    if s0_dt is not None
-                                    else 0
-                                ),
+                                key=lambda s: abs(converter.utc_to_et(s.epoch_utc) - sample_et),
                             )
-                            if sample.status in (
+                            unsupported_time = (
+                                abs(converter.utc_to_et(sample.epoch_utc) - sample_et) > 1e-3
+                            )
+                            unsupported_aggregate = unit in ("hours", "fraction") and (
+                                abs(converter.utc_to_et(illumination_result.start_utc) - start_et)
+                                > 1e-3
+                                or abs(converter.utc_to_et(illumination_result.end_utc) - end_et)
+                                > 1e-3
+                                or illumination_result.unknown_sample_count > 0
+                            )
+                            if unsupported_time or unsupported_aggregate:
+                                observed = None
+                                status = ConstraintStatus.UNKNOWN
+                                expl = (
+                                    "Unsupported G5 temporal coverage for this analysis."
+                                )
+                                if constraint.is_mandatory:
+                                    all_mandatory_pass = False
+                                    reasons_fail.append("Illumination temporal support unknown")
+                            elif sample.status in (
                                 SunVisibilityStatus.INVALID_OR_UNKNOWN,
                                 SunVisibilityStatus.PARTIAL_COVERAGE,
                             ):
-                                observed = float("nan")
+                                observed = None
                                 status = ConstraintStatus.UNKNOWN
                                 expl = f"Target site illumination state is {sample.status}."
                                 if constraint.is_mandatory:
@@ -313,10 +307,6 @@ class OperationalWindowsEngine:
                     )
 
             time_steps.append((sample_et, utc_str, all_mandatory_pass, step_details, reasons_fail))
-
-            if sample_et >= end_et - 1e-6:
-                break
-            cur_et += step_sec
 
         if not time_steps:
             return OperationalWindowsResult(

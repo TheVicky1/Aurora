@@ -193,6 +193,8 @@ export interface RouteSegmentData {
 }
 
 export interface TraverseRouteData {
+  candidateId?: string;
+  provenance?: { candidateId: string };
   routeId: string;
   name: string;
   algorithm: string;

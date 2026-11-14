@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from simulator.contracts import (
@@ -21,6 +22,7 @@ from simulator.mission_design import (
     OperationalWindowsResult,
 )
 from simulator.mission_design.service import MissionDesignService
+from simulator.mission_design.time import MissionTimeUnavailable
 from simulator.mission_simulation import (
     MissionScenario,
     MissionSimulationReport,
@@ -32,6 +34,20 @@ from simulator.mission_simulation import (
 )
 
 app = FastAPI(title="Aurora Simulator", version="0.1.0")
+
+
+@app.exception_handler(MissionTimeUnavailable)
+def mission_time_unavailable_handler(request: Any, exc: MissionTimeUnavailable) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": {
+                "code": "capability_unavailable",
+                "message": str(exc),
+                "capability": "verified_utc_et_conversion",
+            }
+        },
+    )
 
 
 @app.get("/api/v1/health")

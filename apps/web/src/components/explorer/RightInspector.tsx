@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import styles from "./workspace.module.css";
 import { useExplorer } from "@/lib/explorer/context";
 import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION, TRAVERSE_ROUTES } from "@/lib/explorer/data";
+import { routeForCandidate } from "@/lib/explorer/safety";
+import { useCandidateBenchmark } from "@/lib/explorer/useCandidateBenchmark";
 import type {
   CandidateAssessmentOutcome,
-  MissionDesignAnalysisResult,
-  MissionSimulationReport,
   SimulationConstraintDetail,
   SimulationTimelineEvent
 } from "@/lib/explorer/types";
@@ -19,272 +20,34 @@ export function RightInspector() {
     selectedCandidate,
     selectCandidate,
     toggleRightInspector,
-    toggleCompareCandidate,
-    toggleLayer
+    toggleCompareCandidate
   } = useExplorer();
 
   const [activeTab, setActiveTab] = useState<InspectorTab>("overview");
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
-  // Find associated route starting or ending near this candidate
-  const associatedRoute = useMemo(() => {
-    if (!selectedCandidate) return TRAVERSE_ROUTES[0];
-    return (
-      TRAVERSE_ROUTES.find(
-        (r) =>
-          r.waypoints.length > 0 &&
-          Math.abs(r.waypoints[0].xM - selectedCandidate.polarStereoXM) < 5000
-      ) ?? TRAVERSE_ROUTES[0]
-    );
-  }, [selectedCandidate]);
-
-  // M4 Interactive Mission Configuration & API Fetch State
-  const [corridorWidthM, setCorridorWidthM] = useState<number>(1000);
-  const [maxSlopeDeg, setMaxSlopeDeg] = useState<number>(15);
-  const [minElevationDeg, setMinElevationDeg] = useState<number>(15);
-  const [minCoveragePct, setMinCoveragePct] = useState<number>(85);
-  const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
-
-  const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
-  const [apiResult, setApiResult] = useState<MissionDesignAnalysisResult | null>(null);
-  const [dataSourceMode, setDataSourceMode] = useState<string>("REFERENCE_BENCHMARK_PRESET");
-  const [apiError, setApiError] = useState<string | null>(null);
-
-  const defaultBenchmarkAnalysis = useMemo(() => {
-    if (!selectedCandidate) return BENCHMARK_MISSION_ANALYSIS["CANDIDATE_SHACKLETON_PEAK_A"];
-    return (
-      BENCHMARK_MISSION_ANALYSIS[selectedCandidate.id] ??
-      BENCHMARK_MISSION_ANALYSIS["CANDIDATE_SHACKLETON_PEAK_A"]
-    );
-  }, [selectedCandidate]);
-
-  const executeMissionAnalysis = useCallback(async () => {
-    if (!selectedCandidate) return;
-    setLoadingAnalysis(true);
-    setApiError(null);
-    try {
-      const payload = {
-        mission_id: `MISSION_${selectedCandidate.id}_CONFIG`,
-        mission_name: `${selectedCandidate.name} Approach Profile`,
-        target_candidate_id: selectedCandidate.id,
-        target_coordinates: {
-          latitude_deg: selectedCandidate.latitudeDeg,
-          longitude_deg: selectedCandidate.longitudeDeg,
-          elevation_datum_m: selectedCandidate.terrainStats?.elevationMeanM ?? 0.0,
-          height_m: 0.0,
-          frame: "MOON_ME"
-        },
-        trajectory: {
-          trajectory_id: `TRAJ_${selectedCandidate.id}_APPROACH`,
-          source_type: "KINEMATIC_REFERENCE_ARC",
-          coordinate_frame: "MOON_ME",
-          time_system: "UTC",
-          states: [
-            {
-              epoch_utc: "2026-11-13T00:00:00Z",
-              epoch_et: 847843200.0,
-              position_m: [
-                selectedCandidate.polarStereoXM * 0.1,
-                selectedCandidate.polarStereoYM * 0.1,
-                1737400.0 + 30000.0
-              ],
-              velocity_m_per_s: [120.0, -80.0, -15.0],
-              coordinate_frame: "MOON_ME"
-            },
-            {
-              epoch_utc: "2026-11-13T00:45:00Z",
-              epoch_et: 847845900.0,
-              position_m: [
-                selectedCandidate.polarStereoXM,
-                selectedCandidate.polarStereoYM,
-                1737400.0 + (selectedCandidate.terrainStats?.elevationMeanM ?? 0.0) + 50.0
-              ],
-              velocity_m_per_s: [0.0, 0.0, -2.0],
-              coordinate_frame: "MOON_ME"
-            }
-          ]
-        },
-        corridor_width_m: corridorWidthM,
-        constraints: [
-          {
-            constraint_id: "CONSTRAINT_TARGET_VIS",
-            constraint_type: "REQUIRE_TARGET_VISIBILITY",
-            threshold_value: 1.0,
-            unit: "boolean",
-            is_mandatory: true
-          },
-          {
-            constraint_id: "CONSTRAINT_APPROACH_COVERAGE",
-            constraint_type: "MIN_APPROACH_TERRAIN_COVERAGE",
-            threshold_value: minCoveragePct / 100.0,
-            unit: "fraction",
-            is_mandatory: true
-          },
-          {
-            constraint_id: "CONSTRAINT_MAX_SLOPE",
-            constraint_type: "MAX_APPROACH_SLOPE_DEG",
-            threshold_value: maxSlopeDeg,
-            unit: "deg",
-            is_mandatory: false
-          },
-          {
-            constraint_id: "CONSTRAINT_MIN_ELEVATION",
-            constraint_type: "MIN_TARGET_ELEVATION_DEG",
-            threshold_value: minElevationDeg,
-            unit: "deg",
-            is_mandatory: false
-          }
-        ]
-      };
-
-      const res = await fetch("/api/missions/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) {
-        // Fallback to GET for benchmark presets
-        const getRes = await fetch(`/api/missions/analyze?candidateId=${selectedCandidate.id}`);
-        if (getRes.ok) {
-          const getData = await getRes.json();
-          setApiResult(getData.result);
-          setDataSourceMode(getData.data_source_mode ?? "REFERENCE_BENCHMARK_PRESET");
-        } else {
-          setApiError(`API returned status ${res.status}`);
-        }
-      } else {
-        const data = await res.json();
-        setApiResult(data.result);
-        setDataSourceMode(data.data_source_mode ?? "LIVE_EMPIRICAL_SIMULATION");
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Failed to invoke mission API");
-    } finally {
-      setLoadingAnalysis(false);
-    }
-  }, [selectedCandidate, corridorWidthM, maxSlopeDeg, minElevationDeg, minCoveragePct]);
-
-  useEffect(() => {
-    if (selectedCandidate && activeTab === "approach") {
-      executeMissionAnalysis();
-    }
-  }, [selectedCandidate, activeTab, executeMissionAnalysis]);
-
-  const missionAnalysis = apiResult ?? defaultBenchmarkAnalysis;
-
-  // M5 Interactive Mission Simulation & API Fetch State
-  const [batteryCapacityWh, setBatteryCapacityWh] = useState<number>(2500);
-  const [safeSocReservePct, setSafeSocReservePct] = useState<number>(20);
-  const [isSimConfigOpen, setIsSimConfigOpen] = useState<boolean>(false);
-  const [loadingSimulation, setLoadingSimulation] = useState<boolean>(false);
-  const [simApiResult, setSimApiResult] = useState<MissionSimulationReport | null>(null);
-  const [simDataSourceMode, setSimDataSourceMode] = useState<string>("REFERENCE_BENCHMARK_PRESET");
-  const [simApiError, setSimApiError] = useState<string | null>(null);
-
-  const defaultBenchmarkSimulation = useMemo(() => {
-    if (!selectedCandidate) return BENCHMARK_MISSION_SIMULATION["CANDIDATE_SHACKLETON_PEAK_A"];
-    return (
-      BENCHMARK_MISSION_SIMULATION[selectedCandidate.id] ??
-      BENCHMARK_MISSION_SIMULATION["CANDIDATE_SHACKLETON_PEAK_A"]
-    );
-  }, [selectedCandidate]);
-
-  const executeMissionSimulation = useCallback(async () => {
-    if (!selectedCandidate) return;
-    setLoadingSimulation(true);
-    setSimApiError(null);
-    try {
-      const payload = {
-        scenario_id: `SCENARIO_${selectedCandidate.id}_SURFACE_OPS`,
-        scenario_name: `${selectedCandidate.name} Surface Operations`,
-        scenario_category: "BASELINE",
-        description: `Surface operational evaluation for ${selectedCandidate.name}`,
-        landing_site: {
-          candidate_id: selectedCandidate.id,
-          candidate_name: selectedCandidate.name,
-          coordinates: {
-            latitude_deg: selectedCandidate.latitudeDeg,
-            longitude_deg: selectedCandidate.longitudeDeg,
-            elevation_m: selectedCandidate.terrainStats?.elevationMeanM ?? 0.0,
-            frame: "MOON_ME"
-          }
-        },
-        rover_profile_id: "ROVER_VIPER_CLASS",
-        science_objectives: [
-          {
-            objective_id: "OBJ_01_PRIMARY_SAMPLING",
-            name: "Primary Volatiles Trench Sampling",
-            target_coordinates: {
-              latitude_deg: selectedCandidate.latitudeDeg + 0.005,
-              longitude_deg: selectedCandidate.longitudeDeg + 0.005,
-              elevation_m: selectedCandidate.terrainStats?.elevationMeanM ?? 0.0,
-              frame: "MOON_ME"
-            },
-            planned_dwell_duration_sec: 3600.0,
-            required_instruments: ["NIRVSS", "NSS"],
-            instrument_power_w: 35.0,
-            is_mandatory: true
-          }
-        ],
-        timeline_config: {
-          start_epoch_utc: "2026-11-13T00:00:00Z",
-          max_duration_hours: 48.0,
-          activity_time_step_sec: 60.0
-        },
-        resource_constraints: {
-          initial_battery_wh: batteryCapacityWh,
-          min_safe_battery_soc: safeSocReservePct / 100.0,
-          require_return_contingency: true
-        },
-        solar_config: {
-          model_type: "UNMODELLED",
-          panel_area_m2: 1.2,
-          panel_efficiency: 0.28,
-          dust_degradation_factor: 0.90
-        },
-        provenance: {
-          author: "Aurora Explorer",
-          created_at_utc: "2026-11-13T00:00:00Z",
-          algorithm_version: "AURORA-M5-ENGINE-V1.0.0",
-          configuration_digest: ""
-        }
-      };
-
-      const res = await fetch("/api/missions/simulate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) {
-        const getRes = await fetch(`/api/missions/simulate?candidateId=${selectedCandidate.id}`);
-        if (getRes.ok) {
-          const getData = await getRes.json();
-          setSimApiResult(getData.result);
-          setSimDataSourceMode(getData.data_source_mode ?? "REFERENCE_BENCHMARK_PRESET");
-        } else {
-          setSimApiError(`Simulator returned status ${res.status}`);
-        }
-      } else {
-        const data = await res.json();
-        setSimApiResult(data.result);
-        setSimDataSourceMode(data.data_source_mode ?? "LIVE_EMPIRICAL_SIMULATION");
-      }
-    } catch (err) {
-      setSimApiError(err instanceof Error ? err.message : "Failed to run simulation");
-    } finally {
-      setLoadingSimulation(false);
-    }
-  }, [selectedCandidate, batteryCapacityWh, safeSocReservePct]);
-
-  useEffect(() => {
-    if (selectedCandidate && activeTab === "simulation") {
-      executeMissionSimulation();
-    }
-  }, [selectedCandidate, activeTab, executeMissionSimulation]);
-
-  const missionSimulation = simApiResult ?? defaultBenchmarkSimulation;
+  const associatedRoute = routeForCandidate(TRAVERSE_ROUTES, selectedCandidate?.id ?? null);
+  const [corridorWidthM, setCorridorWidthM] = useState(1000);
+  const [maxSlopeDeg, setMaxSlopeDeg] = useState(15);
+  const [minElevationDeg, setMinElevationDeg] = useState(15);
+  const [minCoveragePct, setMinCoveragePct] = useState(85);
+  const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const [batteryCapacityWh, setBatteryCapacityWh] = useState(2500);
+  const [safeSocReservePct, setSafeSocReservePct] = useState(20);
+  const [isSimConfigOpen, setIsSimConfigOpen] = useState(false);
+  const identity = JSON.stringify([state.constraints, state.missionType, state.roverProfile.id, state.activeEpochUtc,
+    corridorWidthM, maxSlopeDeg, minElevationDeg, minCoveragePct, batteryCapacityWh, safeSocReservePct, "NO_APPROVED_TRAJECTORY"]);
+  const analysis = useCandidateBenchmark("/api/missions/analyze", selectedCandidate?.id ?? null, identity, activeTab === "approach", BENCHMARK_MISSION_ANALYSIS);
+  const simulation = useCandidateBenchmark("/api/missions/simulate", selectedCandidate?.id ?? null, identity, activeTab === "simulation", BENCHMARK_MISSION_SIMULATION);
+  const missionAnalysis = analysis.result;
+  const missionSimulation = simulation.result;
+  const loadingAnalysis = analysis.status === "loading";
+  const loadingSimulation = simulation.status === "loading";
+  const apiError = analysis.error;
+  const simApiError = simulation.error;
+  const dataSourceMode: string = "REFERENCE_BENCHMARK_PRESET";
+  const simDataSourceMode: string = "REFERENCE_BENCHMARK_PRESET";
 
   const isCompared = useMemo(() => {
     if (!selectedCandidate) return false;
@@ -296,7 +59,7 @@ export function RightInspector() {
       <button
         type="button"
         onClick={toggleRightInspector}
-        className="fixed right-4 top-20 z-30 flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-slate-950/85 px-3 py-2 text-xs font-mono uppercase tracking-wider text-cyan-300 shadow-xl backdrop-blur-md transition hover:border-cyan-400 hover:bg-slate-900"
+        className={styles.reopenInspector}
         title="Open Site Inspector"
       >
         <span className="inline-block h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
@@ -338,27 +101,28 @@ export function RightInspector() {
     }
   };
 
-  const handleCopyProvenance = () => {
+  const handleCopyProvenance = async () => {
     if (!selectedCandidate) return;
     const json = JSON.stringify(selectedCandidate.provenance, null, 2);
-    navigator.clipboard?.writeText(json);
-    setCopySuccess(true);
-    setTimeout(() => setCopySuccess(false), 2000);
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(json);
+      setCopySuccess(true); setCopyError(null);
+    } catch { setCopySuccess(false); setCopyError("Could not copy provenance"); }
   };
 
   return (
     <aside
       aria-label="Site Inspector Panel"
-      className="fixed right-4 top-20 bottom-16 z-30 w-96 max-w-[calc(100vw-2rem)] flex flex-col rounded-xl border border-cyan-900/50 bg-slate-950/90 shadow-2xl backdrop-blur-xl text-slate-200 overflow-hidden"
+      id="inspector-panel"
+      className={styles.inspectorPanel}
     >
       {/* Mac-style Window Top Bar */}
       <div className="flex items-center justify-between border-b border-cyan-950/60 bg-slate-900/70 px-4 py-2.5 select-none">
         <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-rose-500/80 hover:bg-rose-400 cursor-pointer" onClick={() => selectCandidate(null)} title="Deselect" />
-          <span className="h-3 w-3 rounded-full bg-amber-500/80 cursor-pointer" onClick={toggleRightInspector} title="Minimize" />
-          <span className="h-3 w-3 rounded-full bg-emerald-500/80 cursor-pointer" title="Active" />
+          <button type="button" onClick={() => selectCandidate(null)} title="Deselect site" aria-label="Deselect site">Clear</button>
           <span className="ml-2 text-xs font-mono uppercase tracking-widest text-cyan-400/90 font-semibold">
-            TELEMETRY // SITE INSPECTOR
+            Site Inspector
           </span>
         </div>
         <button
@@ -380,7 +144,7 @@ export function RightInspector() {
             No Landing Candidate Selected
           </h3>
           <p className="mt-1 text-xs text-slate-400 max-w-xs">
-            Select a candidate from the left panel or click directly on a lunar candidate pin in the 3D viewport to inspect high-resolution telemetry.
+            Select a benchmark candidate from the left panel, search, or the 2D projection. The 3D pins are illustrative.
           </p>
         </div>
       ) : (
@@ -406,6 +170,7 @@ export function RightInspector() {
               <span>Y: {selectedCandidate.polarStereoYM.toLocaleString()} m</span>
             </div>
 
+            <p className={styles.provenanceNote}>Reference benchmark · Not live NASA analysis. Metrics below describe the selected preset; the Moon is an interim visualizer.</p>
             {/* Hero Metrics Row */}
             <div className="mt-4 grid grid-cols-2 gap-2">
               {/* Suitability Score Tile */}
@@ -453,7 +218,7 @@ export function RightInspector() {
                   <span className="text-xs text-cyan-500 font-mono">VALID</span>
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
-                  LOLA 20m DEM · 0% NoData
+                  Benchmark coverage unverified
                 </div>
               </div>
             </div>
@@ -464,7 +229,7 @@ export function RightInspector() {
                 ● REFERENCE BENCHMARK
               </span>
               <span className="text-slate-400">
-                LOLA 20M / SPICE DE421
+                PRESET SOURCE LABELS · NOT LIVE DATA
               </span>
             </div>
           </div>
@@ -484,6 +249,7 @@ export function RightInspector() {
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as InspectorTab)}
                 className={`px-3 py-2 border-b-2 font-medium whitespace-nowrap transition ${
                   activeTab === tab.id
@@ -577,7 +343,14 @@ export function RightInspector() {
             )}
 
             {/* APPROACH CORRIDOR & MISSION DESIGN TAB (M4) */}
-            {activeTab === "approach" && (
+            {activeTab === "approach" && !missionAnalysis && (
+              <div className={styles.provenanceNote} role={analysis.status === "error" ? "alert" : "status"}>
+                <strong>{loadingAnalysis ? "Loading M4 benchmark" : "M4 analysis unavailable"}</strong>
+                <p>{apiError ?? "Requesting the selected candidate’s benchmark record…"}</p>
+                <p>Live execution requires an approved frame-consistent trajectory and verified UTC/ET conversion. No benchmark substitution is performed.</p>
+              </div>
+            )}
+            {activeTab === "approach" && missionAnalysis && (
               <div className="space-y-4">
                 {/* Mandatory Boundary Disclaimer */}
                 <div className="p-2.5 rounded border border-amber-500/40 bg-amber-950/20 text-amber-200 text-[11px]">
@@ -586,7 +359,7 @@ export function RightInspector() {
                     <span>MISSION DESIGN BOUNDARY NOTICE</span>
                   </div>
                   <p className="text-amber-200/80 leading-relaxed">
-                    Analytical corridor and geometry analysis only. This analysis does not model spacecraft descent dynamics, thrust, guidance, or flight control, and does not constitute certified landing safety clearance.
+                    Static benchmark only; these configuration controls do not recompute this record. Live analysis is unavailable without an approved frame-consistent trajectory and verified UTC/ET conversion. Analytical corridor and geometry analysis only. This analysis does not model spacecraft descent dynamics, thrust, guidance, or flight control, and does not constitute certified landing safety clearance.
                   </p>
                 </div>
 
@@ -602,7 +375,7 @@ export function RightInspector() {
                     />
                     <span className="font-semibold text-slate-200">
                       {dataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
-                        ? "LIVE SIMULATOR (PYTHON)"
+                        ? "API RESPONSE · ATTRIBUTION UNVERIFIED"
                         : "REFERENCE BENCHMARK PRESET"}
                     </span>
                   </div>
@@ -630,7 +403,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{corridorWidthM} m</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Corridor width"
                           min="500"
                           max="5000"
                           step="250"
@@ -646,7 +419,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{maxSlopeDeg}°</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Maximum approach slope"
                           min="5"
                           max="30"
                           step="1"
@@ -662,7 +435,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{minElevationDeg}°</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Minimum target elevation"
                           min="0"
                           max="45"
                           step="5"
@@ -678,7 +451,7 @@ export function RightInspector() {
                           <span className="font-mono text-cyan-300">{minCoveragePct}%</span>
                         </div>
                         <input
-                          type="range"
+                          type="range" aria-label="Minimum terrain coverage"
                           min="50"
                           max="100"
                           step="5"
@@ -691,8 +464,7 @@ export function RightInspector() {
 
                     <button
                       type="button"
-                      disabled={loadingAnalysis}
-                      onClick={executeMissionAnalysis}
+                      disabled title="Live analysis requires an approved trajectory"
                       className="w-full py-1.5 mt-2 rounded bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 text-white font-mono text-xs font-semibold tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       {loadingAnalysis ? (
@@ -724,7 +496,7 @@ export function RightInspector() {
                       <span className="text-base font-bold text-cyan-300">
                         {(missionAnalysis.approachCorridor.spatialCoverageFraction * 100).toFixed(1)}%
                       </span>
-                      <span className="text-[10px] text-slate-400 block mt-0.5">Empirical LOLA 20m</span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">Benchmark terrain values · unverified</span>
                     </div>
                     <div className="p-2 rounded bg-slate-950/50 border border-slate-800">
                       <span className="text-slate-500 block text-[10px]">CORRIDOR SLOPE</span>
@@ -876,7 +648,14 @@ export function RightInspector() {
             )}
 
             {/* SIMULATION TAB (M5) */}
-            {activeTab === "simulation" && (
+            {activeTab === "simulation" && !missionSimulation && (
+              <div className={styles.provenanceNote} role={simulation.status === "error" ? "alert" : "status"}>
+                <strong>{loadingSimulation ? "Loading M5 benchmark" : "M5 simulation unavailable"}</strong>
+                <p>{simApiError ?? "Requesting the selected candidate’s benchmark record…"}</p>
+                <p>Live execution requires an approved complete scenario and verified scientific inputs. Current controls do not compute a scenario.</p>
+              </div>
+            )}
+            {activeTab === "simulation" && missionSimulation && (
               <div className="space-y-4">
                 {/* Feasibility & Mode Banner */}
                 <div className="flex items-center justify-between border-b border-cyan-950/80 pb-2 text-[11px]">
@@ -953,8 +732,7 @@ export function RightInspector() {
                       <div className="pt-2">
                         <button
                           type="button"
-                          onClick={executeMissionSimulation}
-                          disabled={loadingSimulation}
+                          disabled title="Live simulation requires an approved scenario"
                           className="w-full py-1.5 px-3 rounded bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 text-white font-semibold text-xs tracking-wider uppercase transition flex items-center justify-center gap-2"
                         >
                           {loadingSimulation ? (
@@ -984,7 +762,7 @@ export function RightInspector() {
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-[10px] uppercase font-mono text-slate-400">
-                        {missionSimulation.scenarioCategory} SCENARIO
+                        BENCHMARK ONLY · Configuration controls do not recompute · {missionSimulation.scenarioCategory} SCENARIO
                       </span>
                       <h4 className="text-sm font-bold text-white tracking-wide">
                         {missionSimulation.scenarioName}
@@ -1231,7 +1009,7 @@ export function RightInspector() {
               <div className="space-y-4">
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
-                    Empirical Topography (LOLA 20M)
+                    Benchmark Topography (illustrative)
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -1294,7 +1072,7 @@ export function RightInspector() {
               <div className="space-y-4">
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2">
-                    Solar Availability (SPICE DE421)
+                    Benchmark Solar Availability (not recomputed)
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -1353,7 +1131,8 @@ export function RightInspector() {
             )}
 
             {/* MOBILITY TAB (G7) */}
-            {activeTab === "mobility" && (
+            {activeTab === "mobility" && !associatedRoute && <p role="status">Route unavailable: no explicit candidate association in the benchmark route records. Rover settings do not recompute route metrics.</p>}
+            {activeTab === "mobility" && associatedRoute && (
               <div className="space-y-4">
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="flex items-center justify-between mb-2">
@@ -1483,7 +1262,7 @@ export function RightInspector() {
                       onClick={handleCopyProvenance}
                       className="text-[10px] text-cyan-300 hover:text-cyan-200 border border-cyan-800 rounded px-1.5 py-0.5"
                     >
-                      {copySuccess ? "COPIED" : "COPY JSON"}
+                      {copyError ?? (copySuccess ? "COPIED" : "COPY JSON")}
                     </button>
                   </div>
                   <div className="space-y-2 text-[10px] text-slate-300">
@@ -1550,7 +1329,7 @@ export function RightInspector() {
             </button>
             <button
               type="button"
-              onClick={() => toggleLayer("routes")}
+              onClick={() => setActiveTab("mobility")}
               className="flex-1 rounded-lg border border-cyan-500/40 bg-cyan-950/30 px-3 py-2 text-xs font-mono font-semibold text-cyan-300 hover:bg-cyan-900/40 transition"
             >
               Inspect Route

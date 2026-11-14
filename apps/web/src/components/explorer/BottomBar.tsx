@@ -1,5 +1,7 @@
 "use client";
 
+import { stepEpochUtc } from "@/lib/explorer/safety";
+import styles from "./workspace.module.css";
 import { useEffect } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import type { ScientificLayerId } from "@/lib/explorer/types";
@@ -7,6 +9,7 @@ import type { ScientificLayerId } from "@/lib/explorer/types";
 export function BottomBar() {
   const {
     state,
+    setViewMode,
     setEpoch,
     setSimulatingEpoch,
     setLayerState
@@ -17,18 +20,14 @@ export function BottomBar() {
     if (!state.isSimulatingEpoch) return;
 
     const interval = setInterval(() => {
-      const current = new Date(state.activeEpochUtc);
-      current.setHours(current.getHours() + 6); // Advance 6 hours per tick
-      setEpoch(current.toISOString());
+      setEpoch(stepEpochUtc(state.activeEpochUtc, 6));
     }, 1500);
 
     return () => clearInterval(interval);
   }, [state.isSimulatingEpoch, state.activeEpochUtc, setEpoch]);
 
   const stepEpoch = (hours: number) => {
-    const current = new Date(state.activeEpochUtc);
-    current.setHours(current.getHours() + hours);
-    setEpoch(current.toISOString());
+    setEpoch(stepEpochUtc(state.activeEpochUtc, hours));
   };
 
   const handleQuickFilter = (preset: "all" | "topography" | "lighting" | "mobility") => {
@@ -74,109 +73,33 @@ export function BottomBar() {
   };
 
   return (
-    <footer className="fixed bottom-0 left-0 right-0 z-30 h-12 border-t border-cyan-950/60 bg-slate-950/90 px-4 backdrop-blur-xl flex items-center justify-between select-none text-xs font-mono">
-      {/* Left: Scientific Data Sources & Status Message */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5 text-cyan-400">
-          <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-          <span className="font-semibold uppercase tracking-wider text-[11px]">
-            {state.statusMessage}
-          </span>
+    <footer className={styles.bottomBar}>
+      <div className={styles.viewportModes} aria-label="Viewport mode">
+        {([ ["3d_globe", "Globe"], ["3d_terrain", "Terrain Cutout"], ["2d_map", "2D Projection"] ] as const).map(([mode, label]) => (
+          <button key={mode} type="button" aria-pressed={state.viewMode === mode} onClick={() => setViewMode(mode)}>{label}</button>
+        ))}
+      </div>
+      <div className={styles.epoch} aria-label="Epoch preview controls">
+        <span>Epoch preview</span>
+        <time dateTime={state.activeEpochUtc}>{state.activeEpochUtc.substring(0, 16).replace("T", " ")} UTC</time>
+        <div>
+          <button type="button" title="Step back 24 hours" onClick={() => stepEpoch(-24)}>−24h</button>
+          <button type="button" title="Step back 6 hours" onClick={() => stepEpoch(-6)}>−6h</button>
+          <button type="button" aria-pressed={state.isSimulatingEpoch} onClick={() => setSimulatingEpoch(!state.isSimulatingEpoch)}>{state.isSimulatingEpoch ? "Pause preview" : "Play preview"}</button>
+          <button type="button" title="Advance 6 hours" onClick={() => stepEpoch(6)}>+6h</button>
+          <button type="button" title="Advance 24 hours" onClick={() => stepEpoch(24)}>+24h</button>
         </div>
-        <div className="hidden xl:flex items-center gap-2 text-[10px] text-slate-500 border-l border-slate-800 pl-3">
-          <span>CRS: IAU_LUNAR_SOUTH_POLE (METERS)</span>
-          <span>•</span>
-          <span>SPICE: DE421 / MOON_PA_DE421</span>
-          <span>•</span>
-          <span>DEM: LOLA 20M</span>
+      </div>
+      <details className={styles.layerPresets}>
+        <summary>Layer preferences</summary>
+        <div>
+          <p>Stored preferences only; scientific overlays are not rendered.</p>
+          {([ ["all", "All layers"], ["topography", "Topography"], ["lighting", "Illumination & PSR"], ["mobility", "Traverse"] ] as const).map(([preset, label]) => (
+            <button type="button" key={preset} onClick={() => handleQuickFilter(preset)}>{label}</button>
+          ))}
         </div>
-      </div>
-
-      {/* Center: Epoch Temporal Simulation Controls */}
-      <div className="flex items-center gap-2 bg-slate-900/60 border border-cyan-950/70 rounded-lg px-2 py-1">
-        <button
-          type="button"
-          onClick={() => stepEpoch(-24)}
-          className="text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800 transition"
-          title="Step back 24 hours"
-        >
-          -24h
-        </button>
-        <button
-          type="button"
-          onClick={() => stepEpoch(-6)}
-          className="text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800 transition"
-          title="Step back 6 hours"
-        >
-          -6h
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSimulatingEpoch(!state.isSimulatingEpoch)}
-          className={`px-2 py-0.5 rounded text-[11px] font-bold border transition ${
-            state.isSimulatingEpoch
-              ? "border-amber-500/50 bg-amber-950/40 text-amber-300"
-              : "border-cyan-500/50 bg-cyan-950/40 text-cyan-300"
-          }`}
-        >
-          {state.isSimulatingEpoch ? "⏸ PAUSE" : "▶ PLAY"}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => stepEpoch(6)}
-          className="text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800 transition"
-          title="Advance 6 hours"
-        >
-          +6h
-        </button>
-        <button
-          type="button"
-          onClick={() => stepEpoch(24)}
-          className="text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800 transition"
-          title="Advance 24 hours"
-        >
-          +24h
-        </button>
-
-        <span className="text-cyan-300 font-bold ml-1 text-[11px]">
-          {state.activeEpochUtc.substring(0, 16).replace("T", " ")} UTC
-        </span>
-      </div>
-
-      {/* Right: Quick Filter Presets */}
-      <div className="hidden md:flex items-center gap-1.5">
-        <span className="text-[10px] uppercase text-slate-500 mr-1">Filter:</span>
-        <button
-          type="button"
-          onClick={() => handleQuickFilter("all")}
-          className="px-2 py-0.5 rounded border border-slate-800 hover:border-cyan-800 hover:text-cyan-300 text-slate-400 transition text-[10px]"
-        >
-          All Layers
-        </button>
-        <button
-          type="button"
-          onClick={() => handleQuickFilter("topography")}
-          className="px-2 py-0.5 rounded border border-slate-800 hover:border-cyan-800 hover:text-cyan-300 text-slate-400 transition text-[10px]"
-        >
-          Topography
-        </button>
-        <button
-          type="button"
-          onClick={() => handleQuickFilter("lighting")}
-          className="px-2 py-0.5 rounded border border-slate-800 hover:border-cyan-800 hover:text-cyan-300 text-slate-400 transition text-[10px]"
-        >
-          Illumination & PSR
-        </button>
-        <button
-          type="button"
-          onClick={() => handleQuickFilter("mobility")}
-          className="px-2 py-0.5 rounded border border-slate-800 hover:border-cyan-800 hover:text-cyan-300 text-slate-400 transition text-[10px]"
-        >
-          Traverse
-        </button>
-      </div>
+      </details>
+      <span className={styles.workspaceStatus} title={state.statusMessage}>{state.statusMessage}</span>
     </footer>
   );
 }

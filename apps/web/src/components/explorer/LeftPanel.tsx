@@ -1,14 +1,18 @@
 "use client";
 
+import styles from "./workspace.module.css";
+
 import { useState, type JSX } from "react";
 
 import { useExplorer } from "@/lib/explorer/context";
 import { LAYER_METADATA_CATALOG, LUNAR_REGIONS, ROVER_PROFILES } from "@/lib/explorer/data";
+import { formatCoordinate } from "@/lib/explorer/safety";
 import type { MissionType, ScientificLayerId } from "@/lib/explorer/types";
 
-export function LeftPanel(): JSX.Element {
+export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => void }): JSX.Element {
   const {
     state,
+    evaluatedCandidates,
     activeRegion,
     selectRegion,
     setMissionType,
@@ -27,26 +31,27 @@ export function LeftPanel(): JSX.Element {
     return (
       <button
         onClick={toggleLeftPanel}
-        className="absolute top-20 left-4 z-30 w-10 h-10 rounded-lg bg-slate-900/90 hover:bg-cyan-950 border border-cyan-700/60 text-cyan-400 flex items-center justify-center font-bold text-sm shadow-2xl backdrop-blur transition-all"
+        className={styles.reopenMission}
+        aria-label="Open mission controls"
         title="Open Aurora Command Panel"
       >
-        ▶
+        Mission controls
       </button>
     );
   }
 
   return (
-    <aside className="absolute top-16 left-4 bottom-14 z-30 w-80 md:w-96 flex flex-col rounded-xl bg-slate-950/85 border border-cyan-900/60 shadow-2xl backdrop-blur-xl overflow-hidden select-none transition-all duration-300">
+    <aside id="mission-panel" aria-label="Mission controls" className={styles.missionPanel}>
       {/* Panel Header (Matching Video Reference) */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-cyan-900/50 bg-slate-900/70">
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
           <div>
             <div className="text-xs font-mono font-bold tracking-wider text-slate-100 uppercase">
-              AURORA COMMAND
+              Mission control
             </div>
             <div className="text-[10px] font-mono text-emerald-400/90 tracking-tight">
-              • SYSTEM ONLINE // G3–G7 LINKED
+              REFERENCE WORKSPACE · G3–G7
             </div>
           </div>
         </div>
@@ -76,21 +81,22 @@ export function LeftPanel(): JSX.Element {
       <div className="p-3 border-b border-cyan-900/40 grid grid-cols-3 gap-2 bg-slate-900/40">
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
           <div className="text-[10px] font-mono text-slate-400">CANDIDATES</div>
-          <div className="text-base font-mono font-bold text-cyan-400">4</div>
+          <div className="text-base font-mono font-bold text-cyan-400">{evaluatedCandidates.length}</div>
         </div>
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
           <div className="text-[10px] font-mono text-slate-400">SUITABLE</div>
-          <div className="text-base font-mono font-bold text-emerald-400">2</div>
+          <div className="text-base font-mono font-bold text-emerald-400">{evaluatedCandidates.filter(c => c.outcome === "SUITABLE").length}</div>
         </div>
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
-          <div className="text-[10px] font-mono text-slate-400">ROVER LEGS</div>
-          <div className="text-base font-mono font-bold text-purple-400">3</div>
+          <div className="text-[10px] font-mono text-slate-400">ROUTE LEGS</div>
+          <div className="text-base font-mono font-bold text-purple-400" aria-label="Route legs unavailable" title="Unavailable: no explicit candidate-owned route">N/A</div>
         </div>
       </div>
 
       {/* Navigation Sub-Tabs */}
       <div className="flex border-b border-cyan-900/40 bg-slate-950/90 text-xs font-mono">
         <button
+          aria-pressed={activeTab === "mission"}
           onClick={() => setActiveTab("mission")}
           className={`flex-1 py-2 text-center border-b-2 transition-all ${
             activeTab === "mission"
@@ -101,6 +107,7 @@ export function LeftPanel(): JSX.Element {
           MISSION
         </button>
         <button
+          aria-pressed={activeTab === "constraints"}
           onClick={() => setActiveTab("constraints")}
           className={`flex-1 py-2 text-center border-b-2 transition-all ${
             activeTab === "constraints"
@@ -111,6 +118,7 @@ export function LeftPanel(): JSX.Element {
           CONSTRAINTS
         </button>
         <button
+          aria-pressed={activeTab === "rover"}
           onClick={() => setActiveTab("rover")}
           className={`flex-1 py-2 text-center border-b-2 transition-all ${
             activeTab === "rover"
@@ -121,6 +129,7 @@ export function LeftPanel(): JSX.Element {
           ROVER
         </button>
         <button
+          aria-pressed={activeTab === "layers"}
           onClick={() => setActiveTab("layers")}
           className={`flex-1 py-2 text-center border-b-2 transition-all ${
             activeTab === "layers"
@@ -134,6 +143,7 @@ export function LeftPanel(): JSX.Element {
 
       {/* Tab Contents Scrollable Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-mono text-slate-300 custom-scrollbar">
+        <p className="text-xs">Benchmark preview. Rover/footprint preferences do not recompute metrics.</p>
         {/* TAB 1: MISSION CONFIGURATION */}
         {activeTab === "mission" && (
           <div className="space-y-4">
@@ -142,6 +152,7 @@ export function LeftPanel(): JSX.Element {
                 Mission Category
               </label>
               <select
+                aria-label="Mission category"
                 value={state.missionType}
                 onChange={(e) => setMissionType(e.target.value as MissionType)}
                 className="w-full bg-slate-900 border border-cyan-800/80 rounded px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-400"
@@ -158,6 +169,7 @@ export function LeftPanel(): JSX.Element {
                 Target Lunar Region
               </label>
               <select
+                aria-label="Target lunar region"
                 value={state.selectedRegionId}
                 onChange={(e) => selectRegion(e.target.value)}
                 className="w-full bg-slate-900 border border-cyan-800/80 rounded px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-400"
@@ -178,8 +190,8 @@ export function LeftPanel(): JSX.Element {
               </p>
               <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-2 text-[11px]">
                 <div>
-                  <span className="text-slate-500">COORDS:</span> {activeRegion.centerLatDeg}°S,{" "}
-                  {activeRegion.centerLonDeg}°E
+                  <span className="text-slate-500">COORDS:</span> {formatCoordinate(activeRegion.centerLatDeg, true)},{" "}
+                  {formatCoordinate(activeRegion.centerLonDeg, false)}
                 </div>
                 <div>
                   <span className="text-slate-500">DATUM:</span> {activeRegion.elevationDatumM}m
@@ -215,7 +227,7 @@ export function LeftPanel(): JSX.Element {
         {activeTab === "constraints" && (
           <div className="space-y-4">
             <div className="text-[11px] text-slate-400 uppercase tracking-wider">
-              Gate G6 Mission Constraints
+              Benchmark Preview Constraints
             </div>
 
             <div>
@@ -224,6 +236,7 @@ export function LeftPanel(): JSX.Element {
                 <span className="text-cyan-400 font-bold">{state.constraints.maxSlopeDeg}°</span>
               </div>
               <input
+                aria-label="Maximum allowable slope"
                 type="range"
                 min="5"
                 max="25"
@@ -241,6 +254,7 @@ export function LeftPanel(): JSX.Element {
                 <span className="text-cyan-400 font-bold">{state.constraints.maxRoughnessM}m</span>
               </div>
               <input
+                aria-label="Maximum RMS roughness"
                 type="range"
                 min="0.1"
                 max="0.6"
@@ -260,6 +274,7 @@ export function LeftPanel(): JSX.Element {
                 </span>
               </div>
               <input
+                aria-label="Minimum illumination fraction"
                 type="range"
                 min="0.4"
                 max="0.95"
@@ -279,6 +294,7 @@ export function LeftPanel(): JSX.Element {
                 </span>
               </div>
               <input
+                aria-label="Maximum darkness horizon"
                 type="range"
                 min="12"
                 max="72"
@@ -297,6 +313,7 @@ export function LeftPanel(): JSX.Element {
                 Footprint Radius: {state.constraints.footprintRadiusM}m
               </label>
               <input
+                aria-label="Footprint radius"
                 type="range"
                 min="100"
                 max="1000"
@@ -319,6 +336,7 @@ export function LeftPanel(): JSX.Element {
                 Active Rover Platform
               </label>
               <select
+                aria-label="Active rover platform"
                 value={state.roverProfile.id}
                 onChange={(e) => selectRoverProfile(e.target.value)}
                 className="w-full bg-slate-900 border border-cyan-800/80 rounded px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-400"
@@ -373,9 +391,10 @@ export function LeftPanel(): JSX.Element {
         {activeTab === "layers" && (
           <div className="space-y-2.5">
             <div className="text-[11px] text-slate-400 uppercase tracking-wider mb-2">
-              Scientific Telemetry Layers (G3–G7)
+              Layer preferences · no live scientific overlays
             </div>
 
+            <p>Preferences only. Scientific overlays are not rendered by this interim visualizer.</p>
             {(Object.keys(LAYER_METADATA_CATALOG) as ScientificLayerId[]).map((layerId) => {
               const meta = LAYER_METADATA_CATALOG[layerId];
               const isActive = state.activeLayers[layerId];
@@ -401,7 +420,9 @@ export function LeftPanel(): JSX.Element {
                     className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors ${
                       isActive ? "bg-cyan-500" : "bg-slate-700"
                     }`}
-                    title={`Toggle ${meta.name}`}
+                    title={`Prefer ${meta.name}`}
+                    aria-label={`${meta.name} preference`}
+                    aria-pressed={isActive}
                   >
                     <div
                       className={`w-4 h-4 rounded-full bg-white transition-transform ${
@@ -420,7 +441,7 @@ export function LeftPanel(): JSX.Element {
       <div className="p-3 border-t border-cyan-900/40 bg-slate-900/80 text-[10px] font-mono text-slate-400 flex justify-between items-center">
         <span>CRS: IAU SOUTH POLE STEREO</span>
         <button
-          onClick={() => setMode("guided")}
+          onClick={() => { setMode("guided"); onOpenGuidedWizard(); }}
           className="text-cyan-400 hover:text-cyan-200 underline"
         >
           Open Guided Setup

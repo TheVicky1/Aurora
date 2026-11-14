@@ -36,7 +36,7 @@ from simulator.mission_design.geometry import MissionGeometryEngine
 from simulator.mission_design.operational_windows import OperationalWindowsEngine
 from simulator.mission_design.visibility import TargetVisibilityEngine
 
-M4_ALGORITHM_VERSION = "AURORA-M4-ENGINE-V1.0.0"
+M4_ALGORITHM_VERSION = "AURORA-M4-ENGINE-V1.1.0"
 
 
 class MissionDesignService:
@@ -260,10 +260,14 @@ class MissionDesignService:
 
         timestamp_utc = computation_timestamp_utc or datetime.now(UTC).isoformat()
 
+        effective_epochs = (geom_result.samples[0].epoch_utc, geom_result.samples[-1].epoch_utc)
         limitations = (
+            f"Effective analysis interval: {effective_epochs[0]} to {effective_epochs[1]} "
+            "(inclusive samples; clipped to available trajectory coverage). "
+            "No coverage is inferred outside this interval.",
             "Spacecraft trajectory represents supplied reference kinematics; "
             "no real-time guidance, thrust dynamics, or flight control simulated.",
-            "Terrain corridor analysis sampled against static elevation DEM; "
+            "Terrain corridor samples use a supplied DEM only when provided; otherwise unknown. "
             "sub-resolution micro-roughness (<20m) unmodelled.",
             "Line-of-sight obstruction evaluated against spherical lunar body "
             "and sampled elevation horizon.",

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type JSX } from "react";
 import * as THREE from "three";
+import styles from "./workspace.module.css";
 
 import { useExplorer } from "@/lib/explorer/context";
 import { LANDING_CANDIDATES, TRAVERSE_ROUTES } from "@/lib/explorer/data";
@@ -21,6 +22,7 @@ function latLonToSphere(latDeg: number, lonDeg: number, radius = 10): THREE.Vect
 
 export function LunarEnvironment(): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
+  const canvasHostRef = useRef<HTMLDivElement>(null);
   const {
     state,
     selectedCandidate,
@@ -43,7 +45,8 @@ export function LunarEnvironment(): JSX.Element {
   // Initialize Three.js WebGL Scene
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    const canvasHost = canvasHostRef.current;
+    if (!container || !canvasHost) return;
 
     const width = container.clientWidth;
     const height = container.clientHeight;
@@ -64,8 +67,8 @@ export function LunarEnvironment(): JSX.Element {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
-    container.innerHTML = "";
-    container.appendChild(renderer.domElement);
+    // React owns the surrounding controls and overlays; Three.js owns this host only.
+    canvasHost.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
     // 4. Lighting
@@ -286,7 +289,24 @@ export function LunarEnvironment(): JSX.Element {
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", handleResize);
+      // Dispose only resources owned by this renderer mount.
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Line) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
+      moonTexture.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+      scene.clear();
+      sceneRef.current = null;
+      cameraRef.current = null;
+      rendererRef.current = null;
+      moonGroupRef.current = null;
+      terrainMeshRef.current = null;
     };
   }, []);
 
@@ -383,18 +403,23 @@ export function LunarEnvironment(): JSX.Element {
       onMouseUp={handleMouseUp}
       onWheel={handleWheel}
     >
+      <div
+        ref={canvasHostRef}
+        aria-hidden="true"
+        style={{ position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none" }}
+      />
       {/* 2D Tactical Planar Projection Overlay */}
       {state.viewMode === "2d_map" && (
-        <div className="absolute inset-0 bg-[#07111e] z-10 p-6 flex flex-col justify-between pointer-events-auto">
+        <div className={styles.projection}>
           {/* Tactical 2D Grid Header */}
-          <div className="flex justify-between items-center text-xs font-mono text-cyan-400 bg-slate-900/90 border border-cyan-800/60 rounded px-4 py-2 backdrop-blur">
+          <div className={styles.projectionHeader} role="group" aria-label="Projection reference">
             <span>GRID: IAU LUNAR SOUTH POLE STEREOGRAPHIC (METERS)</span>
-            <span>RES: 20M LOLA // SUB-SOLAR: 1.4° ELEV</span>
+            <span>ILLUSTRATIVE PROJECTION · NO LIVE DEM OR SOLAR ANALYSIS</span>
             <span>ORIGIN: (0, 0) AT POLE</span>
           </div>
 
           {/* 2D Planar Map Canvas / Graphic representation */}
-          <div className="relative flex-1 my-4 border border-cyan-900/50 rounded-lg bg-gradient-to-br from-slate-900 via-slate-950 to-cyan-950/40 p-4 overflow-hidden flex items-center justify-center">
+          <div className={styles.projectionDiagram}>
             {/* Coordinate Grid Crosshairs */}
             <div className="absolute inset-0 grid grid-cols-6 grid-rows-6 opacity-20 pointer-events-none">
               {Array.from({ length: 36 }).map((_, i) => (
@@ -403,10 +428,10 @@ export function LunarEnvironment(): JSX.Element {
             </div>
 
             {/* Tactical Crater Rim Contours */}
-            <div className="relative w-[480px] h-[480px] rounded-full border-2 border-dashed border-cyan-700/60 flex items-center justify-center">
+            <div className={styles.projectionRim}>
               <div className="w-[320px] h-[320px] rounded-full border border-cyan-600/40 flex items-center justify-center">
                 <div className="w-[180px] h-[180px] rounded-full bg-cyan-950/60 border border-cyan-400/50 flex items-center justify-center">
-                  <span className="text-[10px] font-mono text-cyan-300 tracking-wider">
+                  <span className={styles.projectionLabel}>
                     SHACKLETON PSR COLD-TRAP
                   </span>
                 </div>
@@ -440,7 +465,7 @@ export function LunarEnvironment(): JSX.Element {
             </div>
           </div>
 
-          <div className="text-[11px] font-mono text-slate-400 flex justify-between bg-slate-900/80 rounded px-4 py-1.5 border border-slate-800">
+          <div className={styles.projectionFooter} role="group" aria-label="Projection extent and instructions">
             <span>EXTENT: [-20KM, +20KM]</span>
             <span>PROJECTION: POLAR STEREOGRAPHIC (VARIANT A)</span>
             <span>CLICK SITE TO INSPECT ASSESSMENTS</span>
@@ -449,7 +474,7 @@ export function LunarEnvironment(): JSX.Element {
       )}
 
       {/* Viewport Floating HUD Controls (Matching Video Reference) */}
-      <div className="absolute top-20 right-6 z-20 flex flex-col gap-2">
+      <div className={styles.viewportHud} role="group" aria-label="Viewport controls">
         {/* 2D / 3D Switcher */}
         <button
           onClick={() =>
@@ -496,7 +521,7 @@ export function LunarEnvironment(): JSX.Element {
       </div>
 
       {/* Bottom Viewport Telemetry Badge */}
-      <div className="absolute bottom-16 right-6 z-20 pointer-events-none flex flex-col items-end gap-1 font-mono text-[11px] text-cyan-400/80 bg-slate-950/70 border border-cyan-900/40 rounded px-3 py-1.5 backdrop-blur">
+      <div className={styles.viewportReadings} role="group" aria-label="Viewport readings">
         <div>CURSOR: [{mousePos.x}px, {mousePos.y}px]</div>
         <div>ZOOM: {zoomLevel}%</div>
         <div className="text-[10px] text-slate-400">BODY: MOON (ME FRAME // R_ref: 1,737.4 km)</div>
@@ -504,7 +529,7 @@ export function LunarEnvironment(): JSX.Element {
 
       {/* Illustrative Procedural Notice when viewing 3D Terrain Cutout */}
       {state.viewMode === "3d_terrain" && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none rounded-lg border border-amber-500/50 bg-slate-950/90 px-4 py-2 text-center shadow-xl backdrop-blur-md">
+        <div className={styles.terrainNotice} role="note" aria-label="Illustrative terrain notice">
           <div className="text-xs font-mono font-bold text-amber-300">
             ⚠️ ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER
           </div>

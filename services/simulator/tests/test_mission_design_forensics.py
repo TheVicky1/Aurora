@@ -1030,40 +1030,11 @@ def test_forensic_temporal_sampling_boundary_invariants() -> None:
     assert win.duration_hours == round(1000.0 / 3600.0, 2)
     assert res_partial.analysis_interval_hours == round(1000.0 / 3600.0, 2)
 
-    # 2. Single-sample interval: start_et == end_et
-    states_single = [states[0], states[0]]
-    traj_single = SpacecraftTrajectory(
-        trajectory_id="TRAJ_SINGLE",
-        source_description="Single-sample",
-        frame=CoordinateFrame.MOON_ME,
-        states=tuple(states_single),
-        start_epoch_utc=states[0].epoch_utc,
-        end_epoch_utc=states[0].epoch_utc,
-        start_epoch_et=states[0].epoch_et,
-        end_epoch_et=states[0].epoch_et,
-    )
-    config_single = MissionConfiguration(
-        mission_id="MISSION_SINGLE",
-        mission_name="Single Sample Mission",
-        target_candidate_id="CAND",
-        target_latitude_deg=-89.54,
-        target_longitude_deg=129.78,
-        target_elevation_m=1180.0,
-        target_polar_stereo_x_m=-13890.0,
-        target_polar_stereo_y_m=11420.0,
-        reference_epoch_utc=states[0].epoch_utc,
-        analysis_start_utc=states[0].epoch_utc,
-        analysis_end_utc=states[0].epoch_utc,
-        analysis_step_sec=60.0,
-        spacecraft_trajectory=traj_single,
-    )
-    res_single = windows_engine.evaluate_operational_windows(
-        config=config_single,
-        corridor_result=corridor_res,
-        target_vis_result=target_vis_res,
-        comm_results=comm_vis_res,
-    )
-    assert len(res_single.candidate_windows) == 1
-    assert res_single.candidate_windows[0].duration_hours == 0.0
-    assert res_single.candidate_windows[0].start_epoch_utc == states[0].epoch_utc
-    assert res_single.candidate_windows[0].end_epoch_utc == states[0].epoch_utc
+    # Duplicate states must not manufacture zero-duration coverage.
+    with pytest.raises(ValueError, match="strictly increasing"):
+        SpacecraftTrajectory(
+            trajectory_id="TRAJ_SINGLE",
+            source_description="Invalid duplicate states",
+            frame=CoordinateFrame.MOON_ME,
+            states=(states[0], states[0]),
+        )

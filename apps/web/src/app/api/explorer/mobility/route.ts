@@ -13,7 +13,7 @@ export async function GET() {
       power_clamp: "P_mech = max(0.0, P_mech)"
     },
     disclaimer:
-      "Traverse routes and profiles represent verified reference benchmark presets. Real-time dynamic pathfinding requires connecting to Python G7 SurfaceMobilityService.",
+      "Traverse routes and profiles represent illustrative, unvalidated benchmark presets. Real-time dynamic pathfinding requires connecting to Python G7 SurfaceMobilityService.",
     timestamp_utc: new Date().toISOString()
   });
 }
