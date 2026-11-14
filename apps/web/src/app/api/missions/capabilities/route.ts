@@ -19,7 +19,8 @@ export async function GET() {
         const data = await res.json();
         return NextResponse.json({
           ...data,
-          service_boundary_mode: "LIVE_SIMULATOR_MODE",
+          service_boundary_mode: "BENCHMARK_ONLY_PUBLIC_EXECUTION_GATED",
+          public_execution_enabled: false,
           backend_live_connected: true
         });
       }
@@ -30,6 +31,7 @@ export async function GET() {
 
   return NextResponse.json({
     status: "BENCHMARK_PRESET_MODE",
+    public_execution_enabled: false,
     capability_status: "BENCHMARK_ONLY",
     service: "MISSION_DESIGN_ANALYSIS",
     engines_installed: {

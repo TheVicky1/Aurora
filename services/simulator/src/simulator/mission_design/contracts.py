@@ -7,12 +7,34 @@ operational constraints, and traceable provenance for lunar mission design.
 
 from __future__ import annotations
 
+import re
+from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from simulator.simulation.contracts import TemporalIlluminationResult
+
+UTC_PATTERN = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$"
+MissionUtc = Annotated[str, Field(pattern=UTC_PATTERN, json_schema_extra={"format": "date-time"})]
+
+
+def parse_mission_utc(value: str) -> datetime:
+    """Canonical UTC instants only; no guessed UTC/ET or leap-second mapping."""
+    try:
+        if not isinstance(value, str) or re.fullmatch(UTC_PATTERN, value) is None:
+            raise ValueError("UTC timestamps require T and Z or +00:00")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() != UTC.utcoffset(parsed):
+            raise ValueError("UTC timestamp required")
+        return parsed
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValueError("Expected a valid timezone-aware ISO-8601 UTC timestamp") from exc
+
+
+def validate_mission_utc(value: str) -> str:
+    return parse_mission_utc(value).isoformat().replace("+00:00", "Z")
 
 
 class StrictMissionModel(BaseModel):
@@ -20,6 +42,7 @@ class StrictMissionModel(BaseModel):
 
     model_config = ConfigDict(
         frozen=True,
+        allow_inf_nan=False,
         extra="forbid",
     )
 
@@ -96,8 +119,10 @@ class MissionConstraintType(StrEnum):
 class SpacecraftStateVector(StrictMissionModel):
     """Instantaneous spacecraft Cartesian position and velocity state vector."""
 
-    epoch_utc: str = Field(description="ISO-8601 UTC timestamp of the state vector.")
+    epoch_utc: MissionUtc = Field(description="ISO-8601 UTC timestamp of the state vector.")
     epoch_et: float = Field(description="Ephemeris time (TDB seconds past J2000).")
+    _utc = field_validator("epoch_utc")(validate_mission_utc)
+
     position_m: tuple[float, float, float] = Field(
         description="3D position vector [x, y, z] in meters relative to Moon center."
     )
@@ -122,47 +147,61 @@ class SpacecraftTrajectory(StrictMissionModel):
     states: tuple[SpacecraftStateVector, ...] = Field(
         description="Chronologically sorted sequence of spacecraft states."
     )
-    interpolation_method: str = Field(
+    interpolation_method: Literal["LINEAR"] = Field(
         default="LINEAR",
-        description="State interpolation method (LINEAR or HERMITE).",
+        description="Only LINEAR state interpolation is implemented.",
     )
-    start_epoch_utc: str = Field(description="Earliest available UTC epoch.")
-    end_epoch_utc: str = Field(description="Latest available UTC epoch.")
+    start_epoch_utc: MissionUtc = Field(description="Earliest available UTC epoch.")
+    end_epoch_utc: MissionUtc = Field(description="Latest available UTC epoch.")
     start_epoch_et: float = Field(description="Earliest available ET.")
     end_epoch_et: float = Field(description="Latest available ET.")
 
     @model_validator(mode="before")
     @classmethod
-    def _validate_states(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            states = data.get("states", [])
-            if len(states) < 2:
-                raise ValueError("SpacecraftTrajectory requires at least 2 state vectors.")
-            sorted_states = sorted(
-                states, key=lambda s: s["epoch_et"] if isinstance(s, dict) else s.epoch_et
+    def _derive_bounds(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        states = data.get("states", ())
+        if not isinstance(states, (list, tuple)) or len(states) < 2:
+            raise ValueError("SpacecraftTrajectory requires at least 2 state vectors.")
+
+        def value(state: Any, key: str) -> Any:
+            if not isinstance(state, (dict, SpacecraftStateVector)):
+                raise ValueError("Trajectory states must be state-vector objects")
+            return state.get(key) if isinstance(state, dict) else getattr(state, key)
+
+        for bound, state, key in [
+            ("start_epoch_utc", states[0], "epoch_utc"),
+            ("end_epoch_utc", states[-1], "epoch_utc"),
+            ("start_epoch_et", states[0], "epoch_et"),
+            ("end_epoch_et", states[-1], "epoch_et"),
+        ]:
+            expected = value(state, key)
+            supplied = data.get(bound, expected)
+            equal = (
+                parse_mission_utc(supplied) == parse_mission_utc(expected)
+                if key == "epoch_utc"
+                else supplied == expected
             )
-            data["states"] = tuple(sorted_states)
-            data["start_epoch_utc"] = (
-                sorted_states[0]["epoch_utc"]
-                if isinstance(sorted_states[0], dict)
-                else sorted_states[0].epoch_utc
-            )
-            data["end_epoch_utc"] = (
-                sorted_states[-1]["epoch_utc"]
-                if isinstance(sorted_states[-1], dict)
-                else sorted_states[-1].epoch_utc
-            )
-            data["start_epoch_et"] = (
-                sorted_states[0]["epoch_et"]
-                if isinstance(sorted_states[0], dict)
-                else sorted_states[0].epoch_et
-            )
-            data["end_epoch_et"] = (
-                sorted_states[-1]["epoch_et"]
-                if isinstance(sorted_states[-1], dict)
-                else sorted_states[-1].epoch_et
-            )
+            if not equal:
+                raise ValueError(f"{bound} does not match trajectory state bounds")
+            data[bound] = expected
         return data
+
+    @model_validator(mode="after")
+    def _validate_order(self) -> SpacecraftTrajectory:
+        if self.interpolation_method != "LINEAR":
+            raise ValueError("Only LINEAR interpolation is implemented")
+        for state in self.states:
+            if state.frame != self.frame:
+                raise ValueError("Every state must use the declared trajectory frame")
+        for previous, following in zip(self.states, self.states[1:]):
+            if following.epoch_et <= previous.epoch_et or parse_mission_utc(
+                following.epoch_utc
+            ) <= parse_mission_utc(previous.epoch_utc):
+                raise ValueError("Trajectory UTC and ET states must be strictly increasing")
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -220,15 +259,34 @@ class MissionConfiguration(StrictMissionModel):
     target_elevation_m: float = Field(default=0.0)
     target_polar_stereo_x_m: float
     target_polar_stereo_y_m: float
-    reference_epoch_utc: str
-    analysis_start_utc: str
-    analysis_end_utc: str
+    reference_epoch_utc: MissionUtc
+    analysis_start_utc: MissionUtc
+    analysis_end_utc: MissionUtc
     analysis_step_sec: float = Field(default=60.0, gt=0.0)
     spacecraft_trajectory: SpacecraftTrajectory
     communication_endpoints: tuple[CommunicationEndpointConfig, ...] = Field(default=())
     constraints: tuple[MissionConstraintConfig, ...] = Field(default=())
     corridor_width_m: float = Field(default=1000.0, gt=0.0)
     corridor_sampling_step_m: float = Field(default=100.0, gt=0.0)
+
+    _utc = field_validator("reference_epoch_utc", "analysis_start_utc", "analysis_end_utc")(
+        validate_mission_utc
+    )
+
+    @model_validator(mode="after")
+    def _validate_interval(self) -> MissionConfiguration:
+        start, end = (
+            parse_mission_utc(self.analysis_start_utc),
+            parse_mission_utc(self.analysis_end_utc),
+        )
+        if start >= end:
+            raise ValueError("Analysis start must precede end")
+        trajectory = self.spacecraft_trajectory
+        if end <= parse_mission_utc(trajectory.start_epoch_utc) or start >= parse_mission_utc(
+            trajectory.end_epoch_utc
+        ):
+            raise ValueError("Analysis interval has no positive-duration trajectory overlap")
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -237,7 +295,7 @@ class MissionConfiguration(StrictMissionModel):
 class RelativeGeometrySample(StrictMissionModel):
     """Time-stamped relative geometric relationship between spacecraft and target site."""
 
-    epoch_utc: str
+    epoch_utc: MissionUtc
     epoch_et: float
     spacecraft_position_m: tuple[float, float, float]
     spacecraft_velocity_mps: tuple[float, float, float]
@@ -317,8 +375,8 @@ class VisibilityInterval(StrictMissionModel):
     """Temporal interval of continuous geometric visibility status."""
 
     status: VisibilityState
-    start_epoch_utc: str
-    end_epoch_utc: str
+    start_epoch_utc: MissionUtc
+    end_epoch_utc: MissionUtc
     duration_seconds: float = Field(ge=0.0)
     start_epoch_et: float
     end_epoch_et: float
@@ -347,8 +405,8 @@ class CommunicationVisibilityInterval(StrictMissionModel):
 
     endpoint_id: str
     status: VisibilityState
-    start_epoch_utc: str
-    end_epoch_utc: str
+    start_epoch_utc: MissionUtc
+    end_epoch_utc: MissionUtc
     duration_seconds: float = Field(ge=0.0)
     start_epoch_et: float
     end_epoch_et: float
@@ -393,7 +451,7 @@ class ConstraintEvaluationDetail(StrictMissionModel):
     constraint_id: str
     constraint_type: MissionConstraintType
     status: ConstraintStatus
-    observed_value: float
+    observed_value: float | None
     threshold_value: float
     unit: str
     is_mandatory: bool
@@ -404,8 +462,8 @@ class OperationalWindow(StrictMissionModel):
     """Synthesized candidate time window meeting configured mission requirements."""
 
     window_id: str
-    start_epoch_utc: str
-    end_epoch_utc: str
+    start_epoch_utc: MissionUtc
+    end_epoch_utc: MissionUtc
     duration_hours: float = Field(ge=0.0)
     is_fully_compliant: bool
     evaluated_constraints: tuple[ConstraintEvaluationDetail, ...]
@@ -436,8 +494,8 @@ class MissionDesignProvenance(StrictMissionModel):
     ephemeris_model_used: str = Field(default="APPROXIMATE_ANALYTICAL_MODEL")
     terrain_source_used: str = Field(default="DEM_LOLA_SOUTH_POLE_20M")
     illumination_source_used: str = Field(default="UNPROVIDED_UNKNOWN")
-    analysis_start_utc: str
-    analysis_end_utc: str
+    analysis_start_utc: MissionUtc
+    analysis_end_utc: MissionUtc
     algorithm_version: str = "AURORA-M4-ENGINE-V1.0.0"
     configuration_hash: str
     sha256_digest: str

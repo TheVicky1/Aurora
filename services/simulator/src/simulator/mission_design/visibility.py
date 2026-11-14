@@ -23,6 +23,7 @@ from simulator.geometry.frames.transform import (
     cartesian_to_selenographic,
     selenographic_to_cartesian,
 )
+from simulator.mission_design import time as mission_time
 from simulator.mission_design.contracts import (
     MissionConfiguration,
     TargetVisibilityResult,
@@ -206,15 +207,12 @@ class TargetVisibilityEngine:
     ) -> TargetVisibilityResult:
         """Evaluate continuous visibility intervals across the entire analysis timeline."""
         traj = config.spacecraft_trajectory
-        start_et = max(config.spacecraft_trajectory.start_epoch_et, traj.states[0].epoch_et)
-        end_et = min(config.spacecraft_trajectory.end_epoch_et, traj.states[-1].epoch_et)
-        step_sec = config.analysis_step_sec
+        epochs = mission_time.analysis_epochs(config)
 
         # Collect epoch assessments
         epoch_records: list[tuple[float, str, VisibilityState, float, str]] = []
-        cur_et = start_et
 
-        while cur_et <= end_et + 1e-6:
+        for cur_et in epochs:
             sc_state = self.geom_engine.interpolate_state(traj, cur_et)
             state, elev, reason = self.evaluate_line_of_sight(
                 config.target_latitude_deg,
@@ -227,7 +225,6 @@ class TargetVisibilityEngine:
                 grid_origin_y_m=grid_origin_y_m,
             )
             epoch_records.append((cur_et, sc_state.epoch_utc, state, elev, reason))
-            cur_et += step_sec
 
         if not epoch_records:
             return TargetVisibilityResult(

@@ -1,0 +1,346 @@
+{
+  "mission_id": "API_TEST_MISSION",
+  "mission_name": "API Test Mission",
+  "geometry": {
+    "mission_id": "API_TEST_MISSION",
+    "reference_frame": "MOON_ME",
+    "time_system": "UTC",
+    "samples": [
+      {
+        "epoch_utc": "2026-11-13T00:00:00Z",
+        "epoch_et": 847843200.0,
+        "spacecraft_position_m": [
+          -25000.0,
+          20000.0,
+          -1837400.0
+        ],
+        "spacecraft_velocity_mps": [
+          40.0,
+          10.0,
+          100.0
+        ],
+        "distance_to_target_m": 100601.56545741051,
+        "range_rate_mps": -103.75220154731099,
+        "relative_position_vector_m": [
+          -16069.051116277155,
+          9273.130579590475,
+          -98876.03156457073
+        ],
+        "elevation_angle_deg": 79.80317110614823,
+        "azimuth_deg": 21.115422561814597,
+        "altitude_above_reference_sphere_m": 100278.90557627077
+      },
+      {
+        "epoch_utc": "2026-11-13T00:05:00Z",
+        "epoch_et": 847843500.0,
+        "spacecraft_position_m": [
+          -22666.666666666668,
+          18333.333333333332,
+          -1820733.3333333333
+        ],
+        "spacecraft_velocity_mps": [
+          36.666666666666664,
+          10.0,
+          93.33333333333333
+        ],
+        "distance_to_target_m": 83695.32790537366,
+        "range_rate_mps": -96.78500109995966,
+        "relative_position_vector_m": [
+          -13735.717782943822,
+          7606.463912923808,
+          -82209.36489790399
+        ],
+        "elevation_angle_deg": 79.6146828969477,
+        "azimuth_deg": 22.152369159010878,
+        "altitude_above_reference_sphere_m": 83566.71029428742
+      },
+      {
+        "epoch_utc": "2026-11-13T00:10:00Z",
+        "epoch_et": 847843800.0,
+        "spacecraft_position_m": [
+          -20333.333333333336,
+          16666.666666666668,
+          -1804066.6666666667
+        ],
+        "spacecraft_velocity_mps": [
+          33.333333333333336,
+          10.0,
+          86.66666666666667
+        ],
+        "distance_to_target_m": 66791.7723517981,
+        "range_rate_mps": -89.84712454737156,
+        "relative_position_vector_m": [
+          -11402.38444961049,
+          5939.797246257143,
+          -65542.69823123747
+        ],
+        "elevation_angle_deg": 79.32477815869352,
+        "azimuth_deg": 23.64506888809001,
+        "altitude_above_reference_sphere_m": 66858.22985513904
+      },
+      {
+        "epoch_utc": "2026-11-13T00:15:00Z",
+        "epoch_et": 847844100.0,
+        "spacecraft_position_m": [
+          -18000.0,
+          15000.0,
+          -1787400.0
+        ],
+        "spacecraft_velocity_mps": [
+          30.0,
+          10.0,
+          80.0
+        ],
+        "distance_to_target_m": 49893.62478915311,
+        "range_rate_mps": -82.96496336658186,
+        "relative_position_vector_m": [
+          -9069.051116277155,
+          4273.1305795904755,
+          -48876.03156457073
+        ],
+        "elevation_angle_deg": 78.82367196045163,
+        "azimuth_deg": 25.97421467078574,
+        "altitude_above_reference_sphere_m": 50153.56842809054
+      },
+      {
+        "epoch_utc": "2026-11-13T00:20:00Z",
+        "epoch_et": 847844400.0,
+        "spacecraft_position_m": [
+          -16630.0,
+          13806.666666666666,
+          -1774066.6666666667
+        ],
+        "spacecraft_velocity_mps": [
+          25.0,
+          8.333333333333334,
+          66.66666666666667
+        ],
+        "distance_to_target_m": 36497.177106262796,
+        "range_rate_mps": -69.49371752467378,
+        "relative_position_vector_m": [
+          -7699.0511162771545,
+          3079.7972462571415,
+          -35542.698231237475
+        ],
+        "elevation_angle_deg": 77.27037979343594,
+        "azimuth_deg": 29.385772206397686,
+        "altitude_above_reference_sphere_m": 36798.331281545805
+      },
+      {
+        "epoch_utc": "2026-11-13T00:25:00Z",
+        "epoch_et": 847844700.0,
+        "spacecraft_position_m": [
+          -15260.0,
+          12613.333333333334,
+          -1760733.3333333333
+        ],
+        "spacecraft_velocity_mps": [
+          20.0,
+          6.666666666666667,
+          53.333333333333336
+        ],
+        "distance_to_target_m": 23170.48819717579,
+        "range_rate_mps": -56.04129038676028,
+        "relative_position_vector_m": [
+          -6329.0511162771545,
+          1886.4639129238094,
+          -22209.364897903986
+        ],
+        "elevation_angle_deg": 73.82063558858229,
+        "azimuth_deg": 34.49964527982348,
+        "altitude_above_reference_sphere_m": 23444.63678340707
+      },
+      {
+        "epoch_utc": "2026-11-13T00:30:00Z",
+        "epoch_et": 847845000.0,
+        "spacecraft_position_m": [
+          -13890.0,
+          11420.0,
+          -1747400.0
+        ],
+        "spacecraft_velocity_mps": [
+          15.0,
+          5.0,
+          40.0
+        ],
+        "distance_to_target_m": 10191.003596774415,
+        "range_rate_mps": -41.79778491726335,
+        "relative_position_vector_m": [
+          -4959.0511162771545,
+          693.1305795904755,
+          -8876.03156457073
+        ],
+        "elevation_angle_deg": 60.910179806403725,
+        "azimuth_deg": 42.81841742105167,
+        "altitude_above_reference_sphere_m": 10092.52029872802
+      }
+    ],
+    "min_distance_m": 10191.003596774415,
+    "max_distance_m": 100601.56545741051,
+    "closest_approach_epoch_utc": "2026-11-13T00:30:00Z",
+    "closest_approach_distance_m": 10191.003596774415
+  },
+  "approach_corridor": {
+    "mission_id": "TRAJ_API_TEST",
+    "corridor_length_m": 12412.555891267079,
+    "corridor_width_m": 1000.0,
+    "spatial_coverage_fraction": 0.0,
+    "mean_slope_deg": null,
+    "max_slope_deg": null,
+    "max_roughness_m": null,
+    "unknown_terrain_encountered": true,
+    "segments": [
+      {
+        "segment_index": 0,
+        "start_lat_deg": -89.00175554434361,
+        "start_lon_deg": 141.34019174590992,
+        "end_lat_deg": -89.24896154201127,
+        "end_lon_deg": 140.19442890773482,
+        "distance_along_path_m": 7514.918142290359,
+        "distance_to_target_m": 13108.392566073704,
+        "altitude_agl_m": 74036.23700218066,
+        "mean_elevation_m": null,
+        "max_slope_deg": null,
+        "rms_roughness_m": null,
+        "valid_data_fraction": 0.0,
+        "has_unknown_terrain": true,
+        "findings": [
+          "MISSING_EMPIRICAL_DEM: Empirical terrain elevation raster unprovided; corridor terrain unknown."
+        ]
+      },
+      {
+        "segment_index": 1,
+        "start_lat_deg": -89.24896154201127,
+        "start_lon_deg": 140.19442890773482,
+        "end_lat_deg": -89.4104096091218,
+        "end_lon_deg": 140.5738385922349,
+        "distance_along_path_m": 12412.555891267079,
+        "distance_to_target_m": 7093.308072145679,
+        "altitude_agl_m": 28943.04436340928,
+        "mean_elevation_m": null,
+        "max_slope_deg": null,
+        "rms_roughness_m": null,
+        "valid_data_fraction": 0.0,
+        "has_unknown_terrain": true,
+        "findings": [
+          "MISSING_EMPIRICAL_DEM: Empirical terrain elevation raster unprovided; corridor terrain unknown."
+        ]
+      }
+    ],
+    "disclaimer": "Analytical approach corridor observation. Not a flight control, descent guidance, or certified landing safety clearance."
+  },
+  "target_visibility": {
+    "mission_id": "API_TEST_MISSION",
+    "target_candidate_id": "CAND_01",
+    "intervals": [
+      {
+        "status": "CLEAR",
+        "start_epoch_utc": "2026-11-13T00:00:00Z",
+        "end_epoch_utc": "2026-11-13T00:30:00Z",
+        "duration_seconds": 1800.0,
+        "start_epoch_et": 847843200.0,
+        "end_epoch_et": 847845000.0,
+        "min_elevation_deg": 60.910179806403725,
+        "max_elevation_deg": 79.80317110614823,
+        "reason": "Unobstructed line of sight above local horizon and terrain."
+      }
+    ],
+    "total_clear_duration_sec": 1800.0,
+    "total_obstructed_duration_sec": 0.0,
+    "total_unknown_duration_sec": 0.0,
+    "fraction_clear": 1.0
+  },
+  "communication": [
+    {
+      "mission_id": "API_TEST_MISSION",
+      "endpoint_id": "COMM_EARTH_DIRECT",
+      "endpoint_name": "Earth Direct-to-Planet Link",
+      "intervals": [
+        {
+          "endpoint_id": "COMM_EARTH_DIRECT",
+          "status": "CLEAR",
+          "start_epoch_utc": "2026-11-13T00:00:00Z",
+          "end_epoch_utc": "2026-11-13T00:20:00Z",
+          "duration_seconds": 1200.0,
+          "start_epoch_et": 847843200.0,
+          "end_epoch_et": 847844400.0,
+          "min_elevation_deg": 90.0,
+          "max_elevation_deg": 90.0,
+          "reason": "Unobstructed line of sight through free space."
+        },
+        {
+          "endpoint_id": "COMM_EARTH_DIRECT",
+          "status": "OBSTRUCTED",
+          "start_epoch_utc": "2026-11-13T00:20:00Z",
+          "end_epoch_utc": "2026-11-13T00:30:00Z",
+          "duration_seconds": 600.0,
+          "start_epoch_et": 847844400.0,
+          "end_epoch_et": 847845000.0,
+          "min_elevation_deg": -6.525643853591645,
+          "max_elevation_deg": 0.0,
+          "reason": "Endpoint below local horizon (elevation -6.53° < 0°)."
+        }
+      ],
+      "total_visible_duration_sec": 1200.0,
+      "total_occulted_duration_sec": 600.0,
+      "total_unknown_duration_sec": 0.0,
+      "visibility_percentage": 66.67,
+      "unknown_percentage": 0.0,
+      "longest_continuous_window_sec": 1200.0,
+      "ephemeris_model_used": "APPROXIMATE_ANALYTICAL_MODEL",
+      "ephemeris_accuracy_warning": "APPROXIMATE_ANALYTICAL_MODEL used (SPICE kernels not staged). Accuracy envelope: distance within ±2500 km, sub-Earth coordinates within ±0.6°. Not equivalent to SPICE DE421 numerical integration.",
+      "disclaimer": "Geometric line-of-sight analysis only. Radio frequency link budget, antenna gain, receiver sensitivity, and station availability are not evaluated."
+    }
+  ],
+  "operational_windows": {
+    "mission_id": "API_TEST_MISSION",
+    "candidate_windows": [
+      {
+        "window_id": "OP_WINDOW_01",
+        "start_epoch_utc": "2026-11-13T00:00:00Z",
+        "end_epoch_utc": "2026-11-13T00:25:00Z",
+        "duration_hours": 0.42,
+        "is_fully_compliant": true,
+        "evaluated_constraints": [],
+        "trade_off_notes": "Compliant operating window: All 0 constraints satisfied. Target and communication links clear."
+      }
+    ],
+    "rejected_intervals": [
+      {
+        "window_id": "REJECT_INTERVAL_01",
+        "start_epoch_utc": "2026-11-13T00:25:00Z",
+        "end_epoch_utc": "2026-11-13T00:30:00Z",
+        "duration_hours": 0.08,
+        "is_fully_compliant": false,
+        "evaluated_constraints": [],
+        "trade_off_notes": "CONSTRAINT_VIOLATION: Non-compliant interval: Communication link occulted."
+      }
+    ],
+    "total_compliant_duration_hours": 0.42,
+    "analysis_interval_hours": 0.5
+  },
+  "illumination": null,
+  "provenance": {
+    "mission_id": "API_TEST_MISSION",
+    "target_candidate_id": "CAND_01",
+    "trajectory_id": "TRAJ_API_TEST",
+    "terrain_dataset_id": "NONE_UNPROVIDED",
+    "coordinate_frame": "MOON_ME",
+    "ephemeris_model_used": "APPROXIMATE_ANALYTICAL_MODEL",
+    "terrain_source_used": "NONE_UNPROVIDED",
+    "illumination_source_used": "UNPROVIDED_UNKNOWN",
+    "analysis_start_utc": "2026-11-13T00:00:00Z",
+    "analysis_end_utc": "2026-11-13T00:30:00Z",
+    "algorithm_version": "AURORA-M4-ENGINE-V1.0.0",
+    "configuration_hash": "097f0d1d5625e15f3093716ac79d99b0cb3fc92558b2c70a1c8b5266822dc368",
+    "sha256_digest": "a6781d3b93ffbead160d41fdf6216f487b825ff250a187b676103e2bbf9a8169",
+    "computation_timestamp_utc": "2026-11-13T00:00:00Z",
+    "uncertainties_and_limitations": [
+      "Spacecraft trajectory represents supplied reference kinematics; no real-time guidance, thrust dynamics, or flight control simulated.",
+      "Terrain corridor analysis sampled against static elevation DEM; sub-resolution micro-roughness (<20m) unmodelled.",
+      "Line-of-sight obstruction evaluated against spherical lunar body and sampled elevation horizon.",
+      "Communication visibility assesses geometric line-of-sight only; radio frequency link budgets, antenna gains, and ground networks not evaluated.",
+      "Operational windows denote geometric satisfaction of configured requirements; flight readiness certification requires authoritative mission engineering."
+    ]
+  }
+}

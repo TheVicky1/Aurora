@@ -33,6 +33,7 @@ interface ExplorerContextValue {
   activeRegion: LunarRegion;
   selectedCandidate: LandingCandidate | null;
   candidatesInRegion: LandingCandidate[];
+  evaluatedCandidates: LandingCandidate[];
   comparisonCandidates: LandingCandidate[];
   setMode: (mode: ExplorerMode) => void;
   setViewMode: (viewMode: ExplorerViewMode) => void;
@@ -56,12 +57,16 @@ const ExplorerContext = createContext<ExplorerContextValue | null>(null);
 
 /**
  * Dynamically evaluates candidate landing sites against active mission constraints.
- * Enforces strict G6 two-stage gate: suitability scores are strictly null upon failure.
+ * Benchmark preview only; not the Python G6 scientific assessment. Enforces a two-stage gate: suitability scores are strictly null upon failure.
  */
 export function evaluateCandidateUnderConstraints(
   baseCandidate: LandingCandidate,
   constraints: MissionConstraints
 ): LandingCandidate {
+  if (!baseCandidate.isEvaluable) return {
+    ...baseCandidate, suitabilityScore: null, hardConstraintsPassed: false,
+    outcome: "INSUFFICIENT_DATA", assessmentSource: "CLIENT_PREVIEW_RESCORING"
+  };
   const { maxSlopeDeg, maxRoughnessM, minIlluminationFraction, maxContinuousDarknessHours } =
     constraints;
 
@@ -69,7 +74,7 @@ export function evaluateCandidateUnderConstraints(
   const constraintResults = baseCandidate.constraintResults.map((c) => {
     let observed = c.observedValue;
     let threshold = c.thresholdValue;
-    let passed = true;
+    let passed = c.status === "PASSED";
     let message = c.message;
 
     if (
@@ -264,6 +269,7 @@ export function evaluateCandidateUnderConstraints(
     criterionScores,
     outcome,
     suitabilityScore,
+    explanationSummary: hardConstraintsPassed ? "Client benchmark preview under current constraints; not a Python G6 assessment." : `Benchmark preview failed: ${failedConstraints.join("; ")}`,
     assessmentSource: "CLIENT_PREVIEW_RESCORING"
   };
 }
@@ -436,6 +442,7 @@ export function ExplorerProvider({
     activeRegion,
     selectedCandidate,
     candidatesInRegion,
+    evaluatedCandidates: allEvaluatedCandidates,
     comparisonCandidates,
     setMode,
     setViewMode,

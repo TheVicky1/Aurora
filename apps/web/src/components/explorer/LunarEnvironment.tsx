@@ -289,9 +289,9 @@ export function LunarEnvironment(): JSX.Element {
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", handleResize);
-      // Dispose resources created by this mount, including the procedural canvas texture.
+      // Dispose only resources owned by this renderer mount.
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Line) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach((material) => material.dispose());
@@ -414,7 +414,7 @@ export function LunarEnvironment(): JSX.Element {
           {/* Tactical 2D Grid Header */}
           <div className={styles.projectionHeader} role="group" aria-label="Projection reference">
             <span>GRID: IAU LUNAR SOUTH POLE STEREOGRAPHIC (METERS)</span>
-            <span>RES: 20M LOLA // SUB-SOLAR: 1.4° ELEV</span>
+            <span>ILLUSTRATIVE PROJECTION · NO LIVE DEM OR SOLAR ANALYSIS</span>
             <span>ORIGIN: (0, 0) AT POLE</span>
           </div>
 

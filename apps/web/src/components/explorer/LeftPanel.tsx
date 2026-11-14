@@ -6,11 +6,13 @@ import { useState, type JSX } from "react";
 
 import { useExplorer } from "@/lib/explorer/context";
 import { LAYER_METADATA_CATALOG, LUNAR_REGIONS, ROVER_PROFILES } from "@/lib/explorer/data";
+import { formatCoordinate } from "@/lib/explorer/safety";
 import type { MissionType, ScientificLayerId } from "@/lib/explorer/types";
 
 export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => void }): JSX.Element {
   const {
     state,
+    evaluatedCandidates,
     activeRegion,
     selectRegion,
     setMissionType,
@@ -79,15 +81,15 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
       <div className="p-3 border-b border-cyan-900/40 grid grid-cols-3 gap-2 bg-slate-900/40">
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
           <div className="text-[10px] font-mono text-slate-400">CANDIDATES</div>
-          <div className="text-base font-mono font-bold text-cyan-400">4</div>
+          <div className="text-base font-mono font-bold text-cyan-400">{evaluatedCandidates.length}</div>
         </div>
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
           <div className="text-[10px] font-mono text-slate-400">SUITABLE</div>
-          <div className="text-base font-mono font-bold text-emerald-400">2</div>
+          <div className="text-base font-mono font-bold text-emerald-400">{evaluatedCandidates.filter(c => c.outcome === "SUITABLE").length}</div>
         </div>
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
-          <div className="text-[10px] font-mono text-slate-400">ROVER LEGS</div>
-          <div className="text-base font-mono font-bold text-purple-400">3</div>
+          <div className="text-[10px] font-mono text-slate-400">ROUTE LEGS</div>
+          <div className="text-base font-mono font-bold text-purple-400" aria-label="Route legs unavailable" title="Unavailable: no explicit candidate-owned route">N/A</div>
         </div>
       </div>
 
@@ -141,6 +143,7 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
 
       {/* Tab Contents Scrollable Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-mono text-slate-300 custom-scrollbar">
+        <p className="text-xs">Benchmark preview. Rover/footprint preferences do not recompute metrics.</p>
         {/* TAB 1: MISSION CONFIGURATION */}
         {activeTab === "mission" && (
           <div className="space-y-4">
@@ -187,8 +190,8 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
               </p>
               <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-2 text-[11px]">
                 <div>
-                  <span className="text-slate-500">COORDS:</span> {activeRegion.centerLatDeg}°S,{" "}
-                  {activeRegion.centerLonDeg}°E
+                  <span className="text-slate-500">COORDS:</span> {formatCoordinate(activeRegion.centerLatDeg, true)},{" "}
+                  {formatCoordinate(activeRegion.centerLonDeg, false)}
                 </div>
                 <div>
                   <span className="text-slate-500">DATUM:</span> {activeRegion.elevationDatumM}m
@@ -224,7 +227,7 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
         {activeTab === "constraints" && (
           <div className="space-y-4">
             <div className="text-[11px] text-slate-400 uppercase tracking-wider">
-              Gate G6 Mission Constraints
+              Benchmark Preview Constraints
             </div>
 
             <div>
@@ -388,7 +391,7 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
         {activeTab === "layers" && (
           <div className="space-y-2.5">
             <div className="text-[11px] text-slate-400 uppercase tracking-wider mb-2">
-              Layer preferences (G3–G7)
+              Layer preferences · no live scientific overlays
             </div>
 
             <p>Preferences only. Scientific overlays are not rendered by this interim visualizer.</p>

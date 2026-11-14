@@ -11,6 +11,7 @@ import math
 
 from simulator.geodesy.datum import LUNAR_REFERENCE_RADIUS_M
 from simulator.geometry.frames.transform import selenographic_to_cartesian
+from simulator.mission_design import time as mission_time
 from simulator.mission_design.contracts import (
     CoordinateFrame,
     MissionConfiguration,
@@ -52,6 +53,9 @@ class MissionGeometryEngine:
                 f"[{trajectory.start_epoch_et:.3f}, {trajectory.end_epoch_et:.3f}]."
             )
 
+        converter = mission_time.verified_converter(trajectory)
+        if epoch_utc is not None and abs(converter.utc_to_et(epoch_utc) - epoch_et) > 1e-3:
+            raise mission_time.MissionTimeUnavailable("Requested UTC and ET do not match")
         states = trajectory.states
         if len(states) == 1 or abs(epoch_et - states[0].epoch_et) < 1e-9:
             return states[0]
@@ -85,7 +89,10 @@ class MissionGeometryEngine:
             s0.velocity_mps[2] + fraction * (s1.velocity_mps[2] - s0.velocity_mps[2]),
         )
 
-        resolved_utc = epoch_utc or (s0.epoch_utc if fraction < 0.5 else s1.epoch_utc)
+        try:
+            resolved_utc = converter.et_to_utc(epoch_et, precision=6)
+        except Exception as exc:
+            raise mission_time.MissionTimeUnavailable("Verified ET/UTC conversion failed") from exc
 
         return SpacecraftStateVector(
             epoch_utc=resolved_utc,
@@ -244,14 +251,10 @@ class MissionGeometryEngine:
         traj = config.spacecraft_trajectory
 
         # Determine time bounds from trajectory and config
-        start_et = max(config.spacecraft_trajectory.start_epoch_et, traj.states[0].epoch_et)
-        end_et = min(config.spacecraft_trajectory.end_epoch_et, traj.states[-1].epoch_et)
-
-        step_sec = config.analysis_step_sec
+        epochs = mission_time.analysis_epochs(config)
         samples: list[RelativeGeometrySample] = []
 
-        cur_et = start_et
-        while cur_et <= end_et + 1e-6:
+        for cur_et in epochs:
             state = self.interpolate_state(traj, cur_et)
             sample = self.calculate_relative_geometry(
                 state,
@@ -260,7 +263,6 @@ class MissionGeometryEngine:
                 config.target_elevation_m,
             )
             samples.append(sample)
-            cur_et += step_sec
 
         if not samples:
             state0 = traj.states[0]

@@ -341,3 +341,214 @@ terrain interpolation/uncertainty considerations. They do not validate Aurora's
 implementation. Product-specific acquisition/redistribution clarification, actual
 team assignments, final numerical tolerances, and approved mission thresholds
 remain unresolved in the reviewed evidence.
+
+## Owner-authorized correctness hardening — 2026-11-13 implementation record
+
+This entry records engineering work authorized after the review above; it does
+not approve the proposed research roadmap or close scientific acceptance gates.
+
+- Baseline: fetched `origin/main` `838b82f27ba6b61ff8f07f95b04d36dd9966d516`,
+  including merged M5 scenario work. Work is isolated in
+  `codex/aurora-correctness-hardening`, worktree
+  `/private/tmp/aurora-correctness-hardening`. No commit or publication authorized.
+- Explorer Phase 2 checkpoint remains `e64cb748998a3c2b9c77e36edc82ae385d5bc8f8`
+  on `codex/explorer-redesign`, PR #62. It is separate and unmodified. Shared
+  business logic exists on main; the responsive Phase 2 shell is absent there.
+  Combined UI/M5 integration needs explicitly authorized reconciliation and new
+  end-to-end acceptance after both change sets are available together.
+- G5 horizon interpolation returns unknown (`None`) unless both angular brackets
+  are valid; exact samples use their own validity, including circular wrap.
+  Numeric legacy sentinels cannot create illumination claims. Temporal aggregation
+  excludes unknown samples from daylight/darkness; transition refinement stops
+  when its support is unknown. Synthetic regressions cover these paths.
+- M4 validates canonical UTC timestamps, ordered distinct trajectory states,
+  frame consistency and matching declared bounds. Only implemented LINEAR
+  interpolation is accepted. Requested windows use inclusive boundary samples,
+  clipped to actual trajectory coverage in geometry, corridor, visibility,
+  communication and operational windows. No positive overlap is a validation
+  error. Provenance states the effective interval and retains requested bounds.
+- All M4 engines require the existing pinned-kernel TimeConverter to verify
+  supplied UTC/ET pairs. No arithmetic UTC/TDB conversion was added to production.
+  Missing/inconsistent conversion returns HTTP 503. Legacy mathematical tests use
+  a visibly scoped synthetic oracle; they do not establish SPICE correctness.
+  Duplicate states that previously manufactured zero-duration coverage are now
+  rejected. Unknown constraint observations serialize as null rather than NaN.
+- Python M4 models export `packages/shared-contracts/mission-design.schema.json`;
+  generated TypeScript and Ajv checks enforce the canonical snake_case contract.
+  Synthetic request/response fixtures establish boundary compatibility only.
+- M4/M5 benchmark GET requires an exact candidate ID and matching provenance.
+  Missing records return 404. Neither POST nor frontend failures substitute a
+  successful benchmark. Explorer never manufactures trajectories or scenarios
+  from map coordinates. Public POST execution is explicitly unavailable pending
+  approved inputs and release enforcement; M4 malformed contracts return 422.
+- Explorer benchmark requests have cancellation, generation ownership and a
+  semantic identity covering candidate, constraints, category, rover, epoch and
+  configuration. Results clear immediately on identity change. Runtime benchmark
+  decoding requires semantic equality with the candidate-specific preset; it is
+  deliberately not a live-result adapter.
+- One evaluated benchmark list feeds search, Guided Mode, Inspector, comparison
+  and counts. Hard failures withhold scores. Category selection preserves user
+  constraints; applying recommendations is explicit. This remains a client
+  preview, not Python G6 qualification. Route records lack explicit candidate
+  ownership, so Inspector and Guided Mode show unavailable instead of proximity
+  matching or first-route fallback. Future routes require matching stable owner
+  and provenance IDs.
+- Epoch stepping uses exact elapsed UTC milliseconds. Copy success waits for the
+  clipboard promise. Source labels, layers, rover and footprint preferences are
+  qualified; none claims a new scientific computation. A dedicated Three.js host
+  preserves React control ownership on main without changing scene or camera
+  semantics. This overlaps PR #62's ownership repair and needs reconciliation.
+
+Validation is separated by evidence level: Vitest covers contract decoding,
+request races, constraints and attribution; Python covers deterministic synthetic
+G5/M4 and existing G6/G7/M5 regressions. `scripts/verify_correctness_http.py`
+checks real local Next/FastAPI 200 benchmark, 404, 422 and 503 responses without
+mocks. No successful live scientific analysis is claimed. Browser smoke tooling
+is `apps/web/scripts/verify-correctness-browser.mjs` (requires an externally
+available Playwright and Chrome; no new project dependency). Main-based browser
+checks establish functional behavior, not Phase 2 visual acceptance. Screenshot
+artifacts are local under `/private/tmp/aurora-hardening-screenshots/`.
+
+Remaining prerequisites: approved spacecraft trajectory and verified time runtime;
+reference/kernel acceptance; candidate-owned route records; complete approved M5
+scenario inputs and combined Explorer/M5 acceptance. G2 data restrictions remain
+unchanged. M6 is not implemented by this work: public scientific activation is
+still prohibited. No dataset, kernel or derived private result was added. The next
+milestone is reviewed integration of the isolated branches and deterministic
+acceptance workflows, followed by separately approved real-data/reference work.
+
+### Validation recorded for this worktree
+
+- `pnpm web:lint`, `pnpm web:typecheck`, `pnpm web:build`, and
+  `git diff --check`: passed.
+- `pnpm web:test`: 41 passed across six files. The 11 hardening tests also passed
+  under `TZ=America/New_York` and `TZ=Europe/Berlin` (DST/UTC stepping coverage).
+- `services/simulator/.venv/bin/python -m pytest services/simulator/tests -m 'not real_data' --disable-warnings --tb=short`:
+  1,586 passed, 24 skipped, five deselected; 1,583 dependency/deprecation warnings.
+- Ruff over simulator source/tests/export scripts and the local HTTP script:
+  passed. Canonical schema drift and synthetic M4 contract fixtures passed.
+- Real local HTTP: nine assertions passed for exact M4/M5 benchmarks, missing
+  candidate records, malformed timestamps and explicit 503 unavailability.
+  No mock was substituted and no successful live scientific analysis claimed.
+- Browser: 36 assertions passed; nine mode/size combinations at 1440×900,
+  768×1024 and 390×844 each retained one canvas and showed no document horizontal
+  overflow. No uncaught page exceptions; 18 repeated transitions plus the size
+  matrix. Search, category/constraint preservation, failed/withheld assessments
+  in Inspector/Guided/comparison, route unavailability, epoch stepping, zoom/reset
+  and mobile panel/selection retention passed. Network traffic used only explicit
+  benchmark GETs. This does not revalidate PR #62's shell, modal accessibility or
+  its prior lifecycle instrumentation. No heap/GPU-driver leak audit performed.
+- M4 corridor clipping reuses the existing physical-frame conversion helper
+  before geodetic evaluation. No new coordinate transformation mathematics.
+  G5 samples outside the effective M4 interval are UNKNOWN; aggregate duration/
+  fraction evidence must cover that interval and contain no unknown samples.
+
+All scientific acceptance limitations above remain open despite passing software
+checks. M6 enforcement is still absent; gating Explorer's two POST adapters does
+not implement a project-wide release policy or secure every generic API proxy.
+Do not publicly activate scientific services. All changes remain uncommitted.
+
+## Explorer + correctness integration — 2026-11-14
+
+This owner-authorized integration supersedes only the earlier limitation that
+the UI and correctness work had only independent verification. It does not supersede
+scientific decisions or grant release/scientific acceptance.
+
+### Baseline and preservation
+
+Remote refs were fetched and unchanged: main `838b82f`, Explorer `e64cb74`.
+Their actual common ancestor is `711e0ee`; main subsequently gained M5 and the
+contact-form implementation. Integration stays uncommitted on
+`codex/aurora-correctness-hardening` in `/private/tmp/aurora-correctness-hardening`.
+The original Explorer worktree remains clean and PR #62 remains separate.
+
+All 44 pre-integration hardening files, including 15 new files, were copied with
+SHA-256 records to `/private/tmp/aurora-hardening-before-integration/files/`.
+That directory also holds `manifest.json`, the binary tracked diff, baseline refs
+and per-path integration results. No temporary commit, stash, reset, Git merge,
+branch switch or index staging was used. `git merge-file` integrated only the ten
+Explorer UI paths relative to `711e0ee`, followed by behavioral conflict repair.
+
+### Integrated behavior and intentional presentation changes
+
+- Approved Explorer page, route-scoped CSS and component CSS are byte-identical
+  to PR #62. Header, viewport, charcoal palette, typography, native dialogs,
+  responsive panels and HUD placement are preserved. No global or marketing
+  styles changed.
+- Seven shared components combine approved presentation with hardening handlers.
+  Compact viewport controls retain UTC arithmetic; dialog headings keep their
+  accessible IDs and truthful preview labels. Shared evaluated candidates feed
+  the search, counts, Guided Mode, Inspector and comparison.
+- The old Phase 2 object-reference attribution guard was removed. The hardened
+  benchmark decoder verifies semantic preset content/provenance, and request
+  ownership/cancellation prevents stale rendering. M5 remains present and uses
+  its exact-candidate benchmark endpoint. Neither live POST path is enabled.
+- Candidate counts now reflect evaluated records; missing route counts display
+  accessible `N/A`, rather than a clipped long label or fabricated number.
+  Qualification copy lives within the mission panel's scrolling content so its
+  fixed navigation hierarchy is preserved. Template application is explicit.
+- Unavailable/error cards use the existing Inspector surface and state the
+  missing trajectory/scenario prerequisites. Known benchmarks remain qualified;
+  the procedural Moon is unchanged. Mobile density remains an interim limitation.
+- Three.js has one dedicated host. Cleanup preserves the approved texture,
+  renderer/context, canvas, scene-reference and animation/listener disposal,
+  including Mesh/Points/Line resources. Geometry, textures, lighting, camera and
+  renderer mode semantics were not changed by integration.
+- All pre-integration backend/scientific/shared-schema files remain byte-identical
+  to their preserved hardening snapshot. M5 contracts/services and the contact
+  form remain intact. No data/kernel acquisition or dependency changes occurred.
+
+### Integration evidence
+
+- Web lint/typecheck/production build and whitespace checks passed; Vitest:
+  **43 passed in seven files**, including two new rendered integration tests.
+  These verify consistent failure/withheld assessment across the three views,
+  serialized benchmark rendering, retained M5 and candidate-change unavailability.
+- Python full non-real-data suite: **1,586 passed, 24 skipped, five deselected**;
+  1,583 existing dependency/deprecation warnings. M5 focused suite: **22 passed**.
+  Targeted G5/M4 hardening suite: **49 passed, one skipped**.
+  Ruff passed. Shared schema regeneration, generated client contracts and data
+  policy checks passed, including new/untracked integration files.
+- Both New York and Berlin timezone runs: **13 hardening/integration tests passed
+  each**. Chrome also stepped the real epoch controls across New York's fallback
+  boundary and verified the UTC elapsed interval stayed six hours.
+- Real local Next/FastAPI HTTP: **13 checks passed**. Exact benchmarks returned
+  200, missing candidates 404, malformed M4 timestamps 422, and Explorer execution
+  remained 503. An existing synthetic M5 fixture validated successfully and its
+  local backend report remained UNKNOWN; malformed M5 input returned 422. This
+  is real HTTP/contract evidence with synthetic inputs, not scientific acceptance.
+- Chrome production-build workflow suite: **253 assertions passed**, no uncaught
+  page exceptions. All three modes at 1440×900, 1280×800, 768×1024 and 390×844 had
+  one canvas, valid canvas dimensions and no horizontal document overflow.
+  Panel state, dialog focus/Escape/overflow, search, category preservation,
+  explicit templates, shared suitability, comparison, rover preferences, route
+  unavailability, M4/M5 benchmarks and Planner/contact/marketing were exercised.
+- Error/stale-response browser cases explicitly inject a 502 and delay an actual
+  local benchmark response. They are fault-injection evidence, distinct from the
+  normal real HTTP checks. No synthetic scientific result is substituted.
+- Separate renderer instrumentation: **41 assertions**, 48 rapid transitions and
+  six client-side unmount/remount cycles. Each observed mount disposed all 35
+  resources; memory counters, pending frames and resize listeners cleared, canvas
+  disconnected, context released, and rendering stopped. Initial test attempts
+  timed out waiting for external-font page-load completion; DOM/renderer-ready
+  navigation waits fixed the harness. No exhaustive heap/GPU-driver audit claimed.
+- Sixteen screenshots and detailed workflow/lifecycle records are local in
+  `/private/tmp/aurora-integration-verification/`. Visual comparison with approved
+  `/private/tmp/aurora-phase2-final/` screenshots confirmed the retained shell.
+  Moon rotation/UTC-clock capture timing is nondeterministic; corrected labels,
+  evaluated counts, preview explanations and the retained M5 tab are intentional.
+
+### Review and release boundary
+
+Software integration is ready for code review; it is not scientific acceptance.
+Approved frame-consistent trajectories, verified kernel/time execution, real-data
+reference acceptance and candidate-owned route records remain prerequisites.
+M5 needs approved complete scenarios for operational use. G2 restrictions remain;
+M6 project-wide enforcement is not implemented, including the pre-existing generic
+API proxy boundary. Public scientific activation remains prohibited.
+
+Recommended publication plan, only after explicit approval: create a consolidated
+integration PR from a dedicated `codex/explorer-correctness-integration` branch
+against current main, then supersede PR #62 after consolidated review/approval.
+Do not merge the overlapping PRs independently without reconciling their shared
+components. No commit, push, PR change, merge or deployment was performed here.

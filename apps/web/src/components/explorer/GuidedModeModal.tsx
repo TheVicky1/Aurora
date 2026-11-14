@@ -5,11 +5,9 @@ import styles from "./workspace.module.css";
 import { useEffect, useRef, useState } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import {
-  LANDING_CANDIDATES,
   LUNAR_REGIONS,
   MISSION_TYPE_PRESETS,
   ROVER_PROFILES,
-  TRAVERSE_ROUTES
 } from "@/lib/explorer/data";
 import type { MissionType } from "@/lib/explorer/types";
 
@@ -21,6 +19,7 @@ interface GuidedModeModalProps {
 export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
   const {
     state,
+    evaluatedCandidates,
     setMode,
     setMissionType,
     selectRegion,
@@ -123,7 +122,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                   Step 1: Select Mission Profile
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
-                  Choose the operational class for your lunar mission. Each profile configures baseline slope tolerances, darkness allowances, and payload constraints.
+                  Choose the operational class for your lunar mission. Recommended constraints are optional; selecting a category preserves your current settings.
                 </p>
               </div>
 
@@ -134,7 +133,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                     type="button"
                     onClick={() => {
                       setMissionType(m.id as MissionType);
-                      updateConstraints(m.recommendedConstraints);
+
                     }}
                     className={`p-4 rounded-xl border text-left transition ${
                       state.missionType === m.id
@@ -158,6 +157,11 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                   </button>
                 ))}
               </div>
+              <p>Category selection preserves your constraints. Recommended values are optional templates.</p>
+              <button type="button" onClick={() => {
+                const preset = MISSION_TYPE_PRESETS.find(p => p.id === state.missionType);
+                if (preset) updateConstraints(preset.recommendedConstraints);
+              }}>Apply selected category’s recommended constraints</button>
             </div>
           )}
 
@@ -169,7 +173,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                   Step 2: Choose Lunar Region of Interest
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
-                  Select an area on the lunar surface. High-resolution LOLA 20m digital elevation models and SPICE solar ephemerides are loaded for each region.
+                  Select an area on the lunar surface. Records are illustrative benchmarks. No region DEM or SPICE ephemeris is loaded by selecting a region. Mission category selection preserves your constraints.
                 </p>
               </div>
 
@@ -316,7 +320,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
             <div className="space-y-4">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Step 4: Landing Candidates Assessment (Gate G6)
+                  Step 4: Benchmark Candidate Preview (not Python G6)
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
                   Select a candidate site within the region to inspect suitability outcomes and constraint verification.
@@ -324,7 +328,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
               </div>
 
               <div className="space-y-2">
-                {LANDING_CANDIDATES.filter((c) => c.regionId === state.selectedRegionId).map((cand) => (
+                {evaluatedCandidates.filter((c) => c.regionId === state.selectedRegionId).map((cand) => (
                   <button
                     key={cand.id}
                     type="button"
@@ -413,25 +417,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                 ))}
               </div>
 
-              <div className="mt-4 p-4 rounded-xl border border-cyan-900/40 bg-slate-900/40">
-                <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
-                  Planned Traverse Route: {TRAVERSE_ROUTES[0].name}
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <span className="text-[10px] text-slate-500">Distance:</span>
-                    <div className="font-bold text-white">{TRAVERSE_ROUTES[0].totalDistanceM.toLocaleString()} m</div>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500">Duration:</span>
-                    <div className="font-bold text-white">{(TRAVERSE_ROUTES[0].totalDurationSec / 3600).toFixed(1)} hrs</div>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500">Feasibility:</span>
-                    <div className="font-bold text-emerald-400">{TRAVERSE_ROUTES[0].feasibilityStatus}</div>
-                  </div>
-                </div>
-              </div>
+              <p role="status">Benchmark route unavailable for the selected candidate: explicit route attribution is missing. Rover preferences do not recompute benchmark metrics.</p>
             </div>
           )}
         </div>

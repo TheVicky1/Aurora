@@ -1,0 +1,60 @@
+{
+  "scenario_id": "SCENARIO_API_TEST",
+  "scenario_name": "API Test Exploration Scenario",
+  "scenario_category": "BASELINE",
+  "description": "Scenario tested via HTTP API.",
+  "landing_site": {
+    "candidate_id": "CANDIDATE_SHACKLETON",
+    "candidate_name": "Shackleton Peak A",
+    "coordinates": {
+      "latitude_deg": -89.75,
+      "longitude_deg": 120.0,
+      "elevation_m": 1200.0
+    },
+    "g6_assessment_fingerprint": null
+  },
+  "approach_context_id": null,
+  "rover_profile_id": "ROVER_VIPER_CLASS_V1",
+  "science_objectives": [
+    {
+      "objective_id": "OBJ_API_01",
+      "name": "Target 1",
+      "target_location": {
+        "latitude_deg": -89.755,
+        "longitude_deg": 120.05,
+        "elevation_m": 1210.0
+      },
+      "required_dwell_duration_sec": 1800.0,
+      "priority": 1,
+      "require_illumination": true,
+      "require_communication": false,
+      "payload_power_w": 30.0
+    }
+  ],
+  "timeline_config": {
+    "start_epoch_utc": "2026-11-13T12:00:00Z",
+    "max_duration_hours": 48.0,
+    "activity_time_step_sec": 60.0,
+    "deployment_duration_sec": 1800.0,
+    "return_dwell_duration_sec": 600.0
+  },
+  "resource_constraints": {
+    "initial_battery_wh": 2000.0,
+    "min_safe_battery_soc": 0.2,
+    "max_travel_distance_m": null,
+    "max_mission_duration_hours": null,
+    "require_return_contingency": true
+  },
+  "solar_config": {
+    "model_type": "UNMODELLED",
+    "panel_area_m2": 1.2,
+    "panel_efficiency": 0.28,
+    "dust_degradation_factor": 0.9
+  },
+  "provenance": {
+    "author": "Project Aurora Mission Architect",
+    "created_at_utc": "2026-11-13T12:00:00Z",
+    "algorithm_version": "AURORA-M5-ENGINE-V1.0.0",
+    "configuration_digest": "DIGEST_API"
+  }
+}

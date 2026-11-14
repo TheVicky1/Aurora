@@ -246,4 +246,5 @@ def test_m4_ac_07_and_08_provenance_and_digest_determinism(
     assert res1.provenance.sha256_digest == res2.provenance.sha256_digest
     assert len(res1.provenance.sha256_digest) == 64
     assert res1.provenance.algorithm_version == M4_ALGORITHM_VERSION
-    assert len(res1.provenance.uncertainties_and_limitations) == 5
+    assert len(res1.provenance.uncertainties_and_limitations) == 6
+    assert "Effective analysis interval:" in res1.provenance.uncertainties_and_limitations[0]

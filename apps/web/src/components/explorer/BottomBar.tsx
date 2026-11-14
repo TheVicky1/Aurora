@@ -1,7 +1,7 @@
 "use client";
 
+import { stepEpochUtc } from "@/lib/explorer/safety";
 import styles from "./workspace.module.css";
-
 import { useEffect } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import type { ScientificLayerId } from "@/lib/explorer/types";
@@ -20,18 +20,14 @@ export function BottomBar() {
     if (!state.isSimulatingEpoch) return;
 
     const interval = setInterval(() => {
-      const current = new Date(state.activeEpochUtc);
-      current.setHours(current.getHours() + 6); // Advance 6 hours per tick
-      setEpoch(current.toISOString());
+      setEpoch(stepEpochUtc(state.activeEpochUtc, 6));
     }, 1500);
 
     return () => clearInterval(interval);
   }, [state.isSimulatingEpoch, state.activeEpochUtc, setEpoch]);
 
   const stepEpoch = (hours: number) => {
-    const current = new Date(state.activeEpochUtc);
-    current.setHours(current.getHours() + hours);
-    setEpoch(current.toISOString());
+    setEpoch(stepEpochUtc(state.activeEpochUtc, hours));
   };
 
   const handleQuickFilter = (preset: "all" | "topography" | "lighting" | "mobility") => {

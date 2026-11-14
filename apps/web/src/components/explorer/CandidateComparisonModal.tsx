@@ -52,7 +52,7 @@ export function CandidateComparisonModal({
             </div>
             <div>
               <h2 id="comparison-dialog-title" className="text-sm font-bold tracking-wider text-white uppercase">
-                Landing Site Comparison Matrix (Gate G6)
+                Benchmark Candidate Preview (not Python G6)
               </h2>
               <div className="text-[10px] text-cyan-400">
                 Comparing {comparisonCandidates.length} Selected Sites Across Topography, Illumination & Provenance

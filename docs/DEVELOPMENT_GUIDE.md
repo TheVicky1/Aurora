@@ -67,3 +67,54 @@ These are future collaboration boundaries, not evidence that every capability is
 | Developer 1 | NASA data, ephemeris, coordinate transformations, and DEM pipeline |
 | Developer 2 | Scientific simulation, terrain horizons, illumination, Earth visibility, communications, power, and uncertainty |
 | Developer 3 | API/application, mission profiles, scoring, recommendations, scenario comparison, and frontend integration |
+
+## Correctness-hardening checkpoint and session recovery
+
+Read the owner-authorized implementation entry in
+[scientific gaps and priorities](SCIENTIFIC_GAPS_AND_IMPLEMENTATION_PRIORITIES.md#owner-authorized-correctness-hardening--2026-11-13-implementation-record)
+for the separate main/M5 and Explorer PR #62 checkpoints. Preserve both worktrees;
+do not silently merge them or claim combined acceptance from isolated tests.
+
+Before changing a milestone, read applicable AGENTS.md and accepted scientific
+contracts/decisions, inspect branch/HEAD/status/remotes, fetch metadata when
+allowed, and define the approved scope and evidence level. Implement root-cause
+fixes with deterministic negative-path coverage. Keep unknown, benchmark,
+approximate analytical, real-data and independently validated results distinct.
+
+Regenerate the M4 boundary after model changes (from repository root):
+
+```sh
+PYTHONPATH=services/simulator/src services/simulator/.venv/bin/python services/simulator/scripts/export_m4_contract.py
+node apps/web/scripts/generate-m4-contract.mjs
+```
+
+Run web lint/typecheck/tests/build, Python tests, Ruff, contract drift tests and
+`git diff --check`. For local HTTP verification, run Next on port 3100 and
+FastAPI on port 8100, then `python3 scripts/verify_correctness_http.py`. This smoke
+check expects no approved kernel runtime and verifies fail-closed responses.
+Optional browser verification uses `AURORA_PLAYWRIGHT_MODULE` (ES module path)
+and `AURORA_CHROME_PATH` with `node apps/web/scripts/verify-correctness-browser.mjs`.
+Do not install browser dependencies or acquire restricted data implicitly.
+
+Record exact pass/skip/failure results and scientific limitations in the existing
+implementation record. Review the diff and governance boundary. Commit, push,
+open a PR and merge only when explicitly authorized; review CI separately from
+scientific acceptance. This session authorizes none of those publication actions.
+
+### Combined integration checkpoint (2026-11-14)
+
+The Explorer design and correctness work are now integrated, uncommitted, in the
+hardening worktree. Read the latest entry in the existing implementation record
+before continuing; the earlier independent-worktree acceptance limitation has
+been superseded by combined software verification, not scientific acceptance.
+PR #62 is still unmodified. The pre-integration 44-file snapshot and hashes live
+at `/private/tmp/aurora-hardening-before-integration/`; preserve it until review.
+
+`verify-correctness-browser.mjs` now covers the integrated responsive shell,
+shared assessments, M5, fault injection and real DST stepping at four sizes.
+`verify-renderer-lifecycle.mjs` adds observed resource/frame/listener/context
+cleanup across six client unmount/remount cycles. Both use the same optional
+Playwright/Chrome environment variables. Their default artifacts are under
+`/private/tmp/aurora-integration-verification/`. The HTTP script additionally
+uses the existing synthetic M5 API fixture and expects UNKNOWN, never validated
+mission feasibility. None of these scripts acquires scientific data or kernels.

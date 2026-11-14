@@ -1,0 +1,1762 @@
+{
+  "title": "MissionDesignContractCatalog",
+  "type": "object",
+  "properties": {
+    "request": {
+      "additionalProperties": false,
+      "description": "Complete specification of a lunar mission design analysis scenario.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "mission_name": {
+          "title": "Mission Name",
+          "type": "string"
+        },
+        "target_candidate_id": {
+          "title": "Target Candidate Id",
+          "type": "string"
+        },
+        "target_latitude_deg": {
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "title": "Target Latitude Deg",
+          "type": "number"
+        },
+        "target_longitude_deg": {
+          "maximum": 360.0,
+          "minimum": -180.0,
+          "title": "Target Longitude Deg",
+          "type": "number"
+        },
+        "target_elevation_m": {
+          "default": 0.0,
+          "title": "Target Elevation M",
+          "type": "number"
+        },
+        "target_polar_stereo_x_m": {
+          "title": "Target Polar Stereo X M",
+          "type": "number"
+        },
+        "target_polar_stereo_y_m": {
+          "title": "Target Polar Stereo Y M",
+          "type": "number"
+        },
+        "reference_epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Reference Epoch Utc",
+          "type": "string"
+        },
+        "analysis_start_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Analysis Start Utc",
+          "type": "string"
+        },
+        "analysis_end_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Analysis End Utc",
+          "type": "string"
+        },
+        "analysis_step_sec": {
+          "default": 60.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Analysis Step Sec",
+          "type": "number"
+        },
+        "spacecraft_trajectory": {
+          "$ref": "#/$defs/SpacecraftTrajectory"
+        },
+        "communication_endpoints": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CommunicationEndpointConfig"
+          },
+          "title": "Communication Endpoints",
+          "type": "array"
+        },
+        "constraints": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/MissionConstraintConfig"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "corridor_width_m": {
+          "default": 1000.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Corridor Width M",
+          "type": "number"
+        },
+        "corridor_sampling_step_m": {
+          "default": 100.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Corridor Sampling Step M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mission_id",
+        "mission_name",
+        "target_candidate_id",
+        "target_latitude_deg",
+        "target_longitude_deg",
+        "target_polar_stereo_x_m",
+        "target_polar_stereo_y_m",
+        "reference_epoch_utc",
+        "analysis_start_utc",
+        "analysis_end_utc",
+        "spacecraft_trajectory"
+      ],
+      "title": "MissionConfiguration",
+      "type": "object"
+    },
+    "response": {
+      "additionalProperties": false,
+      "description": "Unified master result containing all six M4 capability outputs.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "mission_name": {
+          "title": "Mission Name",
+          "type": "string"
+        },
+        "geometry": {
+          "$ref": "#/$defs/MissionGeometryResult"
+        },
+        "approach_corridor": {
+          "$ref": "#/$defs/ApproachCorridorResult"
+        },
+        "target_visibility": {
+          "$ref": "#/$defs/TargetVisibilityResult"
+        },
+        "communication": {
+          "items": {
+            "$ref": "#/$defs/CommunicationVisibilityResult"
+          },
+          "title": "Communication",
+          "type": "array"
+        },
+        "operational_windows": {
+          "$ref": "#/$defs/OperationalWindowsResult"
+        },
+        "illumination": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TemporalIlluminationResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "provenance": {
+          "$ref": "#/$defs/MissionDesignProvenance"
+        }
+      },
+      "required": [
+        "mission_id",
+        "mission_name",
+        "geometry",
+        "approach_corridor",
+        "target_visibility",
+        "communication",
+        "operational_windows",
+        "provenance"
+      ],
+      "title": "MissionDesignAnalysisResult",
+      "type": "object"
+    }
+  },
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "CommunicationEndpointConfig": {
+      "additionalProperties": false,
+      "description": "Configuration for an Earth, relay satellite, or ground communication target.",
+      "properties": {
+        "endpoint_id": {
+          "title": "Endpoint Id",
+          "type": "string"
+        },
+        "endpoint_type": {
+          "$ref": "#/$defs/CommunicationEndpointType"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "fixed_position_m": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fixed Cartesian [X, Y, Z] in declared reference frame.",
+          "title": "Fixed Position M"
+        },
+        "fixed_position_frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoordinateFrame"
+            },
+            {
+              "$ref": "#/$defs/SurfaceProjectedCrs"
+            }
+          ],
+          "default": "MOON_ME",
+          "description": "Declared reference frame for fixed_position_m (MOON_ME, MOON_PA, J2000).",
+          "title": "Fixed Position Frame"
+        },
+        "relay_trajectory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpacecraftTrajectory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Time-varying trajectory for an orbital relay satellite."
+        }
+      },
+      "required": [
+        "endpoint_id",
+        "endpoint_type",
+        "name"
+      ],
+      "title": "CommunicationEndpointConfig",
+      "type": "object"
+    },
+    "CommunicationEndpointType": {
+      "description": "Type of communication link target.",
+      "enum": [
+        "EARTH",
+        "RELAY_SATELLITE",
+        "GROUND_STATION"
+      ],
+      "title": "CommunicationEndpointType",
+      "type": "string"
+    },
+    "CoordinateFrame": {
+      "description": "Supported 3D celestial and body-fixed reference frames for spacecraft states.",
+      "enum": [
+        "MOON_ME",
+        "MOON_PA",
+        "J2000"
+      ],
+      "title": "CoordinateFrame",
+      "type": "string"
+    },
+    "MissionConstraintConfig": {
+      "additionalProperties": false,
+      "description": "Specification of an operational constraint to evaluate.",
+      "properties": {
+        "constraint_id": {
+          "title": "Constraint Id",
+          "type": "string"
+        },
+        "constraint_type": {
+          "$ref": "#/$defs/MissionConstraintType"
+        },
+        "threshold_value": {
+          "description": "Numeric threshold value (e.g. hours, fraction, degrees).",
+          "title": "Threshold Value",
+          "type": "number"
+        },
+        "unit": {
+          "description": "Unit of threshold value (e.g. hours, fraction, deg).",
+          "title": "Unit",
+          "type": "string"
+        },
+        "is_mandatory": {
+          "default": true,
+          "description": "Whether failure of this constraint invalidates an operational window.",
+          "title": "Is Mandatory",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "constraint_id",
+        "constraint_type",
+        "threshold_value",
+        "unit"
+      ],
+      "title": "MissionConstraintConfig",
+      "type": "object"
+    },
+    "MissionConstraintType": {
+      "description": "Recognized categories of mission operational constraints.",
+      "enum": [
+        "MIN_ILLUMINATION_DURATION",
+        "MIN_COMMUNICATION_DURATION",
+        "REQUIRE_TARGET_VISIBILITY",
+        "MIN_APPROACH_TERRAIN_COVERAGE",
+        "MAX_APPROACH_SLOPE"
+      ],
+      "title": "MissionConstraintType",
+      "type": "string"
+    },
+    "SpacecraftStateVector": {
+      "additionalProperties": false,
+      "description": "Instantaneous spacecraft Cartesian position and velocity state vector.",
+      "properties": {
+        "epoch_utc": {
+          "description": "ISO-8601 UTC timestamp of the state vector.",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Epoch Utc",
+          "type": "string"
+        },
+        "epoch_et": {
+          "description": "Ephemeris time (TDB seconds past J2000).",
+          "title": "Epoch Et",
+          "type": "number"
+        },
+        "position_m": {
+          "description": "3D position vector [x, y, z] in meters relative to Moon center.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position M",
+          "type": "array"
+        },
+        "velocity_mps": {
+          "description": "3D velocity vector [vx, vy, vz] in meters per second.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Velocity Mps",
+          "type": "array"
+        },
+        "frame": {
+          "$ref": "#/$defs/CoordinateFrame",
+          "default": "MOON_ME",
+          "description": "Reference frame of position and velocity coordinates."
+        }
+      },
+      "required": [
+        "epoch_utc",
+        "epoch_et",
+        "position_m",
+        "velocity_mps"
+      ],
+      "title": "SpacecraftStateVector",
+      "type": "object"
+    },
+    "SpacecraftTrajectory": {
+      "additionalProperties": false,
+      "description": "Validated sequence of spacecraft state vectors defining a reference approach path.",
+      "properties": {
+        "trajectory_id": {
+          "description": "Unique identifier for the trajectory product.",
+          "title": "Trajectory Id",
+          "type": "string"
+        },
+        "source_description": {
+          "description": "Provenance or generator of state data.",
+          "title": "Source Description",
+          "type": "string"
+        },
+        "frame": {
+          "$ref": "#/$defs/CoordinateFrame",
+          "default": "MOON_ME",
+          "description": "Canonical frame for all state vectors in trajectory."
+        },
+        "states": {
+          "description": "Chronologically sorted sequence of spacecraft states.",
+          "items": {
+            "$ref": "#/$defs/SpacecraftStateVector"
+          },
+          "title": "States",
+          "type": "array"
+        },
+        "interpolation_method": {
+          "const": "LINEAR",
+          "default": "LINEAR",
+          "description": "Only LINEAR state interpolation is implemented.",
+          "title": "Interpolation Method",
+          "type": "string"
+        },
+        "start_epoch_utc": {
+          "description": "Earliest available UTC epoch.",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Start Epoch Utc",
+          "type": "string"
+        },
+        "end_epoch_utc": {
+          "description": "Latest available UTC epoch.",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "End Epoch Utc",
+          "type": "string"
+        },
+        "start_epoch_et": {
+          "description": "Earliest available ET.",
+          "title": "Start Epoch Et",
+          "type": "number"
+        },
+        "end_epoch_et": {
+          "description": "Latest available ET.",
+          "title": "End Epoch Et",
+          "type": "number"
+        }
+      },
+      "required": [
+        "trajectory_id",
+        "source_description",
+        "states",
+        "start_epoch_utc",
+        "end_epoch_utc",
+        "start_epoch_et",
+        "end_epoch_et"
+      ],
+      "title": "SpacecraftTrajectory",
+      "type": "object"
+    },
+    "SurfaceProjectedCrs": {
+      "description": "Supported 2D projected surface coordinate reference systems (not 3D frames).",
+      "enum": [
+        "IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC"
+      ],
+      "title": "SurfaceProjectedCrs",
+      "type": "string"
+    },
+    "ApproachCorridorResult": {
+      "additionalProperties": false,
+      "description": "Output of M4.2 Approach Corridor Terrain Analysis.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "corridor_length_m": {
+          "title": "Corridor Length M",
+          "type": "number"
+        },
+        "corridor_width_m": {
+          "title": "Corridor Width M",
+          "type": "number"
+        },
+        "spatial_coverage_fraction": {
+          "description": "Empirical fraction of corridor area covered by valid terrain data.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Spatial Coverage Fraction",
+          "type": "number"
+        },
+        "mean_slope_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Slope Deg"
+        },
+        "max_slope_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Slope Deg"
+        },
+        "max_roughness_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Roughness M"
+        },
+        "unknown_terrain_encountered": {
+          "title": "Unknown Terrain Encountered",
+          "type": "boolean"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/CorridorSegmentAnalysis"
+          },
+          "title": "Segments",
+          "type": "array"
+        },
+        "disclaimer": {
+          "default": "Analytical approach corridor observation. Not a flight control, descent guidance, or certified landing safety clearance.",
+          "title": "Disclaimer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mission_id",
+        "corridor_length_m",
+        "corridor_width_m",
+        "spatial_coverage_fraction",
+        "unknown_terrain_encountered",
+        "segments"
+      ],
+      "title": "ApproachCorridorResult",
+      "type": "object"
+    },
+    "CommunicationVisibilityInterval": {
+      "additionalProperties": false,
+      "description": "Temporal interval of geometric communication visibility to an endpoint.",
+      "properties": {
+        "endpoint_id": {
+          "title": "Endpoint Id",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/VisibilityState"
+        },
+        "start_epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Start Epoch Utc",
+          "type": "string"
+        },
+        "end_epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "End Epoch Utc",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 0.0,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "start_epoch_et": {
+          "title": "Start Epoch Et",
+          "type": "number"
+        },
+        "end_epoch_et": {
+          "title": "End Epoch Et",
+          "type": "number"
+        },
+        "min_elevation_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Elevation Deg"
+        },
+        "max_elevation_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Elevation Deg"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint_id",
+        "status",
+        "start_epoch_utc",
+        "end_epoch_utc",
+        "duration_seconds",
+        "start_epoch_et",
+        "end_epoch_et",
+        "reason"
+      ],
+      "title": "CommunicationVisibilityInterval",
+      "type": "object"
+    },
+    "CommunicationVisibilityResult": {
+      "additionalProperties": false,
+      "description": "Output of M4.4 Communication Visibility & Line of Sight analysis.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "endpoint_id": {
+          "title": "Endpoint Id",
+          "type": "string"
+        },
+        "endpoint_name": {
+          "title": "Endpoint Name",
+          "type": "string"
+        },
+        "intervals": {
+          "items": {
+            "$ref": "#/$defs/CommunicationVisibilityInterval"
+          },
+          "title": "Intervals",
+          "type": "array"
+        },
+        "total_visible_duration_sec": {
+          "title": "Total Visible Duration Sec",
+          "type": "number"
+        },
+        "total_occulted_duration_sec": {
+          "title": "Total Occulted Duration Sec",
+          "type": "number"
+        },
+        "total_unknown_duration_sec": {
+          "default": 0.0,
+          "title": "Total Unknown Duration Sec",
+          "type": "number"
+        },
+        "visibility_percentage": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Visibility Percentage",
+          "type": "number"
+        },
+        "unknown_percentage": {
+          "default": 0.0,
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Unknown Percentage",
+          "type": "number"
+        },
+        "longest_continuous_window_sec": {
+          "title": "Longest Continuous Window Sec",
+          "type": "number"
+        },
+        "ephemeris_model_used": {
+          "default": "APPROXIMATE_ANALYTICAL_MODEL",
+          "description": "Exact ephemeris source model utilized.",
+          "title": "Ephemeris Model Used",
+          "type": "string"
+        },
+        "ephemeris_accuracy_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explicit accuracy caveat when non-SPICE ephemeris is used.",
+          "title": "Ephemeris Accuracy Warning"
+        },
+        "disclaimer": {
+          "default": "Geometric line-of-sight analysis only. Radio frequency link budget, antenna gain, receiver sensitivity, and station availability are not evaluated.",
+          "title": "Disclaimer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mission_id",
+        "endpoint_id",
+        "endpoint_name",
+        "intervals",
+        "total_visible_duration_sec",
+        "total_occulted_duration_sec",
+        "visibility_percentage",
+        "longest_continuous_window_sec"
+      ],
+      "title": "CommunicationVisibilityResult",
+      "type": "object"
+    },
+    "ConstraintEvaluationDetail": {
+      "additionalProperties": false,
+      "description": "Evaluation breakdown for a single constraint within a window.",
+      "properties": {
+        "constraint_id": {
+          "title": "Constraint Id",
+          "type": "string"
+        },
+        "constraint_type": {
+          "$ref": "#/$defs/MissionConstraintType"
+        },
+        "status": {
+          "$ref": "#/$defs/ConstraintStatus"
+        },
+        "observed_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Value"
+        },
+        "threshold_value": {
+          "title": "Threshold Value",
+          "type": "number"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "is_mandatory": {
+          "title": "Is Mandatory",
+          "type": "boolean"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "constraint_id",
+        "constraint_type",
+        "status",
+        "observed_value",
+        "threshold_value",
+        "unit",
+        "is_mandatory",
+        "explanation"
+      ],
+      "title": "ConstraintEvaluationDetail",
+      "type": "object"
+    },
+    "ConstraintStatus": {
+      "description": "Evaluation state of a mission constraint.",
+      "enum": [
+        "SATISFIED",
+        "NOT_SATISFIED",
+        "UNKNOWN",
+        "NOT_EVALUATED"
+      ],
+      "title": "ConstraintStatus",
+      "type": "string"
+    },
+    "ContinuousInterval": {
+      "additionalProperties": false,
+      "description": "An uninterrupted period of either daylight or darkness.",
+      "properties": {
+        "interval_type": {
+          "$ref": "#/$defs/ContinuousIntervalType"
+        },
+        "start_utc": {
+          "title": "Start Utc",
+          "type": "string"
+        },
+        "end_utc": {
+          "title": "End Utc",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 0.0,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "sample_count": {
+          "minimum": 1,
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "duration_type": {
+          "$ref": "#/$defs/IntervalDurationType",
+          "default": "SAMPLED_ESTIMATE"
+        },
+        "transition_precision_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transition Precision Seconds"
+        }
+      },
+      "required": [
+        "interval_type",
+        "start_utc",
+        "end_utc",
+        "duration_seconds",
+        "sample_count"
+      ],
+      "title": "ContinuousInterval",
+      "type": "object"
+    },
+    "ContinuousIntervalType": {
+      "description": "Type of uninterrupted illumination interval.",
+      "enum": [
+        "DAYLIGHT",
+        "DARKNESS"
+      ],
+      "title": "ContinuousIntervalType",
+      "type": "string"
+    },
+    "CorridorSegmentAnalysis": {
+      "additionalProperties": false,
+      "description": "Terrain and spatial evidence for a discrete segment along the approach path.",
+      "properties": {
+        "segment_index": {
+          "title": "Segment Index",
+          "type": "integer"
+        },
+        "start_lat_deg": {
+          "title": "Start Lat Deg",
+          "type": "number"
+        },
+        "start_lon_deg": {
+          "title": "Start Lon Deg",
+          "type": "number"
+        },
+        "end_lat_deg": {
+          "title": "End Lat Deg",
+          "type": "number"
+        },
+        "end_lon_deg": {
+          "title": "End Lon Deg",
+          "type": "number"
+        },
+        "distance_along_path_m": {
+          "title": "Distance Along Path M",
+          "type": "number"
+        },
+        "distance_to_target_m": {
+          "title": "Distance To Target M",
+          "type": "number"
+        },
+        "altitude_agl_m": {
+          "title": "Altitude Agl M",
+          "type": "number"
+        },
+        "mean_elevation_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Elevation M"
+        },
+        "max_slope_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Slope Deg"
+        },
+        "rms_roughness_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rms Roughness M"
+        },
+        "valid_data_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Valid Data Fraction",
+          "type": "number"
+        },
+        "has_unknown_terrain": {
+          "title": "Has Unknown Terrain",
+          "type": "boolean"
+        },
+        "findings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "segment_index",
+        "start_lat_deg",
+        "start_lon_deg",
+        "end_lat_deg",
+        "end_lon_deg",
+        "distance_along_path_m",
+        "distance_to_target_m",
+        "altitude_agl_m",
+        "valid_data_fraction",
+        "has_unknown_terrain",
+        "findings"
+      ],
+      "title": "CorridorSegmentAnalysis",
+      "type": "object"
+    },
+    "IntervalDurationType": {
+      "description": "Evaluation confidence type for illumination interval durations.",
+      "enum": [
+        "SAMPLED_ESTIMATE",
+        "EVENT_REFINED"
+      ],
+      "title": "IntervalDurationType",
+      "type": "string"
+    },
+    "MissionDesignProvenance": {
+      "additionalProperties": false,
+      "description": "Traceable scientific provenance and cryptographic digest for M4 outputs.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "target_candidate_id": {
+          "title": "Target Candidate Id",
+          "type": "string"
+        },
+        "trajectory_id": {
+          "title": "Trajectory Id",
+          "type": "string"
+        },
+        "terrain_dataset_id": {
+          "title": "Terrain Dataset Id",
+          "type": "string"
+        },
+        "coordinate_frame": {
+          "$ref": "#/$defs/CoordinateFrame"
+        },
+        "ephemeris_model_used": {
+          "default": "APPROXIMATE_ANALYTICAL_MODEL",
+          "title": "Ephemeris Model Used",
+          "type": "string"
+        },
+        "terrain_source_used": {
+          "default": "DEM_LOLA_SOUTH_POLE_20M",
+          "title": "Terrain Source Used",
+          "type": "string"
+        },
+        "illumination_source_used": {
+          "default": "UNPROVIDED_UNKNOWN",
+          "title": "Illumination Source Used",
+          "type": "string"
+        },
+        "analysis_start_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Analysis Start Utc",
+          "type": "string"
+        },
+        "analysis_end_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Analysis End Utc",
+          "type": "string"
+        },
+        "algorithm_version": {
+          "default": "AURORA-M4-ENGINE-V1.0.0",
+          "title": "Algorithm Version",
+          "type": "string"
+        },
+        "configuration_hash": {
+          "title": "Configuration Hash",
+          "type": "string"
+        },
+        "sha256_digest": {
+          "title": "Sha256 Digest",
+          "type": "string"
+        },
+        "computation_timestamp_utc": {
+          "title": "Computation Timestamp Utc",
+          "type": "string"
+        },
+        "uncertainties_and_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Uncertainties And Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mission_id",
+        "target_candidate_id",
+        "trajectory_id",
+        "terrain_dataset_id",
+        "coordinate_frame",
+        "analysis_start_utc",
+        "analysis_end_utc",
+        "configuration_hash",
+        "sha256_digest",
+        "computation_timestamp_utc",
+        "uncertainties_and_limitations"
+      ],
+      "title": "MissionDesignProvenance",
+      "type": "object"
+    },
+    "MissionGeometryResult": {
+      "additionalProperties": false,
+      "description": "Output of M4.1 Mission Geometry evaluation across analysis interval.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "reference_frame": {
+          "$ref": "#/$defs/CoordinateFrame"
+        },
+        "time_system": {
+          "$ref": "#/$defs/TimeSystem"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/RelativeGeometrySample"
+          },
+          "title": "Samples",
+          "type": "array"
+        },
+        "min_distance_m": {
+          "title": "Min Distance M",
+          "type": "number"
+        },
+        "max_distance_m": {
+          "title": "Max Distance M",
+          "type": "number"
+        },
+        "closest_approach_epoch_utc": {
+          "title": "Closest Approach Epoch Utc",
+          "type": "string"
+        },
+        "closest_approach_distance_m": {
+          "title": "Closest Approach Distance M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mission_id",
+        "reference_frame",
+        "time_system",
+        "samples",
+        "min_distance_m",
+        "max_distance_m",
+        "closest_approach_epoch_utc",
+        "closest_approach_distance_m"
+      ],
+      "title": "MissionGeometryResult",
+      "type": "object"
+    },
+    "OperationalWindow": {
+      "additionalProperties": false,
+      "description": "Synthesized candidate time window meeting configured mission requirements.",
+      "properties": {
+        "window_id": {
+          "title": "Window Id",
+          "type": "string"
+        },
+        "start_epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Start Epoch Utc",
+          "type": "string"
+        },
+        "end_epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "End Epoch Utc",
+          "type": "string"
+        },
+        "duration_hours": {
+          "minimum": 0.0,
+          "title": "Duration Hours",
+          "type": "number"
+        },
+        "is_fully_compliant": {
+          "title": "Is Fully Compliant",
+          "type": "boolean"
+        },
+        "evaluated_constraints": {
+          "items": {
+            "$ref": "#/$defs/ConstraintEvaluationDetail"
+          },
+          "title": "Evaluated Constraints",
+          "type": "array"
+        },
+        "trade_off_notes": {
+          "title": "Trade Off Notes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "window_id",
+        "start_epoch_utc",
+        "end_epoch_utc",
+        "duration_hours",
+        "is_fully_compliant",
+        "evaluated_constraints",
+        "trade_off_notes"
+      ],
+      "title": "OperationalWindow",
+      "type": "object"
+    },
+    "OperationalWindowsResult": {
+      "additionalProperties": false,
+      "description": "Output of M4.5 Operational Windows evaluation.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "candidate_windows": {
+          "items": {
+            "$ref": "#/$defs/OperationalWindow"
+          },
+          "title": "Candidate Windows",
+          "type": "array"
+        },
+        "rejected_intervals": {
+          "items": {
+            "$ref": "#/$defs/OperationalWindow"
+          },
+          "title": "Rejected Intervals",
+          "type": "array"
+        },
+        "total_compliant_duration_hours": {
+          "title": "Total Compliant Duration Hours",
+          "type": "number"
+        },
+        "analysis_interval_hours": {
+          "title": "Analysis Interval Hours",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mission_id",
+        "candidate_windows",
+        "rejected_intervals",
+        "total_compliant_duration_hours",
+        "analysis_interval_hours"
+      ],
+      "title": "OperationalWindowsResult",
+      "type": "object"
+    },
+    "RelativeGeometrySample": {
+      "additionalProperties": false,
+      "description": "Time-stamped relative geometric relationship between spacecraft and target site.",
+      "properties": {
+        "epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Epoch Utc",
+          "type": "string"
+        },
+        "epoch_et": {
+          "title": "Epoch Et",
+          "type": "number"
+        },
+        "spacecraft_position_m": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Spacecraft Position M",
+          "type": "array"
+        },
+        "spacecraft_velocity_mps": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Spacecraft Velocity Mps",
+          "type": "array"
+        },
+        "distance_to_target_m": {
+          "minimum": 0.0,
+          "title": "Distance To Target M",
+          "type": "number"
+        },
+        "range_rate_mps": {
+          "title": "Range Rate Mps",
+          "type": "number"
+        },
+        "relative_position_vector_m": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Relative Position Vector M",
+          "type": "array"
+        },
+        "elevation_angle_deg": {
+          "description": "Viewing elevation angle above target site horizon [-90, +90].",
+          "title": "Elevation Angle Deg",
+          "type": "number"
+        },
+        "azimuth_deg": {
+          "description": "Clockwise bearing from true North at target site [0, 360).",
+          "title": "Azimuth Deg",
+          "type": "number"
+        },
+        "altitude_above_reference_sphere_m": {
+          "title": "Altitude Above Reference Sphere M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "epoch_utc",
+        "epoch_et",
+        "spacecraft_position_m",
+        "spacecraft_velocity_mps",
+        "distance_to_target_m",
+        "range_rate_mps",
+        "relative_position_vector_m",
+        "elevation_angle_deg",
+        "azimuth_deg",
+        "altitude_above_reference_sphere_m"
+      ],
+      "title": "RelativeGeometrySample",
+      "type": "object"
+    },
+    "SimulationProvenance": {
+      "additionalProperties": false,
+      "description": "Traceable scientific provenance for all G5 simulation calculations.",
+      "properties": {
+        "terrain_dataset_id": {
+          "title": "Terrain Dataset Id",
+          "type": "string"
+        },
+        "terrain_crs": {
+          "title": "Terrain Crs",
+          "type": "string"
+        },
+        "coordinate_frame": {
+          "default": "MOON_ME",
+          "title": "Coordinate Frame",
+          "type": "string"
+        },
+        "kernel_manifest_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kernel Manifest Id"
+        },
+        "calculation_epoch_utc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation Epoch Utc"
+        },
+        "calculation_method": {
+          "title": "Calculation Method",
+          "type": "string"
+        },
+        "horizontal_resolution_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizontal Resolution M"
+        },
+        "uncertainty_model": {
+          "default": "UNMODELLED",
+          "title": "Uncertainty Model",
+          "type": "string"
+        },
+        "uncertainty_state": {
+          "$ref": "#/$defs/UncertaintyEvaluationState",
+          "default": "UNMODELLED"
+        },
+        "dataset_fingerprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dataset Fingerprint"
+        },
+        "created_at_utc": {
+          "title": "Created At Utc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "terrain_dataset_id",
+        "terrain_crs",
+        "calculation_method"
+      ],
+      "title": "SimulationProvenance",
+      "type": "object"
+    },
+    "SunVisibilityStatus": {
+      "description": "Direct solar visibility classification at a lunar surface point.",
+      "enum": [
+        "DIRECTLY_ILLUMINATED",
+        "TERRAIN_SHADOWED",
+        "BELOW_GEOMETRIC_HORIZON",
+        "INVALID_OR_UNKNOWN",
+        "PARTIAL_COVERAGE"
+      ],
+      "title": "SunVisibilityStatus",
+      "type": "string"
+    },
+    "TargetVisibilityResult": {
+      "additionalProperties": false,
+      "description": "Output of M4.3 Spacecraft-to-Site Geometry & Visibility evaluation.",
+      "properties": {
+        "mission_id": {
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "target_candidate_id": {
+          "title": "Target Candidate Id",
+          "type": "string"
+        },
+        "intervals": {
+          "items": {
+            "$ref": "#/$defs/VisibilityInterval"
+          },
+          "title": "Intervals",
+          "type": "array"
+        },
+        "total_clear_duration_sec": {
+          "title": "Total Clear Duration Sec",
+          "type": "number"
+        },
+        "total_obstructed_duration_sec": {
+          "title": "Total Obstructed Duration Sec",
+          "type": "number"
+        },
+        "total_unknown_duration_sec": {
+          "title": "Total Unknown Duration Sec",
+          "type": "number"
+        },
+        "fraction_clear": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fraction Clear",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mission_id",
+        "target_candidate_id",
+        "intervals",
+        "total_clear_duration_sec",
+        "total_obstructed_duration_sec",
+        "total_unknown_duration_sec",
+        "fraction_clear"
+      ],
+      "title": "TargetVisibilityResult",
+      "type": "object"
+    },
+    "TemporalIlluminationResult": {
+      "additionalProperties": false,
+      "description": "Time-series illumination and darkness duration statistics across a temporal interval.",
+      "properties": {
+        "observer_lat_deg": {
+          "title": "Observer Lat Deg",
+          "type": "number"
+        },
+        "observer_lon_deg": {
+          "title": "Observer Lon Deg",
+          "type": "number"
+        },
+        "start_utc": {
+          "title": "Start Utc",
+          "type": "string"
+        },
+        "end_utc": {
+          "title": "End Utc",
+          "type": "string"
+        },
+        "step_seconds": {
+          "exclusiveMinimum": 0.0,
+          "title": "Step Seconds",
+          "type": "number"
+        },
+        "total_duration_seconds": {
+          "minimum": 0.0,
+          "title": "Total Duration Seconds",
+          "type": "number"
+        },
+        "sample_count": {
+          "minimum": 0,
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "valid_sample_count": {
+          "minimum": 0,
+          "title": "Valid Sample Count",
+          "type": "integer"
+        },
+        "illuminated_sample_count": {
+          "minimum": 0,
+          "title": "Illuminated Sample Count",
+          "type": "integer"
+        },
+        "shadowed_sample_count": {
+          "minimum": 0,
+          "title": "Shadowed Sample Count",
+          "type": "integer"
+        },
+        "unknown_sample_count": {
+          "minimum": 0,
+          "title": "Unknown Sample Count",
+          "type": "integer"
+        },
+        "illumination_percentage": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Illumination Percentage",
+          "type": "number"
+        },
+        "shadow_percentage": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Shadow Percentage",
+          "type": "number"
+        },
+        "longest_continuous_daylight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContinuousInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "longest_continuous_darkness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContinuousInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "transitions_count": {
+          "minimum": 0,
+          "title": "Transitions Count",
+          "type": "integer"
+        },
+        "coverage_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Coverage Fraction",
+          "type": "number"
+        },
+        "duration_type": {
+          "$ref": "#/$defs/IntervalDurationType",
+          "default": "SAMPLED_ESTIMATE"
+        },
+        "transition_refinement_applied": {
+          "default": false,
+          "title": "Transition Refinement Applied",
+          "type": "boolean"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/TemporalIlluminationSample"
+          },
+          "title": "Samples",
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/SimulationProvenance"
+        }
+      },
+      "required": [
+        "observer_lat_deg",
+        "observer_lon_deg",
+        "start_utc",
+        "end_utc",
+        "step_seconds",
+        "total_duration_seconds",
+        "sample_count",
+        "valid_sample_count",
+        "illuminated_sample_count",
+        "shadowed_sample_count",
+        "unknown_sample_count",
+        "illumination_percentage",
+        "shadow_percentage",
+        "transitions_count",
+        "coverage_fraction",
+        "samples",
+        "provenance"
+      ],
+      "title": "TemporalIlluminationResult",
+      "type": "object"
+    },
+    "TemporalIlluminationSample": {
+      "additionalProperties": false,
+      "description": "One discrete observation in a temporal illumination simulation.",
+      "properties": {
+        "epoch_utc": {
+          "title": "Epoch Utc",
+          "type": "string"
+        },
+        "solar_elevation_deg": {
+          "title": "Solar Elevation Deg",
+          "type": "number"
+        },
+        "solar_azimuth_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Solar Azimuth Deg"
+        },
+        "horizon_elevation_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Horizon Elevation Deg"
+        },
+        "elevation_margin_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Elevation Margin Deg"
+        },
+        "status": {
+          "$ref": "#/$defs/SunVisibilityStatus"
+        },
+        "is_illuminated": {
+          "title": "Is Illuminated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "epoch_utc",
+        "solar_elevation_deg",
+        "solar_azimuth_deg",
+        "horizon_elevation_deg",
+        "elevation_margin_deg",
+        "status",
+        "is_illuminated"
+      ],
+      "title": "TemporalIlluminationSample",
+      "type": "object"
+    },
+    "TimeSystem": {
+      "description": "Supported time systems for mission epoch specifications.",
+      "enum": [
+        "UTC",
+        "ET_TDB"
+      ],
+      "title": "TimeSystem",
+      "type": "string"
+    },
+    "UncertaintyEvaluationState": {
+      "description": "Evaluation state of uncertainty propagation in scientific calculations.",
+      "enum": [
+        "UNMODELLED",
+        "PARAMETRIC_TOLERANCE",
+        "MEASURED_PROPAGATION",
+        "MEASURED_PROPAGATION"
+      ],
+      "title": "UncertaintyEvaluationState",
+      "type": "string"
+    },
+    "VisibilityInterval": {
+      "additionalProperties": false,
+      "description": "Temporal interval of continuous geometric visibility status.",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/VisibilityState"
+        },
+        "start_epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "Start Epoch Utc",
+          "type": "string"
+        },
+        "end_epoch_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)$",
+          "title": "End Epoch Utc",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "minimum": 0.0,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "start_epoch_et": {
+          "title": "Start Epoch Et",
+          "type": "number"
+        },
+        "end_epoch_et": {
+          "title": "End Epoch Et",
+          "type": "number"
+        },
+        "min_elevation_deg": {
+          "title": "Min Elevation Deg",
+          "type": "number"
+        },
+        "max_elevation_deg": {
+          "title": "Max Elevation Deg",
+          "type": "number"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "start_epoch_utc",
+        "end_epoch_utc",
+        "duration_seconds",
+        "start_epoch_et",
+        "end_epoch_et",
+        "min_elevation_deg",
+        "max_elevation_deg",
+        "reason"
+      ],
+      "title": "VisibilityInterval",
+      "type": "object"
+    },
+    "VisibilityState": {
+      "description": "Geometric line-of-sight visibility status.",
+      "enum": [
+        "CLEAR",
+        "OBSTRUCTED",
+        "UNKNOWN"
+      ],
+      "title": "VisibilityState",
+      "type": "string"
+    }
+  }
+}

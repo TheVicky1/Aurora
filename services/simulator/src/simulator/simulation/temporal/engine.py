@@ -155,9 +155,13 @@ class TemporalIlluminationEngine:
             if samples[i].is_illuminated != samples[i + 1].is_illuminated:
                 transitions += 1
 
+        refinement_applied = any(
+            interval is not None and interval.duration_type == IntervalDurationType.EVENT_REFINED
+            for interval in (longest_daylight, longest_darkness)
+        )
         dur_type = (
             IntervalDurationType.EVENT_REFINED
-            if use_bisection
+            if refinement_applied
             else IntervalDurationType.SAMPLED_ESTIMATE
         )
 
@@ -199,7 +203,7 @@ class TemporalIlluminationEngine:
             transitions_count=transitions,
             coverage_fraction=coverage_fraction,
             duration_type=dur_type,
-            transition_refinement_applied=use_bisection,
+            transition_refinement_applied=refinement_applied,
             samples=tuple(samples),
             provenance=provenance,
         )
@@ -212,7 +216,7 @@ class TemporalIlluminationEngine:
         vis_before: bool,
         tolerance_seconds: float = 1.0,
         max_iterations: int = 24,
-    ) -> tuple[datetime, float]:
+    ) -> tuple[datetime, float] | None:
         """Bisect between t_before and t_after to locate exact terrain horizon crossing."""
         t_low = t_before_dt
         t_high = t_after_dt
@@ -234,6 +238,8 @@ class TemporalIlluminationEngine:
                 elevation_datum_m=elev_m,
             )
             res_mid = self._evaluator.evaluate_visibility(horizon_profile, sun_mid)
+            if res_mid.status == SunVisibilityStatus.INVALID_OR_UNKNOWN:
+                return None
             if res_mid.is_visible == vis_before:
                 t_low = t_mid
             else:
@@ -289,35 +295,43 @@ class TemporalIlluminationEngine:
         # Refine interval start/end if requested and adjacent samples exist
         if enable_bisection and horizon_profile is not None and self._geom_service is not None:
             # Refine onset if prior sample exists with opposite state
-            if first_idx > 0:
+            if (
+                first_idx > 0
+                and samples[first_idx - 1].status != SunVisibilityStatus.INVALID_OR_UNKNOWN
+            ):
                 t_prev = parse_utc_iso(samples[first_idx - 1].epoch_utc)
                 vis_prev = samples[first_idx - 1].is_illuminated
-                start_dt, prec_start = self._bisect_transition(
+                refined_start = self._bisect_transition(
                     horizon_profile=horizon_profile,
                     t_before_dt=t_prev,
                     t_after_dt=start_dt,
                     vis_before=vis_prev,
                     tolerance_seconds=target_precision_s,
                 )
-                achieved_precision = prec_start
+                if refined_start is not None:
+                    start_dt, achieved_precision = refined_start
 
             # Refine end if subsequent sample exists with opposite state
-            if last_idx < len(samples) - 1:
+            if (
+                last_idx < len(samples) - 1
+                and samples[last_idx + 1].status != SunVisibilityStatus.INVALID_OR_UNKNOWN
+            ):
                 t_next = parse_utc_iso(samples[last_idx + 1].epoch_utc)
                 vis_last = samples[last_idx].is_illuminated
-                end_dt, prec_end = self._bisect_transition(
+                refined_end = self._bisect_transition(
                     horizon_profile=horizon_profile,
                     t_before_dt=end_dt,
                     t_after_dt=t_next,
                     vis_before=vis_last,
                     tolerance_seconds=target_precision_s,
                 )
-                achieved_precision = (
-                    max(achieved_precision or 0.0, prec_end) if achieved_precision else prec_end
-                )
+                if refined_end is not None:
+                    end_dt, prec_end = refined_end
+                    achieved_precision = max(achieved_precision or 0.0, prec_end)
 
             duration_s = max(0.0, (end_dt - start_dt).total_seconds())
-            dur_type = IntervalDurationType.EVENT_REFINED
+            if achieved_precision is not None:
+                dur_type = IntervalDurationType.EVENT_REFINED
 
         return ContinuousInterval(
             interval_type=target_type,

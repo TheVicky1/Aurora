@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import styles from "./workspace.module.css";
 import { useExplorer } from "@/lib/explorer/context";
-import { LANDING_CANDIDATES, LUNAR_REGIONS } from "@/lib/explorer/data";
+import { LUNAR_REGIONS } from "@/lib/explorer/data";
 
 interface HeaderProps {
   onOpenGuidedWizard: () => void;
@@ -16,6 +16,7 @@ export function Header({
 }: HeaderProps) {
   const {
     state,
+    evaluatedCandidates,
     setMode,
     selectRegion,
     selectCandidate,
@@ -47,7 +48,7 @@ export function Header({
       subtitle: `Region · Lat ${r.centerLatDeg.toFixed(1)}°`
     }));
 
-    const candidates = LANDING_CANDIDATES.filter(
+    const candidates = evaluatedCandidates.filter(
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.id.toLowerCase().includes(q)
@@ -59,7 +60,7 @@ export function Header({
     }));
 
     return [...regions, ...candidates].slice(0, 6);
-  }, [internalQuery]);
+  }, [internalQuery, evaluatedCandidates]);
 
   const handleSelectSearchResult = (result: (typeof searchResults)[0]) => {
     if (result.type === "region") {

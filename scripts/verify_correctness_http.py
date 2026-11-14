@@ -1,0 +1,92 @@
+"""Local-only real HTTP smoke checks; no mocks, datasets, or production calls.
+
+Run web on 127.0.0.1:3100 and simulator on 127.0.0.1:8100. The simulator
+must have no approved kernel runtime for the expected fail-closed 503 check.
+"""
+
+import json
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def request(origin, path, body=None):
+    payload = json.dumps(body).encode() if body is not None else None
+    req = Request(
+        origin + path, data=payload, headers={"Content-Type": "application/json"}
+    )
+    try:
+        response = urlopen(req, timeout=15)
+    except HTTPError as error:
+        response = error
+    return response.status, json.load(response)
+
+
+def main():
+    web = "http://127.0.0.1:3100"
+    backend = "http://127.0.0.1:8100"
+    fixture = json.loads(
+        (
+            ROOT / "apps/web/src/lib/explorer/fixtures/synthetic-m4-request.json"
+        ).read_text()
+    )
+    for endpoint in ["analyze", "simulate"]:
+        status, body = request(
+            web, f"/api/missions/{endpoint}?candidateId=CANDIDATE_MALAPERT_PLATEAU_C"
+        )
+        assert status == 404 and "result" not in body, (status, body)
+        status, body = request(
+            web, f"/api/missions/{endpoint}?candidateId=CANDIDATE_SHACKLETON_PEAK_A"
+        )
+        assert status == 200 and body["capability_status"] == "BENCHMARK_ONLY"
+        provenance = body["result"]["provenance"]
+        assert (
+            provenance.get("targetCandidateId") or provenance.get("g6CandidateId")
+        ) == "CANDIDATE_SHACKLETON_PEAK_A"
+    status, body = request(web, "/api/missions/analyze", fixture)
+    assert status == 503 and "result" not in body
+    status, body = request(backend, "/api/v1/missions/analyze", fixture)
+    assert (
+        status == 503 and body["detail"]["capability"] == "verified_utc_et_conversion"
+    )
+    invalid = {**fixture, "analysis_start_utc": "not-a-time"}
+    assert request(backend, "/api/v1/missions/analyze", invalid)[0] == 422
+    assert request(web, "/api/missions/analyze", invalid)[0] == 422
+    assert (
+        request(
+            web,
+            "/api/missions/simulate",
+            {"landing_site": {"candidate_id": "CANDIDATE_MALAPERT_PLATEAU_C"}},
+        )[0]
+        == 503
+    )
+    # Existing M5 unit fixture, explicitly synthetic. A 200 UNKNOWN result is
+    # contract/integration evidence, never proof of scientific feasibility.
+    scenario = json.loads(
+        (
+            ROOT / "apps/web/src/lib/explorer/fixtures/synthetic-m5-scenario.json"
+        ).read_text()
+    )
+    status, validation = request(
+        backend, "/api/v1/simulation/scenarios/validate", scenario
+    )
+    assert status == 200 and validation["is_valid"] is True
+    status, simulation = request(
+        backend, "/api/v1/simulation/scenarios/simulate", scenario
+    )
+    assert status == 200 and simulation["feasibility_status"] == "UNKNOWN"
+    assert (
+        simulation["provenance"]["g6_candidate_id"]
+        == scenario["landing_site"]["candidate_id"]
+    )
+    assert request(backend, "/api/v1/simulation/scenarios/validate", {})[0] == 422
+    assert request(web, "/api/missions/simulate", scenario)[0] == 503
+    print(
+        "PASS: 13 real local HTTP checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
+    )
+
+
+if __name__ == "__main__":
+    main()

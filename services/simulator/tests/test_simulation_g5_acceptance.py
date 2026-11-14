@@ -1272,3 +1272,94 @@ def test_uncertainty_propagation_in_elevation_margin() -> None:
     res = evaluator.evaluate_visibility(profile, sun_vec)
     assert res.elevation_margin_uncertainty_deg == 0.1
     assert res.uncertainty_state == UncertaintyEvaluationState.EMPIRICAL_PROPAGATED
+
+
+@pytest.mark.parametrize(
+    "left,right,azimuth,known",
+    [
+        (True, True, 45, True),
+        (True, False, 45, False),
+        (False, True, 45, False),
+        (False, False, 45, False),
+        (True, False, 90, False),
+        (False, True, 0, False),
+        (True, True, 315, True),
+        (False, True, 315, False),
+    ],
+)
+def test_invalid_horizon_interpolation_support(left, right, azimuth, known):
+    """Legacy -90 sentinels never contribute to a supported horizon claim."""
+    profile = TerrainHorizonProfile(
+        observer_lat_deg=-89,
+        observer_lon_deg=0,
+        observer_elevation_m=0,
+        maximum_distance_m=10000,
+        azimuth_step_deg=90,
+        samples=tuple(
+            HorizonSample(
+                azimuth_deg=az,
+                horizon_elevation_deg=0 if valid else -90,
+                distance_m=1000 if valid else 0,
+                elevation_m=0,
+                is_valid=valid,
+            )
+            for az, valid in [(0, left), (90, right), (180, True), (270, True)]
+        ),
+        is_complete=left and right,
+        provenance=make_dummy_provenance(),
+    )
+    assert profile.get_horizon_elevation(azimuth) == (0 if known else None)
+    result = SunVisibilityEvaluator().evaluate_visibility(
+        profile, make_dummy_sun_vector(5, azimuth)
+    )
+    assert result.is_visible is known
+    assert result.status == (
+        SunVisibilityStatus.DIRECTLY_ILLUMINATED
+        if known
+        else SunVisibilityStatus.INVALID_OR_UNKNOWN
+    )
+    if not known:
+        assert result.horizon_elevation_deg is None
+        assert result.elevation_margin_deg is None
+
+
+def test_unknown_interpolation_not_aggregated_as_light_or_shadow():
+    """Invalid angular support remains unknown in temporal coverage and runs."""
+    from simulator.simulation.temporal.engine import TemporalIlluminationEngine
+
+    profile = TerrainHorizonProfile(
+        observer_lat_deg=-89,
+        observer_lon_deg=0,
+        observer_elevation_m=0,
+        maximum_distance_m=10000,
+        azimuth_step_deg=90,
+        samples=tuple(
+            HorizonSample(
+                azimuth_deg=az,
+                horizon_elevation_deg=-90 if az == 90 else 0,
+                distance_m=1000,
+                elevation_m=0,
+                is_valid=az != 90,
+            )
+            for az in [0, 90, 180, 270]
+        ),
+        is_complete=False,
+        provenance=make_dummy_provenance(),
+    )
+
+    class Geometry:
+        def get_sun_vector_for_terrain(self, **kwargs):
+            return make_dummy_sun_vector(5, 45, epoch_utc=kwargs["utc_time"])
+
+    engine = TemporalIlluminationEngine(geometry_service=Geometry())
+    result = engine.simulate(profile, "2027-01-01T00:00:00Z", "2027-01-01T02:00:00Z")
+    assert result.unknown_sample_count == result.sample_count == 3
+    assert result.valid_sample_count == 0
+    assert result.illuminated_sample_count == result.shadowed_sample_count == 0
+    assert result.coverage_fraction == 0
+    assert result.longest_continuous_daylight is None
+    assert result.longest_continuous_darkness is None
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2027, 1, 1, tzinfo=UTC)
+    assert engine._bisect_transition(profile, start, start + timedelta(hours=1), True) is None

@@ -11,6 +11,7 @@ import math
 from simulator.geodesy.datum import LUNAR_REFERENCE_RADIUS_M
 from simulator.geometry.spice.client import SpiceClient
 from simulator.geometry.spice.manager import KernelManager, are_canonical_kernels_staged
+from simulator.mission_design import time as mission_time
 from simulator.mission_design.contracts import (
     CommunicationEndpointConfig,
     CommunicationEndpointType,
@@ -209,20 +210,16 @@ class CommunicationVisibilityEngine:
     ) -> CommunicationVisibilityResult:
         """Evaluate communication visibility windows to a specific endpoint over time."""
         traj = config.spacecraft_trajectory
-        start_et = max(config.spacecraft_trajectory.start_epoch_et, traj.states[0].epoch_et)
-        end_et = min(config.spacecraft_trajectory.end_epoch_et, traj.states[-1].epoch_et)
-        step_sec = config.analysis_step_sec
+        epochs = mission_time.analysis_epochs(config)
 
         epoch_records: list[tuple[float, str, VisibilityState, float, str]] = []
-        cur_et = start_et
 
-        while cur_et <= end_et + 1e-6:
+        for cur_et in epochs:
             sc_state = self.geom_engine.interpolate_state(traj, cur_et)
             sc_moon_me = self.geom_engine.transform_state_to_moon_me(sc_state)
             endpoint_pos = self.get_endpoint_position_m(endpoint, cur_et, sc_moon_me.epoch_utc)
             state, elev, reason = self.evaluate_link_visibility(sc_moon_me.position_m, endpoint_pos)
             epoch_records.append((cur_et, sc_moon_me.epoch_utc, state, elev, reason))
-            cur_et += step_sec
 
         if not epoch_records:
             return CommunicationVisibilityResult(

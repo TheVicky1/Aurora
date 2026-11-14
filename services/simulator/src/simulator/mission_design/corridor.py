@@ -22,12 +22,15 @@ from simulator.geodesy.datum import (
 from simulator.geometry.frames.transform import (
     cartesian_to_selenographic,
 )
+from simulator.mission_design import time as mission_time
 from simulator.mission_design.contracts import (
     ApproachCorridorResult,
+    CoordinateFrame,
     CorridorSegmentAnalysis,
     MissionConfiguration,
     SpacecraftTrajectory,
 )
+from simulator.mission_design.geometry import MissionGeometryEngine
 
 
 class ApproachCorridorEngine:
@@ -236,8 +239,22 @@ class ApproachCorridorEngine:
         grid_origin_y_m: float = 0.0,
     ) -> ApproachCorridorResult:
         """Analyze configured approach corridor against target site and terrain grid."""
+        epochs = mission_time.analysis_epochs(config)
+        trajectory = config.spacecraft_trajectory
+        geometry = MissionGeometryEngine()
+        states = (
+            (geometry.interpolate_state(trajectory, epochs[0]),)
+            + tuple(state for state in trajectory.states if epochs[0] < state.epoch_et < epochs[-1])
+            + (geometry.interpolate_state(trajectory, epochs[-1]),)
+        )
+        clipped = SpacecraftTrajectory(
+            trajectory_id=trajectory.trajectory_id,
+            source_description=trajectory.source_description,
+            frame=CoordinateFrame.MOON_ME,
+            states=tuple(geometry.transform_state_to_moon_me(state) for state in states),
+        )
         return self.sample_corridor_terrain(
-            trajectory=config.spacecraft_trajectory,
+            trajectory=clipped,
             target_lat_deg=config.target_latitude_deg,
             target_lon_deg=config.target_longitude_deg,
             target_elevation_m=config.target_elevation_m,
