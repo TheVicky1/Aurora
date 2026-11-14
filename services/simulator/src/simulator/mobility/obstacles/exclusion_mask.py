@@ -20,13 +20,14 @@ def create_obstacle_mask(
     unknown_policy: UnknownTerrainPolicy = UnknownTerrainPolicy.FAIL_CLOSED,
     apply_dilation: bool = False,
     psr_mask: np.ndarray | None = None,
+    resolution_m: float = 1.0,
 ) -> ObstacleMaskResult:
     """Construct unified boolean exclusion mask and obstacle classification grid.
 
     A cell is marked as an obstacle (True) if:
     1. Slope exceeds rover.max_incline_deg (SLOPE_EXCESS)
     2. Roughness exceeds rover.max_roughness_m (ROUGHNESS_EXCESS)
-    3. Step height difference with an adjacent cell exceeds rover.clearance_m (STEP_DISCONTINUITY)
+    3. Step height difference with an adjacent cell exceeds step threshold (STEP_DISCONTINUITY)
     4. Elevation is missing / NoData (NODATA_OR_UNKNOWN under FAIL_CLOSED)
     5. Cell is within a restricted PSR region (PSR_RESTRICTED if psr_mask provided)
     6. Cell is within safety dilation radius of an obstacle (DILATION_MARGIN if apply_dilation)
@@ -67,16 +68,20 @@ def create_obstacle_mask(
         # FAIL_OPEN: unknown cells are permitted through the obstacle mask
         obstacle_mask[unknown_cells] = False
 
-    # 2. Step Discontinuities (cliff edges exceeding rover ground clearance)
+    # 2. Step Discontinuities (cliff edges exceeding rover step threshold)
     evaluable = ~obstacle_mask
+    step_threshold = max(
+        rover.clearance_m,
+        resolution_m * np.tan(np.radians(rover.max_incline_deg)),
+    )
     y_diff = np.abs(clean_elev[1:, :] - clean_elev[:-1, :])
-    y_step_high = (y_diff > rover.clearance_m) & ~np.isnan(y_diff)
+    y_step_high = (y_diff > step_threshold) & ~np.isnan(y_diff)
     step_y_mask = np.zeros((height, width), dtype=bool)
     step_y_mask[:-1, :][y_step_high] = True
     step_y_mask[1:, :][y_step_high] = True
 
     x_diff = np.abs(clean_elev[:, 1:] - clean_elev[:, :-1])
-    x_step_high = (x_diff > rover.clearance_m) & ~np.isnan(x_diff)
+    x_step_high = (x_diff > step_threshold) & ~np.isnan(x_diff)
     step_x_mask = np.zeros((height, width), dtype=bool)
     step_x_mask[:, :-1][x_step_high] = True
     step_x_mask[:, 1:][x_step_high] = True

@@ -38,4 +38,5 @@ class ObstacleDetector:
             unknown_policy=unknown_policy,
             apply_dilation=apply_dilation,
             psr_mask=psr_mask,
+            resolution_m=resolution_m,
         )

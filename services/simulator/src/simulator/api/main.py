@@ -13,6 +13,7 @@ from simulator.api.g6 import (
     evaluate_synthetic_g6,
     g6_capabilities,
 )
+from simulator.api.mobility import router as mobility_router
 from simulator.contracts import (
     CapabilityResponse,
     CapabilityUnavailableDetail,
@@ -285,3 +286,9 @@ def scenario_sensitivity_endpoint(scenario: MissionScenario) -> SensitivityAnaly
         raise HTTPException(status_code=422, detail=err.errors) from err
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+# ---------------------------------------------------------------------------
+# G7: Surface Mobility & Traverse Planning Endpoints
+# ---------------------------------------------------------------------------
+app.include_router(mobility_router)

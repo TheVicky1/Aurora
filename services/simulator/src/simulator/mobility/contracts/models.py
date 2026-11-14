@@ -6,9 +6,18 @@ obstacle exclusion masks, route segments, energy budgets, and mission schedules.
 
 from __future__ import annotations
 
+import math
 from enum import StrEnum
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 
 class StrictMobilityModel(BaseModel):
@@ -171,6 +180,17 @@ class TraversabilityCell(StrictMobilityModel):
     cost_multiplier: float = Field(ge=1.0, description="A* traversal cost multiplier (>= 1.0).")
     is_valid: bool = Field(description="True if cell has valid elevation data.")
 
+    @field_validator("cost_multiplier", mode="before")
+    @classmethod
+    def validate_cost_multiplier(cls, v: Any) -> float:
+        if v is None or v == "Infinity":
+            return float("inf")
+        return float(v)
+
+    @field_serializer("cost_multiplier")
+    def serialize_cost_multiplier(self, v: float) -> float | None:
+        return None if math.isinf(v) else v
+
 
 class TraversabilityGridResult(StrictMobilityModel):
     """Full-grid traversability evaluation result."""
@@ -195,6 +215,22 @@ class TraversabilityGridResult(StrictMobilityModel):
     status_grid: tuple[tuple[TraversabilityStatus, ...], ...] = Field(
         description="2D status raster matching grid dimensions."
     )
+
+    @field_validator("cost_grid", mode="before")
+    @classmethod
+    def validate_cost_grid(cls, v: Any) -> tuple[tuple[float, ...], ...]:
+        if not isinstance(v, (tuple, list)):
+            return v
+        return tuple(
+            tuple(float("inf") if (c is None or c == "Infinity") else float(c) for c in r)
+            for r in v
+        )
+
+    @field_serializer("cost_grid")
+    def serialize_cost_grid(
+        self, v: tuple[tuple[float, ...], ...]
+    ) -> tuple[tuple[float | None, ...], ...]:
+        return tuple(tuple(None if math.isinf(c) else c for c in r) for r in v)
 
 
 class ObstacleMaskResult(StrictMobilityModel):
@@ -268,6 +304,13 @@ class RouteSegment(StrictMobilityModel):
     net_energy_wh: float = Field(description="Net energy balance (solar - consumed) in Wh.")
     status: RouteFeasibilityStatus = Field(description="Feasibility status of this segment.")
 
+    @field_validator("coordinates", mode="before")
+    @classmethod
+    def coerce_coordinates(cls, v: Any) -> Any:
+        if isinstance(v, list):
+            return tuple(tuple(c) if isinstance(c, list) else c for c in v)
+        return v
+
 
 class TraverseRoute(StrictMobilityModel):
     """Synthesized continuous surface traverse route between waypoints."""
@@ -297,6 +340,20 @@ class TraverseRoute(StrictMobilityModel):
     execution_time_sec: float = Field(
         ge=0.0, description="Pathfinding compute duration in seconds."
     )
+
+    @field_validator("waypoints", "segments", "feasibility_reasons", mode="before")
+    @classmethod
+    def coerce_sequences(cls, v: Any) -> Any:
+        if isinstance(v, list):
+            return tuple(v)
+        return v
+
+    @field_validator("path_coords", mode="before")
+    @classmethod
+    def coerce_path_coords(cls, v: Any) -> Any:
+        if isinstance(v, list):
+            return tuple(tuple(c) if isinstance(c, list) else c for c in v)
+        return v
 
 
 # ---------------------------------------------------------------------------
