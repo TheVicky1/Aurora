@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from simulator.geometry.contracts import SunTerrainVectorResult
+from simulator.geometry.contracts import EarthGeometryResult, SunTerrainVectorResult
 from simulator.geometry.service import LunarGeometryService
 from simulator.simulation.contracts import (
     G6HandoffBundle,
@@ -15,7 +15,9 @@ from simulator.simulation.contracts import (
     SimulationConfigurationError,
     SimulationProvenance,
     SpatialShadowMapResult,
+    TemporalEarthVisibilityResult,
     TemporalIlluminationResult,
+    TerrainEarthVisibilityResult,
     TerrainHorizonProfile,
     TerrainVisibilityResult,
 )
@@ -23,7 +25,9 @@ from simulator.simulation.horizon.cache import HorizonProfileCache
 from simulator.simulation.horizon.engine import HorizonProfileCalculator
 from simulator.simulation.psr.analyzer import PsrCandidateAnalyzer
 from simulator.simulation.shadow.engine import SpatialShadowEngine
+from simulator.simulation.temporal.earth import TemporalEarthVisibilityEngine
 from simulator.simulation.temporal.engine import TemporalIlluminationEngine
+from simulator.simulation.visibility.earth import EarthVisibilityEvaluator
 from simulator.simulation.visibility.engine import SunVisibilityEvaluator
 from simulator.terrain_adapter.provider_protocol import TerrainProvider
 
@@ -44,10 +48,15 @@ class ScientificSimulationService:
             HorizonProfileCalculator(terrain_provider) if terrain_provider is not None else None
         )
         self._vis_evaluator = SunVisibilityEvaluator()
+        self._earth_evaluator = EarthVisibilityEvaluator()
         self._shadow_engine = SpatialShadowEngine()
         self._temporal_engine = TemporalIlluminationEngine(
             geometry_service=self._geom_service,
             visibility_evaluator=self._vis_evaluator,
+        )
+        self._earth_temporal_engine = TemporalEarthVisibilityEngine(
+            geometry_service=self._geom_service,
+            visibility_evaluator=self._earth_evaluator,
         )
         self._psr_analyzer = PsrCandidateAnalyzer()
 
@@ -138,6 +147,34 @@ class ScientificSimulationService:
 
         return self._vis_evaluator.evaluate_visibility(profile, sun_vec)
 
+    def evaluate_earth_visibility(
+        self,
+        latitude_deg: float,
+        longitude_deg: float,
+        epoch_utc: str,
+        observer_height_m: float = 0.0,
+        maximum_distance_m: float = 20_000.0,
+        azimuth_step_deg: float = 1.0,
+        horizon_profile: TerrainHorizonProfile | None = None,
+    ) -> TerrainEarthVisibilityResult:
+        """Determine whether direct line-of-sight to Earth is open or occulted at an epoch."""
+        profile = horizon_profile or self.get_terrain_horizon(
+            latitude_deg=latitude_deg,
+            longitude_deg=longitude_deg,
+            observer_height_m=observer_height_m,
+            maximum_distance_m=maximum_distance_m,
+            azimuth_step_deg=azimuth_step_deg,
+        )
+
+        earth_geom: EarthGeometryResult = self._geom_service.get_earth_geometry(
+            latitude_deg=latitude_deg,
+            longitude_deg=longitude_deg,
+            utc_time=epoch_utc,
+            elevation_datum_m=profile.observer_elevation_m,
+        )
+
+        return self._earth_evaluator.evaluate_visibility(profile, earth_geom)
+
     def compute_spatial_shadow_map(
         self,
         elevation_grid: np.ndarray,
@@ -209,6 +246,34 @@ class ScientificSimulationService:
             step_seconds=step_seconds,
         )
 
+    def simulate_temporal_earth_visibility(
+        self,
+        latitude_deg: float,
+        longitude_deg: float,
+        start_utc: str,
+        end_utc: str,
+        step_seconds: float = 3600.0,
+        observer_height_m: float = 0.0,
+        maximum_distance_m: float = 20_000.0,
+        azimuth_step_deg: float = 1.0,
+        horizon_profile: TerrainHorizonProfile | None = None,
+    ) -> TemporalEarthVisibilityResult:
+        """Simulate time-series Direct-to-Earth visibility and comm window statistics."""
+        profile = horizon_profile or self.get_terrain_horizon(
+            latitude_deg=latitude_deg,
+            longitude_deg=longitude_deg,
+            observer_height_m=observer_height_m,
+            maximum_distance_m=maximum_distance_m,
+            azimuth_step_deg=azimuth_step_deg,
+        )
+
+        return self._earth_temporal_engine.simulate(
+            horizon_profile=profile,
+            start_utc=start_utc,
+            end_utc=end_utc,
+            step_seconds=step_seconds,
+        )
+
     def analyze_psr_candidates(
         self,
         latitude_deg: float,
@@ -258,6 +323,7 @@ class ScientificSimulationService:
         )
 
         vis_at_epoch: TerrainVisibilityResult | None = None
+        earth_vis_at_epoch: TerrainEarthVisibilityResult | None = None
         if epoch_utc is not None:
             vis_at_epoch = self.evaluate_sun_visibility(
                 latitude_deg=latitude_deg,
@@ -265,11 +331,26 @@ class ScientificSimulationService:
                 epoch_utc=epoch_utc,
                 horizon_profile=profile,
             )
+            earth_vis_at_epoch = self.evaluate_earth_visibility(
+                latitude_deg=latitude_deg,
+                longitude_deg=longitude_deg,
+                epoch_utc=epoch_utc,
+                horizon_profile=profile,
+            )
 
         temporal_res: TemporalIlluminationResult | None = None
+        earth_temporal_res: TemporalEarthVisibilityResult | None = None
         psr_res: PsrAnalysisResult | None = None
         if start_utc is not None and end_utc is not None:
             temporal_res = self.simulate_temporal_illumination(
+                latitude_deg=latitude_deg,
+                longitude_deg=longitude_deg,
+                start_utc=start_utc,
+                end_utc=end_utc,
+                step_seconds=step_seconds,
+                horizon_profile=profile,
+            )
+            earth_temporal_res = self.simulate_temporal_earth_visibility(
                 latitude_deg=latitude_deg,
                 longitude_deg=longitude_deg,
                 start_utc=start_utc,
@@ -297,7 +378,9 @@ class ScientificSimulationService:
             observer_lon_deg=longitude_deg,
             epoch_utc=epoch_utc,
             visibility_at_epoch=vis_at_epoch,
+            earth_visibility_at_epoch=earth_vis_at_epoch,
             temporal_analysis=temporal_res,
+            earth_temporal_analysis=earth_temporal_res,
             psr_analysis=psr_res,
             terrain_horizon=profile,
             provenance=provenance,

@@ -36,6 +36,15 @@ class SunVisibilityStatus(StrEnum):
     PARTIAL_COVERAGE = "PARTIAL_COVERAGE"
 
 
+class EarthVisibilityStatus(StrEnum):
+    """Direct-to-Earth (DTE) visibility and line-of-sight status at a lunar surface point."""
+
+    DIRECT_LOS_OPEN = "DIRECT_LOS_OPEN"
+    TERRAIN_OCCULTED = "TERRAIN_OCCULTED"
+    BELOW_GEOMETRIC_HORIZON = "BELOW_GEOMETRIC_HORIZON"
+    INVALID_OR_UNKNOWN = "INVALID_OR_UNKNOWN"
+
+
 class ShadowComputationMethod(StrEnum):
     """Algorithmic method used for evaluating terrain illumination and shadows."""
 
@@ -220,6 +229,29 @@ class TerrainVisibilityResult(StrictSimulationModel):
     provenance: SimulationProvenance
 
 
+class TerrainEarthVisibilityResult(StrictSimulationModel):
+    """Direct-to-Earth (DTE) line-of-sight visibility outcome at a specific point and epoch."""
+
+    observer_lat_deg: float
+    observer_lon_deg: float
+    epoch_utc: str
+    earth_elevation_deg: float
+    earth_azimuth_deg: float | None
+    azimuth_defined: bool = True
+    horizon_elevation_deg: float | None
+    elevation_margin_deg: float | None
+    elevation_margin_uncertainty_deg: float | None = None
+    uncertainty_state: UncertaintyEvaluationState = UncertaintyEvaluationState.UNMODELLED
+    status: EarthVisibilityStatus
+    is_visible: bool
+    earth_direction_moon_me: tuple[float, float, float]
+    subearth_latitude_deg: float
+    subearth_longitude_deg: float
+    earth_distance_km: float
+    method: ShadowComputationMethod
+    provenance: SimulationProvenance
+
+
 # ---------------------------------------------------------------------------
 # Spatial Shadow Models
 # ---------------------------------------------------------------------------
@@ -300,6 +332,43 @@ class TemporalIlluminationResult(StrictSimulationModel):
     provenance: SimulationProvenance
 
 
+class TemporalEarthVisibilitySample(StrictSimulationModel):
+    """One discrete observation in a temporal Direct-to-Earth visibility simulation."""
+
+    epoch_utc: str
+    earth_elevation_deg: float
+    earth_azimuth_deg: float | None
+    horizon_elevation_deg: float | None
+    elevation_margin_deg: float | None
+    status: EarthVisibilityStatus
+    is_visible: bool
+
+
+class TemporalEarthVisibilityResult(StrictSimulationModel):
+    """Time-series Direct-to-Earth visibility and comm window statistics across an interval."""
+
+    observer_lat_deg: float
+    observer_lon_deg: float
+    start_utc: str
+    end_utc: str
+    step_seconds: float = Field(gt=0.0)
+    total_duration_seconds: float = Field(ge=0.0)
+    sample_count: int = Field(ge=0)
+    valid_sample_count: int = Field(ge=0)
+    visible_sample_count: int = Field(ge=0)
+    occulted_sample_count: int = Field(ge=0)
+    unknown_sample_count: int = Field(ge=0)
+    visibility_percentage: float = Field(ge=0.0, le=100.0)
+    occulted_percentage: float = Field(ge=0.0, le=100.0)
+    longest_continuous_visibility: ContinuousInterval | None = None
+    longest_continuous_blackout: ContinuousInterval | None = None
+    transitions_count: int = Field(ge=0)
+    coverage_fraction: float = Field(ge=0.0, le=1.0)
+    duration_type: IntervalDurationType = IntervalDurationType.SAMPLED_ESTIMATE
+    samples: tuple[TemporalEarthVisibilitySample, ...]
+    provenance: SimulationProvenance
+
+
 # ---------------------------------------------------------------------------
 # PSR Candidate Models
 # ---------------------------------------------------------------------------
@@ -335,7 +404,9 @@ class G6HandoffBundle(StrictSimulationModel):
     observer_lon_deg: float
     epoch_utc: str | None = None
     visibility_at_epoch: TerrainVisibilityResult | None = None
+    earth_visibility_at_epoch: TerrainEarthVisibilityResult | None = None
     temporal_analysis: TemporalIlluminationResult | None = None
+    earth_temporal_analysis: TemporalEarthVisibilityResult | None = None
     psr_analysis: PsrAnalysisResult | None = None
     terrain_horizon: TerrainHorizonProfile | None = None
     provenance: SimulationProvenance
