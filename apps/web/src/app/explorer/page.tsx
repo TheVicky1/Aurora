@@ -17,7 +17,7 @@ function ExplorerInner() {
 
   const { state, toggleLeftPanel, toggleRightInspector } = useExplorer();
   const [mobilePanel, setMobilePanel] = useState<"mission" | "inspector" | null>(null);
-  const [terrainRequest, setTerrainRequest] = useState(0);
+  const [navigation, setNavigation] = useState<{ tab: "terrain" | "illumination" }>();
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   const closePanel = () => { setMobilePanel(null); panelTrigger.current?.focus(); };
 
@@ -52,7 +52,7 @@ function ExplorerInner() {
         <LunarEnvironment onOpenTerrain={trigger => {
           panelTrigger.current = trigger;
           if (!state.rightInspectorOpen) toggleRightInspector();
-          setTerrainRequest(current => current + 1);
+          setNavigation({ tab: "terrain" });
           setMobilePanel("inspector");
         }} />
       </main>
@@ -78,10 +78,15 @@ function ExplorerInner() {
       </div>
 
       {/* Right Site Inspector Window */}
-      <div className={styles.inspectorSlot}><RightInspector terrainRequest={terrainRequest} /></div>
+      <div className={styles.inspectorSlot}><RightInspector navigation={navigation} /></div>
 
       {/* Bottom Telemetry & Epoch Bar */}
-      <BottomBar />
+      <BottomBar onOpenVisibility={trigger => {
+        panelTrigger.current = trigger;
+        if (!state.rightInspectorOpen) toggleRightInspector();
+        setNavigation({ tab: "illumination" });
+        setMobilePanel("inspector");
+      }} />
 
       {/* Guided Walkthrough Wizard Modal */}
       <GuidedModeModal

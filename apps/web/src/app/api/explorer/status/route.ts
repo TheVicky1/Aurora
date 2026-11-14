@@ -63,12 +63,6 @@ export async function GET() {
           frame: "MOON_PA_DE421",
           live_connected: true
         },
-        G5_illumination: {
-          status: "ACTIVE",
-          model: "TERRAIN_HORIZON_SHADOWS",
-          psr_tracked: true,
-          live_connected: true
-        },
         G7_surface_mobility: {
           status: "ACTIVE",
           rover_physics: "DISSIPATIVE_BRAKING",
@@ -110,13 +104,6 @@ export async function GET() {
           kernel_set: "DE421",
           frame: "MOON_PA_DE421",
           live_spice_ready: false
-        },
-        G5_illumination: {
-          status: "BENCHMARK_ONLY",
-          operational_source: "STATIC_HORIZON_BENCHMARK",
-          model: "TERRAIN_HORIZON_SHADOWS",
-          psr_tracked: true,
-          live_horizon_ready: false
         },
         G7_surface_mobility: {
           status: "BENCHMARK_ONLY",
@@ -162,6 +149,11 @@ export async function GET() {
     },
     gates: {
       ...gates,
+      G5_illumination: {
+        status: "BENCHMARK_ONLY",
+        operational_source: "STATIC_HORIZON_BENCHMARK",
+        live_horizon_ready: false
+      },
       G6_landing_assessment: {
         status: "BENCHMARK_ONLY",
         operational_source: "PRESET_BENCHMARK_RECORDS",
@@ -179,7 +171,7 @@ export async function GET() {
     },
     data_source_mode: liveActive ? "LIVE_EMPIRICAL_SIMULATION" : "REFERENCE_BENCHMARK_PRESET",
     disclaimer: liveActive
-      ? "Live SPICE kernels and LOLA DEM terrain simulation active."
+      ? "General simulator capabilities reported. Explorer visibility analysis remains unavailable."
       : "Explorer running in benchmark preset mode. General simulator capabilities are unavailable. Live ad-hoc simulation requires staging full SPICE kernels and terrain DEMs in local simulator service.",
     timestamp_utc: new Date().toISOString()
   });

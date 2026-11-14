@@ -17,6 +17,7 @@ import {
   ROVER_PROFILES
 } from "./data";
 import { formatMissionDraft, missionFieldKeys, parseMissionDraft, type MissionDraft, type MissionField } from "./mission-requirements";
+import { parsePreviewEpochUtc, stepEpochUtc } from "./safety";
 import { useG6Assessment } from "./useG6Assessment";
 import type {
   CandidateAssessmentOutcome,
@@ -62,6 +63,7 @@ interface ExplorerContextValue {
   selectCandidate: (candidateId: string | null) => void;
   toggleCompareCandidate: (candidateId: string) => void;
   setEpoch: (epochUtc: string) => void;
+  stepPreviewEpoch: (hours: number) => void;
   setSimulatingEpoch: (simulating: boolean) => void;
   setSearchQuery: (query: string) => void;
   toggleLeftPanel: () => void;
@@ -495,6 +497,10 @@ export function ExplorerProvider({
     setStatusMessage("Reset to Baseline Polar Outpost Mission Parameters");
   }, []);
 
+  const stepPreviewEpoch = useCallback((hours: number) => {
+    setActiveEpochUtc(previous => stepEpochUtc(previous, hours) ?? previous);
+  }, []);
+
   const state: ExplorerState = {
     mode,
     viewMode,
@@ -535,7 +541,11 @@ export function ExplorerProvider({
     setLayerState,
     selectCandidate,
     toggleCompareCandidate,
-    setEpoch: setActiveEpochUtc,
+    setEpoch(epochUtc) {
+      const parsed = parsePreviewEpochUtc(epochUtc);
+      if (parsed) setActiveEpochUtc(parsed);
+    },
+    stepPreviewEpoch,
     setSimulatingEpoch: setIsSimulatingEpoch,
     setSearchQuery,
     toggleLeftPanel,

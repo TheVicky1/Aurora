@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { VisibilityAvailability } from "./VisibilityAvailability";
 import { TerrainEvidence } from "./TerrainEvidence";
 import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
@@ -16,7 +17,7 @@ import type {
 
 type InspectorTab = "overview" | "approach" | "simulation" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
 
-export function RightInspector({ terrainRequest = 0 }: { terrainRequest?: number }) {
+export function RightInspector({ navigation }: { navigation?: { tab: "terrain" | "illumination" } }) {
   const {
     state,
     isG6Selected,
@@ -28,11 +29,11 @@ export function RightInspector({ terrainRequest = 0 }: { terrainRequest?: number
     toggleCompareCandidate
   } = useExplorer();
 
-  const [activeTab, setActiveTab] = useState<InspectorTab>(terrainRequest ? "terrain" : "overview");
-  const [seenTerrainRequest, setSeenTerrainRequest] = useState(terrainRequest);
-  if (seenTerrainRequest !== terrainRequest) {
-    setSeenTerrainRequest(terrainRequest);
-    setActiveTab("terrain");
+  const [activeTab, setActiveTab] = useState<InspectorTab>(navigation?.tab ?? "overview");
+  const [seenNavigation, setSeenNavigation] = useState(navigation);
+  if (seenNavigation !== navigation) {
+    setSeenNavigation(navigation);
+    if (navigation) setActiveTab(navigation.tab);
   }
   const [copyError, setCopyError] = useState<string | null>(null);
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
@@ -141,12 +142,13 @@ export function RightInspector({ terrainRequest = 0 }: { terrainRequest?: number
       {isG6Selected ? (
         <>
           <nav className={styles.terrainTabs} aria-label="G6 Inspector views">
-            <button type="button" aria-pressed={activeTab !== "terrain"} onClick={() => setActiveTab("overview")}>Assessment</button>
+            <button type="button" aria-pressed={activeTab !== "terrain" && activeTab !== "illumination"} onClick={() => setActiveTab("overview")}>Assessment</button>
             <button type="button" aria-pressed={activeTab === "terrain"} onClick={() => setActiveTab("terrain")}>Terrain</button>
+            <button type="button" aria-pressed={activeTab === "illumination"} onClick={() => setActiveTab("illumination")}>Visibility</button>
           </nav>
-          {activeTab === "terrain" ? <TerrainEvidence /> : <G6Assessment />}
+          {activeTab === "terrain" ? <TerrainEvidence /> : activeTab === "illumination" ? <VisibilityAvailability /> : <G6Assessment />}
         </>
-      ) : !selectedCandidate ? (
+      ) : !selectedCandidate && activeTab === "illumination" ? <VisibilityAvailability /> : !selectedCandidate ? (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
           <div className="mb-3 h-12 w-12 rounded-full border border-cyan-500/30 bg-cyan-950/30 flex items-center justify-center text-cyan-400 text-xl font-mono">
             ⊙
@@ -931,6 +933,7 @@ export function RightInspector({ terrainRequest = 0 }: { terrainRequest?: number
             {/* ILLUMINATION & PSR TAB (G4 / G5) */}
             {activeTab === "illumination" && (
               <div className="space-y-4">
+                <VisibilityAvailability />
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2">
                     Benchmark Solar Availability (not recomputed)
