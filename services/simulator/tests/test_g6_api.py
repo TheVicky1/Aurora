@@ -40,6 +40,10 @@ def test_g6_capabilities_are_explicitly_synthetic_and_bounded() -> None:
     assert body["real_data_execution"] is False
     assert "earth_visibility_fraction" in body["unsupported_requirements"]
     assert "SYNTHETIC-G6-ALPHA" in body["supported_candidate_ids"]
+    assert "CANDIDATE_SHACKLETON_PEAK_A" in body["supported_candidate_ids"]
+    assert "CANDIDATE_MALAPERT_PLATEAU_C" in body["supported_candidate_ids"]
+    assert "CANDIDATE_HAWORTH_DEEP_PSR_D" in body["supported_candidate_ids"]
+    assert "CANDIDATE_AMUNDSEN_TERRACE_E" in body["supported_candidate_ids"]
 
 
 def test_g6_evaluates_only_server_owned_candidate_evidence() -> None:
@@ -129,3 +133,109 @@ def test_g6_response_contract_rejects_candidate_identity_mismatch() -> None:
             assessment=response.assessment,
             warnings=(),
         )
+
+
+def test_g6_evaluates_canonical_shackleton_peak_a_passes_nominal_constraints() -> None:
+    payload = {
+        "candidate_id": "CANDIDATE_SHACKLETON_PEAK_A",
+        "requirements": {
+            "max_slope_deg": 10.0,
+            "max_roughness_m": 0.50,
+            "min_illumination_fraction": 0.70,
+            "max_continuous_darkness_seconds": 86_400.0,
+            "min_terrain_coverage_fraction": 0.90,
+            "min_illumination_coverage_fraction": 0.90,
+        },
+    }
+    response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["candidate_id"] == "CANDIDATE_SHACKLETON_PEAK_A"
+    assert body["assessment"]["candidate_id"] == "CANDIDATE_SHACKLETON_PEAK_A"
+    assert body["assessment"]["outcome"] == "SUITABLE"
+    assert body["assessment"]["hard_constraints_passed"] is True
+    assert body["assessment"]["suitability_score"] is not None
+    assert body["assessment"]["suitability_score"] > 0.0
+
+
+def test_g6_evaluates_canonical_haworth_psr_fails_hard_constraints_fail_closed() -> None:
+    payload = {
+        "candidate_id": "CANDIDATE_HAWORTH_DEEP_PSR_D",
+        "requirements": {
+            "max_slope_deg": 10.0,
+            "max_roughness_m": 0.50,
+            "min_illumination_fraction": 0.50,
+            "max_continuous_darkness_seconds": 86_400.0,
+            "min_terrain_coverage_fraction": 0.90,
+            "min_illumination_coverage_fraction": 0.90,
+        },
+    }
+    response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["candidate_id"] == "CANDIDATE_HAWORTH_DEEP_PSR_D"
+    assert body["assessment"]["outcome"] == "UNSUITABLE"
+    assert body["assessment"]["hard_constraints_passed"] is False
+    assert body["assessment"]["suitability_score"] is None
+    # Verify failed constraints include slope, illumination, and darkness
+    failed_names = body["assessment"]["failed_constraints"]
+    assert any("Slope" in msg for msg in failed_names)
+    assert any("Illumination" in msg for msg in failed_names)
+
+
+def test_g6_evaluates_canonical_amundsen_is_sensitive_to_slope_slider() -> None:
+    # Passes at 12 deg slope
+    pass_payload = {
+        "candidate_id": "CANDIDATE_AMUNDSEN_TERRACE_E",
+        "requirements": {
+            "max_slope_deg": 12.0,
+            "max_roughness_m": 0.50,
+            "min_illumination_fraction": 0.60,
+            "max_continuous_darkness_seconds": 150_000.0,
+            "min_terrain_coverage_fraction": 0.90,
+            "min_illumination_coverage_fraction": 0.90,
+        },
+    }
+    resp_pass = client.post("/api/v1/assessments/g6/candidates/evaluate", json=pass_payload)
+    assert resp_pass.status_code == 200
+    assert resp_pass.json()["assessment"]["outcome"] == "SUITABLE"
+    assert resp_pass.json()["assessment"]["hard_constraints_passed"] is True
+
+    # Fails when slope is tightened to 5.0 deg (since Amundsen slope is 6.8 deg)
+    fail_payload = {
+        "candidate_id": "CANDIDATE_AMUNDSEN_TERRACE_E",
+        "requirements": {
+            "max_slope_deg": 5.0,
+            "max_roughness_m": 0.50,
+            "min_illumination_fraction": 0.60,
+            "max_continuous_darkness_seconds": 150_000.0,
+            "min_terrain_coverage_fraction": 0.90,
+            "min_illumination_coverage_fraction": 0.90,
+        },
+    }
+    resp_fail = client.post("/api/v1/assessments/g6/candidates/evaluate", json=fail_payload)
+    assert resp_fail.status_code == 200
+    assert resp_fail.json()["assessment"]["outcome"] == "UNSUITABLE"
+    assert resp_fail.json()["assessment"]["hard_constraints_passed"] is False
+    assert resp_fail.json()["assessment"]["suitability_score"] is None
+
+
+def test_g6_evaluates_canonical_malapert_plateau_yields_high_suitability() -> None:
+    payload = {
+        "candidate_id": "CANDIDATE_MALAPERT_PLATEAU_C",
+        "requirements": {
+            "max_slope_deg": 10.0,
+            "max_roughness_m": 0.50,
+            "min_illumination_fraction": 0.70,
+            "max_continuous_darkness_seconds": 86_400.0,
+            "min_terrain_coverage_fraction": 0.90,
+            "min_illumination_coverage_fraction": 0.90,
+        },
+    }
+    response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["assessment"]["outcome"] == "SUITABLE"
+    assert body["assessment"]["hard_constraints_passed"] is True
+    assert body["assessment"]["suitability_score"] is not None
+    assert body["assessment"]["suitability_score"] > 0.80
