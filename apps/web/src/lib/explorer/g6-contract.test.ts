@@ -98,4 +98,31 @@ describe("G6 synthetic verification HTTP contract", () => {
     }
   });
 
+
+  it.each([
+    { valid_terrain_cells: 101 },
+    { missing_terrain_cells: 1 },
+    { valid_terrain_cells: 50, missing_terrain_cells: 50 },
+    { total_footprint_cells: Number.MAX_SAFE_INTEGER + 1 }
+  ])("rejects impossible terrain coverage and cell counts: %j", patch => {
+    const payload = structuredClone(alpha.response);
+    Object.assign(payload.assessment.terrain_statistics, patch);
+    expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow(/footprint cell counts/);
+  });
+
+
+  it("preserves a coherently reported partial footprint and distinguishes measured zero", () => {
+    const payload = structuredClone(alpha.response);
+    const stats = payload.assessment.terrain_statistics;
+    Object.assign(stats, { valid_terrain_cells: 95, missing_terrain_cells: 5, terrain_coverage_fraction: 0.95, max_slope_deg: 0, mean_slope_deg: 0, p50_slope_deg: 0, p95_slope_deg: 0 });
+    payload.assessment.spatial_coverage_fraction = 0.95;
+    const rows = payload.assessment.constraint_evaluations;
+    rows.find(row => row.constraint_id === "C_MIN_TERRAIN_COVERAGE")!.observed_value = 0.95;
+    rows.find(row => row.constraint_id === "C_MAX_SLOPE")!.observed_value = 0;
+    const decoded = decodeG6EvaluationResponse(payload, alpha.request);
+    expect(decoded.assessment.terrain_statistics).toMatchObject({
+      max_slope_deg: 0, valid_terrain_cells: 95, missing_terrain_cells: 5
+    });
+  });
+
 });

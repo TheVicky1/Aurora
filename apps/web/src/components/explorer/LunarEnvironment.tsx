@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import * as THREE from "three";
 import styles from "./workspace.module.css";
 
+import { selectTerrainEvidence } from "@/lib/explorer/terrain-evidence";
 import { useExplorer } from "@/lib/explorer/context";
 import { LANDING_CANDIDATES, TRAVERSE_ROUTES } from "@/lib/explorer/data";
 
@@ -20,15 +21,16 @@ function latLonToSphere(latDeg: number, lonDeg: number, radius = 10): THREE.Vect
   return new THREE.Vector3(x, y, z);
 }
 
-export function LunarEnvironment(): JSX.Element {
+export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: HTMLButtonElement) => void }): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
-  const {
-    state,
-    selectedCandidate,
-    selectCandidate,
-    setViewMode
-  } = useExplorer();
+  const explorer = useExplorer();
+  const { state, selectedCandidate, selectCandidate, setViewMode } = explorer;
+  const evidence = selectTerrainEvidence(explorer);
+  const terrainSource = evidence.source === "benchmark" ? "Benchmark terrain preview"
+    : evidence.source === "synthetic" ? (evidence.result.assessment.terrain_statistics?.valid_terrain_cells
+      ? "Synthetic terrain evidence" : "Synthetic fixture · no valid terrain")
+      : evidence.source === "pending" ? evidence.status : "No candidate selected";
 
   const [mousePos, setMousePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [zoomLevel, setZoomLevel] = useState<number>(100);
@@ -527,17 +529,18 @@ export function LunarEnvironment(): JSX.Element {
         <div className="text-[10px] text-slate-400">BODY: MOON (ME FRAME // R_ref: 1,737.4 km)</div>
       </div>
 
-      {/* Illustrative Procedural Notice when viewing 3D Terrain Cutout */}
-      {state.viewMode === "3d_terrain" && (
-        <div className={styles.terrainNotice} role="note" aria-label="Illustrative terrain notice">
-          <div className="text-xs font-mono font-bold text-amber-300">
-            ⚠️ ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER
-          </div>
-          <div className="text-[10px] font-mono text-slate-300 mt-0.5">
-            Rendered for conceptual orientation. For reference benchmark metrics and assessment data, switch to 2D Projection &amp; Site Inspector.
-          </div>
+      <div className={styles.terrainNotice} role="note" aria-label="Terrain source and view">
+        <div className="text-xs font-mono font-bold text-amber-300">
+          {state.viewMode === "3d_terrain" ? "ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER"
+            : state.viewMode === "2d_map" ? "Illustrative 2D projection" : "Illustrative lunar globe"}
         </div>
-      )}
+        <div className="text-xs">{terrainSource}{evidence.source !== "none" && ` · ${evidence.candidateId}`}</div>
+        {evidence.source !== "none" && (
+          <button type="button" className={styles.terrainLink} onClick={event => onOpenTerrain(event.currentTarget)}>
+            Open Terrain Inspector
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { G6ErrorKind } from "@/lib/explorer/g6-client";
+import { TerrainEvidence } from "./TerrainEvidence";
 import { g6ConstraintRows } from "@/lib/explorer/g6-domain";
 import { useExplorer } from "@/lib/explorer/context";
 import styles from "./workspace.module.css";
@@ -61,7 +62,7 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
   );
 }
 
-export function G6Assessment({ summary = false }: { summary?: boolean }) {
+export function G6Assessment({ summary = false, showTerrain = false }: { summary?: boolean; showTerrain?: boolean }) {
   const { g6, state, requirements: configuration } = useExplorer();
   const { evaluation, request } = g6;
   const computed = evaluation.status === "computed" ? evaluation.result : null;
@@ -111,6 +112,7 @@ export function G6Assessment({ summary = false }: { summary?: boolean }) {
         {result && <strong>{result.outcome.replaceAll("_", " ")}</strong>}
       </div>
       {evaluation.status === "error" && <p role="alert">{errorMessages[evaluation.error]}</p>}
+      {showTerrain && <details><summary>Terrain evidence</summary><TerrainEvidence /></details>}
       {result && computed && provenance && (
         <div className={styles.g6Evidence}>
           <p>{result.explanation_summary}</p>

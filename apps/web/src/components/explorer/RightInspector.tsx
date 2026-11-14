@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { TerrainEvidence } from "./TerrainEvidence";
 import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
 import { useExplorer } from "@/lib/explorer/context";
@@ -15,7 +16,7 @@ import type {
 
 type InspectorTab = "overview" | "approach" | "simulation" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
 
-export function RightInspector() {
+export function RightInspector({ terrainRequest = 0 }: { terrainRequest?: number }) {
   const {
     state,
     isG6Selected,
@@ -27,7 +28,12 @@ export function RightInspector() {
     toggleCompareCandidate
   } = useExplorer();
 
-  const [activeTab, setActiveTab] = useState<InspectorTab>("overview");
+  const [activeTab, setActiveTab] = useState<InspectorTab>(terrainRequest ? "terrain" : "overview");
+  const [seenTerrainRequest, setSeenTerrainRequest] = useState(terrainRequest);
+  if (seenTerrainRequest !== terrainRequest) {
+    setSeenTerrainRequest(terrainRequest);
+    setActiveTab("terrain");
+  }
   const [copyError, setCopyError] = useState<string | null>(null);
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
@@ -132,7 +138,15 @@ export function RightInspector() {
         </button>
       </div>
 
-      {isG6Selected ? <G6Assessment /> : !selectedCandidate ? (
+      {isG6Selected ? (
+        <>
+          <nav className={styles.terrainTabs} aria-label="G6 Inspector views">
+            <button type="button" aria-pressed={activeTab !== "terrain"} onClick={() => setActiveTab("overview")}>Assessment</button>
+            <button type="button" aria-pressed={activeTab === "terrain"} onClick={() => setActiveTab("terrain")}>Terrain</button>
+          </nav>
+          {activeTab === "terrain" ? <TerrainEvidence /> : <G6Assessment />}
+        </>
+      ) : !selectedCandidate ? (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
           <div className="mb-3 h-12 w-12 rounded-full border border-cyan-500/30 bg-cyan-950/30 flex items-center justify-center text-cyan-400 text-xl font-mono">
             ⊙
@@ -912,67 +926,7 @@ export function RightInspector() {
             )}
 
             {/* TERRAIN TAB (G3) */}
-            {activeTab === "terrain" && (
-              <div className="space-y-4">
-                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
-                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
-                    Benchmark Topography (illustrative)
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[10px] text-slate-400">MEAN SLOPE</div>
-                      <div className="text-sm font-bold text-white">
-                        {selectedCandidate.terrainStats.meanSlopeDeg.toFixed(1)}°
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400">MAX SLOPE</div>
-                      <div className="text-sm font-bold text-white">
-                        {selectedCandidate.terrainStats.maxSlopeDeg.toFixed(1)}°
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400">RMS ROUGHNESS</div>
-                      <div className="text-sm font-bold text-white">
-                        {selectedCandidate.terrainStats.rmsRoughnessM.toFixed(2)} m
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400">MEAN ELEVATION</div>
-                      <div className="text-sm font-bold text-white">
-                        {selectedCandidate.terrainStats.elevationMeanM.toLocaleString()} m
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
-                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
-                    Elevation Range & Coverage
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Min Datum:</span>
-                      <span className="text-white font-mono">
-                        {selectedCandidate.terrainStats.elevationMinM} m
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Max Datum:</span>
-                      <span className="text-white font-mono">
-                        {selectedCandidate.terrainStats.elevationMaxM} m
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Valid Spatial Coverage:</span>
-                      <span className="text-emerald-400 font-mono">
-                        {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(1)}%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            {activeTab === "terrain" && <TerrainEvidence />}
 
             {/* ILLUMINATION & PSR TAB (G4 / G5) */}
             {activeTab === "illumination" && (

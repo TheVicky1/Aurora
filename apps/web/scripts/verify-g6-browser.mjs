@@ -54,6 +54,22 @@ try {
   await inspector.getByText("Scientific validity and provenance").click();
   await inspector.getByText("SERVER_OWNED_SYNTHETIC_FIXTURE", { exact: true }).waitFor();
 
+  const source = page.getByRole("note", { name: "Terrain source and view" });
+  for (const [view, label] of [
+    ["Globe", "Illustrative lunar globe"],
+    ["Terrain Cutout", "ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER"],
+    ["2D Projection", "Illustrative 2D projection"]
+  ]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await source.getByText(label, { exact: true }).waitFor();
+    await source.getByText(/Synthetic terrain evidence/).waitFor();
+  }
+  await source.getByRole("button", { name: "Open Terrain Inspector" }).click();
+  const terrain = inspector.getByRole("region", { name: "Candidate terrain evidence" });
+  await terrain.getByText("100 / 0 / 100", { exact: true }).waitFor();
+  await terrain.getByText("Unavailable in this response", { exact: true }).waitFor();
+  await inspector.getByRole("button", { name: "Assessment", exact: true }).click();
+
   await mission.getByRole("button", { name: "CONSTRAINTS", exact: true }).click();
   const edit = (label, value) => mission.getByRole("textbox", { name: label, exact: true }).fill(value);
   const apply = () => mission.getByRole("button", { name: "Apply requirements", exact: true }).click();
@@ -96,6 +112,10 @@ try {
   }
   await page.keyboard.press("Escape");
   await inspector.getByText("INSUFFICIENT DATA", { exact: true }).waitFor();
+  await inspector.getByRole("button", { name: "Terrain", exact: true }).click();
+  await terrain.getByText(/No valid terrain measurements/).waitFor();
+  assert.equal(await terrain.getByText("100 / 0 / 100", { exact: true }).count(), 0);
+  await inspector.getByRole("button", { name: "Assessment", exact: true }).click();
   await page.getByRole("button", { name: /^Compare/ }).click();
   const compare = page.getByRole("dialog");
   await compare.getByText("INSUFFICIENT DATA", { exact: true }).waitFor();

@@ -17,6 +17,7 @@ function ExplorerInner() {
 
   const { state, toggleLeftPanel, toggleRightInspector } = useExplorer();
   const [mobilePanel, setMobilePanel] = useState<"mission" | "inspector" | null>(null);
+  const [terrainRequest, setTerrainRequest] = useState(0);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   const closePanel = () => { setMobilePanel(null); panelTrigger.current?.focus(); };
 
@@ -48,7 +49,12 @@ function ExplorerInner() {
 
       {/* Main 3D WebGL / Canvas Viewport */}
       <main className={styles.viewport} aria-label="Lunar viewport">
-        <LunarEnvironment />
+        <LunarEnvironment onOpenTerrain={trigger => {
+          panelTrigger.current = trigger;
+          if (!state.rightInspectorOpen) toggleRightInspector();
+          setTerrainRequest(current => current + 1);
+          setMobilePanel("inspector");
+        }} />
       </main>
 
       <nav className={styles.panelControls} aria-label="Workspace panels">
@@ -72,7 +78,7 @@ function ExplorerInner() {
       </div>
 
       {/* Right Site Inspector Window */}
-      <div className={styles.inspectorSlot}><RightInspector /></div>
+      <div className={styles.inspectorSlot}><RightInspector terrainRequest={terrainRequest} /></div>
 
       {/* Bottom Telemetry & Epoch Bar */}
       <BottomBar />
