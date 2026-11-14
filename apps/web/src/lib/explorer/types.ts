@@ -65,8 +65,8 @@ export interface MissionConstraints {
   maxRoughnessM: number;
   minIlluminationFraction: number;
   maxContinuousDarknessHours: number;
-  footprintShape: LandingFootprintShape;
-  footprintRadiusM: number;
+  minTerrainCoverageFraction: number;
+  minIlluminationCoverageFraction: number;
 }
 
 export interface TerrainStatistics {

@@ -70,11 +70,12 @@ try {
     check(`${tab} content rendered`, await inspector().getByText(text, { exact: false }).isVisible());
   }
   await button("CONSTRAINTS").click();
-  await mission().getByRole("slider", { name: "Maximum allowable slope", exact: true }).fill("5");
+  await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).fill("5");
+  await mission().getByRole("button", { name: "Apply requirements", exact: true }).click();
   await button("MISSION").click();
   await mission().getByRole("combobox", { name: "Mission category", exact: true }).selectOption({ index: 1 });
   await button("CONSTRAINTS").click();
-  check("category preserves custom constraints", await mission().getByRole("slider", { name: "Maximum allowable slope", exact: true }).inputValue() === "5");
+  check("category preserves custom constraints", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() === "5");
   await button("Overview").click();
   check("Inspector fails tightened constraints", (await inspector().innerText()).includes("UNSUITABLE"));
   await page.getByRole("button", { name: /^Compare/ }).click();
@@ -88,7 +89,7 @@ try {
   await page.getByRole("button", { name: "Step 1: Mission Type" }).click();
   await page.getByRole("button", { name: "Apply selected category’s recommended constraints", exact: true }).click();
   await page.keyboard.press("Escape");
-  check("explicit template applies recommendations", await mission().getByRole("slider", { name: "Maximum allowable slope", exact: true }).inputValue() !== "5");
+  check("explicit template applies recommendations", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() !== "5");
   await button("ROVER").click();
   const rover = mission().getByRole("combobox", { name: "Active rover platform", exact: true });
   await rover.selectOption({ index: 1 }); const roverValue = await rover.inputValue();

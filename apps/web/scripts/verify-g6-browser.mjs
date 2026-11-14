@@ -17,7 +17,7 @@ const alpha = "SYNTHETIC-G6-ALPHA";
 const steep = "SYNTHETIC-G6-STEEP";
 const noData = "SYNTHETIC-G6-NODATA";
 
-async function run(scope, id, slope, outcome) {
+async function run(scope, id, slope, outcome, change) {
   const pending = page.waitForResponse(response =>
     response.url() === new URL("/api/v1/assessments/g6/candidates/evaluate", origin).href &&
     response.request().method() === "POST");
@@ -32,7 +32,14 @@ async function run(scope, id, slope, outcome) {
   const body = await response.json();
   assert.equal(body.scientific_validity, "SYNTHETIC_VERIFICATION_ONLY");
   assert.equal(body.assessment.outcome, outcome);
-  if (outcome !== "SUITABLE") assert.equal(body.assessment.suitability_score, null);
+  if (change) {
+    const [field, threshold, constraint, status] = change;
+    assert.equal(request.requirements[field], threshold);
+    const row = body.assessment.constraint_evaluations.find(item => item.constraint_id === constraint);
+    assert.equal(row.threshold_value, threshold);
+    assert.equal(row.status, status);
+  }
+  if (["UNSUITABLE", "INSUFFICIENT_DATA"].includes(outcome)) assert.equal(body.assessment.suitability_score, null);
   await scope.getByText(outcome.replaceAll("_", " "), { exact: true }).waitFor();
 }
 
@@ -48,15 +55,29 @@ try {
   await inspector.getByText("SERVER_OWNED_SYNTHETIC_FIXTURE", { exact: true }).waitFor();
 
   await mission.getByRole("button", { name: "CONSTRAINTS", exact: true }).click();
-  const slope = mission.getByRole("slider", { name: "Maximum allowable slope" });
-  await slope.focus();
-  await slope.press("Home");
-  assert.equal(await slope.inputValue(), "0.5");
-  await run(inspector, alpha, 0.5, "UNSUITABLE");
-  await inspector.getByText("Suitability score: Withheld", { exact: true }).waitFor();
-
-  for (let step = 0; step < 19; step++) await slope.press("ArrowRight");
-  assert.equal(await slope.inputValue(), "10");
+  const edit = (label, value) => mission.getByRole("textbox", { name: label, exact: true }).fill(value);
+  const apply = () => mission.getByRole("button", { name: "Apply requirements", exact: true }).click();
+  const reset = () => mission.getByRole("button", { name: "Reset requirements", exact: true }).click();
+  await edit("Maximum footprint slope (°)", "0");
+  await apply();
+  assert.equal(await mission.getByRole("textbox", { name: "Maximum footprint slope (°)" }).getAttribute("aria-invalid"), "true");
+  assert(await inspector.getByRole("button", { name: "Run G6 assessment" }).isDisabled());
+  await inspector.getByText("Evaluated G6 requirements").waitFor();
+  await mission.getByRole("button", { name: "Discard edits", exact: true }).click();
+  const cases = [
+    ["Maximum footprint slope (°)", "0.5", 0.5, "UNSUITABLE", "max_slope_deg", 0.5, "C_MAX_SLOPE", "FAILED"],
+    ["Mean roughness threshold (m)", "0.1", 10, "CONDITIONALLY_SUITABLE", "max_roughness_m", 0.1, "C_MAX_ROUGHNESS", "FAILED"],
+    ["Minimum mean illumination (%)", "90", 10, "UNSUITABLE", "min_illumination_fraction", 0.9, "C_MIN_ILLUMINATION", "FAILED"],
+    ["Maximum continuous darkness (h)", "0.5", 10, "UNSUITABLE", "max_continuous_darkness_seconds", 1800, "C_MAX_DARKNESS", "FAILED"],
+    ["Minimum valid terrain coverage (%)", "100", 10, "SUITABLE", "min_terrain_coverage_fraction", 1, "C_MIN_TERRAIN_COVERAGE", "PASSED"],
+    ["Minimum valid temporal illumination coverage (%)", "100", 10, "SUITABLE", "min_illumination_coverage_fraction", 1, "C_MIN_ILLUM_COVERAGE", "PASSED"]
+  ];
+  for (const [label, value, slope, outcome, ...change] of cases) {
+    await edit(label, value);
+    await apply();
+    await run(inspector, alpha, slope, outcome, change);
+    await reset();
+  }
   await picker(mission).selectOption(steep);
   await run(inspector, steep, 10, "UNSUITABLE");
 
@@ -88,7 +109,7 @@ try {
   assert(await inspector.evaluate(panel => panel.scrollWidth <= panel.clientWidth), "Mobile G6 Inspector overflowed");
   await run(inspector, alpha, 10, "SUITABLE");
   assert.deepEqual(errors, []);
-  process.stdout.write("G6 browser workflow passed: 6 FastAPI assessments, threshold change, all fixture outcomes, shared views, keyboard and mobile search.\n");
+  process.stdout.write("G6 browser workflow passed: 11 FastAPI assessments, all six editable thresholds, all fixture outcomes, shared views, keyboard and mobile search.\n");
 } finally {
   await browser.close();
 }

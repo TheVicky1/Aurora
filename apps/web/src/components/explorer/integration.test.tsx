@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { ExplorerProvider, useExplorer } from "@/lib/explorer/context";
 import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION } from "@/lib/explorer/data";
 import { RightInspector } from "./RightInspector";
+import { LeftPanel } from "./LeftPanel";
 import { GuidedModeModal } from "./GuidedModeModal";
 import fixture from "@/lib/explorer/fixtures/synthetic-g6-http.json";
 import { G6CandidatePicker } from "./G6Assessment";
@@ -116,4 +117,36 @@ it("keeps the benchmark and G6 assessment distinct when they share a candidate I
   expect(within(inspector).getByRole("button", { name: "Run G6 assessment" })).toBeTruthy();
   expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe(candidate.request.candidate_id);
   expect(within(inspector).queryByText(/Reference benchmark ·/)).toBeNull();
+});
+
+it("shares drafts, preserves category changes, and scopes requirements reset", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(fixture.capabilities)));
+  render(<ExplorerProvider><LeftPanel onOpenGuidedWizard={() => {}} /><RightInspector />
+    <GuidedModeModal isOpen onClose={() => {}} /></ExplorerProvider>);
+  const mission = screen.getByRole("complementary", { name: "Mission controls" });
+  const guided = screen.getByRole("dialog", { name: "Guided Lunar Mission Planning" });
+  const choose = within(mission).getByRole("combobox", { name: "G6 synthetic verification candidate" });
+  await within(choose).findByRole("option", { name: "SYNTHETIC-G6-ALPHA" });
+  fireEvent.change(choose, { target: { value: "SYNTHETIC-G6-ALPHA" } });
+  fireEvent.click(within(mission).getByRole("button", { name: "CONSTRAINTS" }));
+  const coverage = "Minimum valid terrain coverage (%)";
+  fireEvent.change(within(mission).getByRole("textbox", { name: coverage }), { target: { value: "85" } });
+  fireEvent.click(within(guided).getByRole("button", { name: /^Step 3:/ }));
+  expect(within(guided).getByRole<HTMLInputElement>("textbox", { name: coverage }).value).toBe("85");
+  const run = screen.getByRole<HTMLButtonElement>("button", { name: "Run G6 assessment" });
+  expect(run.disabled).toBe(true);
+  fireEvent.click(within(guided).getByRole("button", { name: "Apply requirements" }));
+  expect(run.disabled).toBe(false);
+  fireEvent.click(within(mission).getByRole("button", { name: "MISSION" }));
+  fireEvent.change(within(mission).getByRole("combobox", { name: "Mission category" }), { target: { value: "science_scout" } });
+  const roughness = "Mean roughness threshold (m)";
+  expect(within(guided).getByRole<HTMLInputElement>("textbox", { name: roughness }).value).toBe("0.35");
+  fireEvent.click(within(mission).getByRole("button", { name: /Apply selected category/ }));
+  expect(within(guided).getByRole<HTMLInputElement>("textbox", { name: roughness }).value).toBe("1.5");
+  expect(within(guided).getByRole<HTMLInputElement>("textbox", { name: coverage }).value).toBe("85");
+  fireEvent.click(within(guided).getByRole("button", { name: "Reset requirements" }));
+  expect(within(guided).getByRole<HTMLInputElement>("textbox", { name: coverage }).value).toBe("90");
+  expect(within(mission).getByRole<HTMLSelectElement>("combobox", { name: "Mission category" }).value).toBe("science_scout");
+  expect((choose as HTMLSelectElement).value).toBe("SYNTHETIC-G6-ALPHA");
+  expect(vi.mocked(fetch).mock.calls.every(([path]) => String(path).endsWith("/capabilities"))).toBe(true);
 });

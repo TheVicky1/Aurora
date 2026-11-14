@@ -113,8 +113,8 @@ export const DEFAULT_CONSTRAINTS: MissionConstraints = {
   maxRoughnessM: 0.35,
   minIlluminationFraction: 0.7,
   maxContinuousDarknessHours: 36.0,
-  footprintShape: "circular",
-  footprintRadiusM: 250.0
+  minTerrainCoverageFraction: 0.9,
+  minIlluminationCoverageFraction: 0.9
 };
 
 export const ROVER_PROFILES: RoverProfileConfig[] = [
@@ -850,7 +850,7 @@ export interface MissionTypePreset {
   id: MissionType;
   label: string;
   description: string;
-  recommendedConstraints: MissionConstraints;
+  recommendedConstraints: Omit<MissionConstraints, "minTerrainCoverageFraction" | "minIlluminationCoverageFraction">;
 }
 
 export const MISSION_TYPE_PRESETS: MissionTypePreset[] = [
@@ -862,9 +862,7 @@ export const MISSION_TYPE_PRESETS: MissionTypePreset[] = [
       maxSlopeDeg: 12.0,
       maxRoughnessM: 0.8,
       minIlluminationFraction: 0.65,
-      maxContinuousDarknessHours: 48,
-      footprintShape: "circular",
-      footprintRadiusM: 100
+      maxContinuousDarknessHours: 48
     }
   },
   {
@@ -875,9 +873,7 @@ export const MISSION_TYPE_PRESETS: MissionTypePreset[] = [
       maxSlopeDeg: 15.0,
       maxRoughnessM: 1.0,
       minIlluminationFraction: 0.4,
-      maxContinuousDarknessHours: 72,
-      footprintShape: "circular",
-      footprintRadiusM: 80
+      maxContinuousDarknessHours: 72
     }
   },
   {
@@ -888,9 +884,7 @@ export const MISSION_TYPE_PRESETS: MissionTypePreset[] = [
       maxSlopeDeg: 10.0,
       maxRoughnessM: 0.6,
       minIlluminationFraction: 0.8,
-      maxContinuousDarknessHours: 36,
-      footprintShape: "rectangular",
-      footprintRadiusM: 150
+      maxContinuousDarknessHours: 36
     }
   },
   {
@@ -901,9 +895,7 @@ export const MISSION_TYPE_PRESETS: MissionTypePreset[] = [
       maxSlopeDeg: 20.0,
       maxRoughnessM: 1.5,
       minIlluminationFraction: 0.3,
-      maxContinuousDarknessHours: 120,
-      footprintShape: "circular",
-      footprintRadiusM: 50
+      maxContinuousDarknessHours: 120
     }
   }
 ];

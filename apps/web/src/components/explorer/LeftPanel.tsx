@@ -1,5 +1,6 @@
 "use client";
 
+import { MissionRequirements, MissionTemplate } from "./MissionRequirements";
 import { G6CandidatePicker } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
@@ -20,9 +21,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
     activeRegion,
     selectRegion,
     setMissionType,
-    updateConstraints,
     selectRoverProfile,
-    toggleLayer,
     toggleLeftPanel,
     setMode
   } = useExplorer();
@@ -148,7 +147,6 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
 
       {/* Tab Contents Scrollable Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-mono text-slate-300 custom-scrollbar">
-        <p className="text-xs">Benchmark preview. Rover/footprint preferences do not recompute metrics.</p>
         {/* TAB 1: MISSION CONFIGURATION */}
         {activeTab === "mission" && (
           <div className="space-y-4">
@@ -186,6 +184,8 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
                 ))}
               </select>
             </div>
+
+            <MissionTemplate />
 
             {/* Region Details Box */}
             <div className="p-3 rounded-lg bg-slate-900/90 border border-cyan-950 space-y-2">
@@ -228,117 +228,14 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
           </div>
         )}
 
-        {/* TAB 2: LANDING CONSTRAINTS (G6) */}
-        {activeTab === "constraints" && (
-          <div className="space-y-4">
-            <div className="text-[11px] text-slate-400 uppercase tracking-wider">
-              Mission requirements
-            </div>
-
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span>Max Allowable Slope:</span>
-                <span className="text-cyan-400 font-bold">{state.constraints.maxSlopeDeg}°</span>
-              </div>
-              <input
-                aria-label="Maximum allowable slope"
-                type="range"
-                min="0.5"
-                max="25"
-                step="0.5"
-                value={state.constraints.maxSlopeDeg}
-                onChange={(e) => updateConstraints({ maxSlopeDeg: parseFloat(e.target.value) })}
-                className="w-full accent-cyan-400 cursor-pointer"
-              />
-              <span className="text-[10px] text-slate-500">Slopes exceeding threshold force UNSUITABLE</span>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span>Max RMS Roughness:</span>
-                <span className="text-cyan-400 font-bold">{state.constraints.maxRoughnessM}m</span>
-              </div>
-              <input
-                aria-label="Maximum RMS roughness"
-                type="range"
-                min="0.1"
-                max="0.6"
-                step="0.05"
-                value={state.constraints.maxRoughnessM}
-                onChange={(e) => updateConstraints({ maxRoughnessM: parseFloat(e.target.value) })}
-                className="w-full accent-cyan-400 cursor-pointer"
-              />
-              <span className="text-[10px] text-slate-500">Lander gear boulder clearance envelope</span>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span>Min Illumination Fraction:</span>
-                <span className="text-cyan-400 font-bold">
-                  {Math.round(state.constraints.minIlluminationFraction * 100)}%
-                </span>
-              </div>
-              <input
-                aria-label="Minimum illumination fraction"
-                type="range"
-                min="0.4"
-                max="0.95"
-                step="0.05"
-                value={state.constraints.minIlluminationFraction}
-                onChange={(e) => updateConstraints({ minIlluminationFraction: parseFloat(e.target.value) })}
-                className="w-full accent-cyan-400 cursor-pointer"
-              />
-              <span className="text-[10px] text-slate-500">Minimum continuous sunlight window</span>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span>Max Darkness Horizon:</span>
-                <span className="text-cyan-400 font-bold">
-                  {state.constraints.maxContinuousDarknessHours}h
-                </span>
-              </div>
-              <input
-                aria-label="Maximum darkness horizon"
-                type="range"
-                min="12"
-                max="72"
-                step="2"
-                value={state.constraints.maxContinuousDarknessHours}
-                onChange={(e) =>
-                  updateConstraints({ maxContinuousDarknessHours: parseFloat(e.target.value) })
-                }
-                className="w-full accent-cyan-400 cursor-pointer"
-              />
-              <span className="text-[10px] text-slate-500">Survival battery bridge duration</span>
-            </div>
-
-            <div className="pt-2 border-t border-slate-800">
-              <label className="block text-slate-400 uppercase tracking-wider text-[11px] mb-1.5">
-                Footprint Radius: {state.constraints.footprintRadiusM}m
-              </label>
-              <input
-                aria-label="Footprint radius"
-                type="range"
-                min="100"
-                max="1000"
-                step="50"
-                value={state.constraints.footprintRadiusM}
-                onChange={(e) =>
-                  updateConstraints({ footprintRadiusM: parseFloat(e.target.value) })
-                }
-                className="w-full accent-cyan-400 cursor-pointer"
-              />
-            </div>
-          </div>
-        )}
+        {activeTab === "constraints" && <MissionRequirements />}
 
         {/* TAB 3: ROVER CONFIGURATION (G7) */}
         {activeTab === "rover" && (
           <div className="space-y-4">
             <div>
               <label className="block text-slate-400 uppercase tracking-wider text-[11px] mb-1.5">
-                Active Rover Platform
+                Rover profile preview
               </label>
               <select
                 aria-label="Active rover platform"
@@ -396,13 +293,12 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
         {activeTab === "layers" && (
           <div className="space-y-2.5">
             <div className="text-[11px] text-slate-400 uppercase tracking-wider mb-2">
-              Layer preferences · no live scientific overlays
+              Scientific overlays unavailable
             </div>
 
-            <p>Preferences only. Scientific overlays are not rendered by this interim visualizer.</p>
+            <p>The current lunar visualizer has no scientific overlay support.</p>
             {(Object.keys(LAYER_METADATA_CATALOG) as ScientificLayerId[]).map((layerId) => {
               const meta = LAYER_METADATA_CATALOG[layerId];
-              const isActive = state.activeLayers[layerId];
 
               return (
                 <div
@@ -419,22 +315,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
                     <div className="text-[10px] text-slate-500 truncate">{meta.description}</div>
                   </div>
 
-                  {/* Toggle Switch (Matching Video Reference) */}
-                  <button
-                    onClick={() => toggleLayer(layerId)}
-                    className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors ${
-                      isActive ? "bg-cyan-500" : "bg-slate-700"
-                    }`}
-                    title={`Prefer ${meta.name}`}
-                    aria-label={`${meta.name} preference`}
-                    aria-pressed={isActive}
-                  >
-                    <div
-                      className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                        isActive ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    />
-                  </button>
+                  <span className="text-slate-400">Unavailable</span>
                 </div>
               );
             })}

@@ -120,7 +120,7 @@ describe("Gate G8: Lunar Mission Explorer Data Integrity & Contracts", () => {
 
   it("verifies mission type presets provide valid default constraints", () => {
     expect(DEFAULT_CONSTRAINTS.maxSlopeDeg).toBeGreaterThan(0);
-    expect(DEFAULT_CONSTRAINTS.footprintRadiusM).toBeGreaterThan(0);
+    expect(DEFAULT_CONSTRAINTS.minTerrainCoverageFraction).toBe(0.9);
     expect(MISSION_TYPE_PRESETS.length).toBe(4);
     for (const preset of MISSION_TYPE_PRESETS) {
       expect(preset.id).toBeTruthy();

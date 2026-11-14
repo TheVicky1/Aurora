@@ -1,5 +1,6 @@
 "use client";
 
+import { MissionRequirements, MissionTemplate } from "./MissionRequirements";
 import { G6Assessment, G6CandidatePicker } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
@@ -25,7 +26,6 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
     setMode,
     setMissionType,
     selectRegion,
-    updateConstraints,
     selectCandidate,
     selectRoverProfile
   } = useExplorer();
@@ -159,11 +159,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                   </button>
                 ))}
               </div>
-              <p>Category selection preserves your constraints. Recommended values are optional templates.</p>
-              <button type="button" onClick={() => {
-                const preset = MISSION_TYPE_PRESETS.find(p => p.id === state.missionType);
-                if (preset) updateConstraints(preset.recommendedConstraints);
-              }}>Apply selected category’s recommended constraints</button>
+              <MissionTemplate />
             </div>
           )}
 
@@ -219,101 +215,10 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
             </div>
           )}
 
-          {/* STEP 3: Hard Constraints */}
           {step === 3 && (
             <div className="space-y-4">
-              <div>
-                <h3 className="text-base font-bold text-white">
-                  Step 3: Define Engineering Hard Constraints
-                </h3>
-                <p className="mt-1 font-sans text-xs text-slate-400">
-                  Aurora enforces a strict two-stage constraint model. Candidates violating any hard constraint fail Stage 1 immediately, and their suitability score is withheld.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="border border-slate-800 rounded-xl p-4 bg-slate-900/40">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-white">Max Allowable Slope</span>
-                    <span className="text-xs font-bold text-cyan-400">{state.constraints.maxSlopeDeg}°</span>
-                  </div>
-                  <input
-                    aria-label="Guided maximum slope"
-                    type="range"
-                    min="5"
-                    max="30"
-                    step="1"
-                    value={state.constraints.maxSlopeDeg}
-                    onChange={(e) => updateConstraints({ maxSlopeDeg: Number(e.target.value) })}
-                    className="w-full accent-cyan-400"
-                  />
-                  <span className="text-[10px] text-slate-500 font-sans">
-                    Lander stability tipping threshold
-                  </span>
-                </div>
-
-                <div className="border border-slate-800 rounded-xl p-4 bg-slate-900/40">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-white">Max RMS Roughness</span>
-                    <span className="text-xs font-bold text-cyan-400">{state.constraints.maxRoughnessM} m</span>
-                  </div>
-                  <input
-                    aria-label="Guided maximum roughness"
-                    type="range"
-                    min="0.2"
-                    max="2.5"
-                    step="0.1"
-                    value={state.constraints.maxRoughnessM}
-                    onChange={(e) => updateConstraints({ maxRoughnessM: Number(e.target.value) })}
-                    className="w-full accent-cyan-400"
-                  />
-                  <span className="text-[10px] text-slate-500 font-sans">
-                    Boulder hazard and leg displacement clearance
-                  </span>
-                </div>
-
-                <div className="border border-slate-800 rounded-xl p-4 bg-slate-900/40">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-white">Min Solar Fraction</span>
-                    <span className="text-xs font-bold text-cyan-400">
-                      {(state.constraints.minIlluminationFraction * 100).toFixed(0)}%
-                    </span>
-                  </div>
-                  <input
-                    aria-label="Guided minimum illumination"
-                    type="range"
-                    min="0.1"
-                    max="0.9"
-                    step="0.05"
-                    value={state.constraints.minIlluminationFraction}
-                    onChange={(e) => updateConstraints({ minIlluminationFraction: Number(e.target.value) })}
-                    className="w-full accent-cyan-400"
-                  />
-                  <span className="text-[10px] text-slate-500 font-sans">
-                    Minimum solar power availability threshold
-                  </span>
-                </div>
-
-                <div className="border border-slate-800 rounded-xl p-4 bg-slate-900/40">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-white">Max Continuous Darkness</span>
-                    <span className="text-xs font-bold text-cyan-400">{state.constraints.maxContinuousDarknessHours}h</span>
-                  </div>
-                  <input
-                    aria-label="Guided maximum darkness"
-                    type="range"
-                    min="12"
-                    max="150"
-                    step="6"
-                    value={state.constraints.maxContinuousDarknessHours}
-                    onChange={(e) => updateConstraints({ maxContinuousDarknessHours: Number(e.target.value) })}
-                    className="w-full accent-cyan-400"
-                  />
-                  <span className="text-[10px] text-slate-500 font-sans">
-                    Battery survival during occultation periods
-                  </span>
-                </div>
-              </div>
+              <h3 className="text-base font-bold text-white">Step 3: Mission requirements</h3>
+              <MissionRequirements />
             </div>
           )}
 
