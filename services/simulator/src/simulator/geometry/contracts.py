@@ -186,6 +186,55 @@ class SubsolarPointResult(StrictGeometryModel):
     provenance: ScientificProvenance
 
 
+class EarthPositionResult(StrictGeometryModel):
+    """Earth position vector and distance relative to the Moon."""
+
+    epoch_utc: str
+    ephemeris_time_et: float
+    reference_frame: str
+    position_km: tuple[float, float, float]
+    distance_km: float
+    direction_unit_vector: tuple[float, float, float]
+    light_time_seconds: float
+    provenance: ScientificProvenance
+
+
+class SubearthPointResult(StrictGeometryModel):
+    """Sub-Earth point on lunar reference surface reflecting optical and physical libration."""
+
+    epoch_utc: str
+    ephemeris_time_et: float
+    reference_frame: str
+    latitude_deg: float
+    longitude_deg: float
+    subearth_distance_km: float
+    subearth_vector_km: tuple[float, float, float]
+    provenance: ScientificProvenance
+
+
+class EarthGeometryResult(StrictGeometryModel):
+    """Local Earth elevation, azimuth, and zenith at an individual lunar location (DTE link)."""
+
+    latitude_deg: float
+    longitude_deg: float
+    elevation_datum_m: float
+    epoch_utc: str
+    ephemeris_time_et: float
+    reference_frame: str
+    earth_elevation_deg: float  # Angle relative to reference-body horizon (-90 to +90)
+    earth_azimuth_deg: float | None  # Clockwise from North, None if zenith/nadir
+    azimuth_defined: bool = True
+    earth_zenith_deg: float  # 90.0 - earth_elevation_deg (0 to 180)
+    earth_direction_local: tuple[float, float, float]  # Topocentric (East, North, Up) unit vector
+    earth_direction_moon_me: tuple[float, float, float]  # Unit vector in MOON_ME Cartesian frame
+    reference_body_normal: tuple[float, float, float]  # Outward normal of reference body in MOON_ME
+    is_above_reference_horizon: bool  # True if earth_elevation_deg > 0.0 (Direct LOS to Earth)
+    subearth_latitude_deg: float  # Sub-Earth latitude (lunar libration in latitude)
+    subearth_longitude_deg: float  # Sub-Earth longitude (lunar libration in longitude)
+    earth_distance_km: float
+    provenance: ScientificProvenance
+
+
 class SolarGeometryResult(StrictGeometryModel):
     """Local solar elevation, azimuth, and zenith at an individual lunar location."""
 

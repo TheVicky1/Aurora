@@ -131,6 +131,27 @@ class SpiceClient:
                     f"subslr(target={target}, fixref={fixref}, et={et}) failed: {err}"
                 ) from err
 
+    def subpnt(
+        self,
+        method: str,
+        target: str,
+        et: float,
+        fixref: str,
+        abcorr: str,
+        obs: str,
+    ) -> tuple[tuple[float, float, float], float, tuple[float, float, float]]:
+        """Compute sub-observer point coordinates on the target body."""
+        with self._lock:
+            try:
+                sub_pt, trgepc, srfvec = spiceypy.subpnt(method, target, et, fixref, abcorr, obs)
+                pt = (float(sub_pt[0]), float(sub_pt[1]), float(sub_pt[2]))
+                vec = (float(srfvec[0]), float(srfvec[1]), float(srfvec[2]))
+                return pt, float(trgepc), vec
+            except Exception as err:
+                raise SpiceExecutionError(
+                    f"subpnt(target={target}, obs={obs}, fixref={fixref}, et={et}) failed: {err}"
+                ) from err
+
     def reclat(self, rect: tuple[float, float, float]) -> tuple[float, float, float]:
         """Convert rectangular Cartesian coordinates to latitudinal (radius, lon_rad, lat_rad)."""
         with self._lock:
