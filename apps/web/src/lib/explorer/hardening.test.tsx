@@ -48,6 +48,7 @@ it("formats hemispheres once and rejects missing route attribution", () => {
   const route = {...TRAVERSE_ROUTES[0], candidateId:id, provenance:{candidateId:id}};
   expect(routeForCandidate([route],id)).toBe(route);
   expect(routeForCandidate([route],other)).toBeNull();
+  expect(routeForCandidate([route, { ...route, routeId: "another" }], id)).toBeNull();
   expect(routeForCandidate([{...route,provenance:{candidateId:other}}],id)).toBeNull();
 });
 it("shares evaluated candidate records and preserves constraints on category changes", () => {

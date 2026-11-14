@@ -35,12 +35,13 @@ describe("Gate G8: Explorer API Endpoints", () => {
     expect(data.crs.name).toBe("IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC");
   });
 
-  it("does not derive G5 or G6 readiness or disclose upstream details from general flags", async () => {
+  it("does not derive G5, G6, or G7 readiness or disclose upstream details from general flags", async () => {
     const fetcher = vi.spyOn(globalThis, "fetch");
     try {
       fetcher.mockResolvedValueOnce(Response.json({ spice_ephemeris: true, terrain_horizon: true, reason: "private origin" }));
       const active = await (await getStatus()).json();
       expect(active.gates.G5_illumination).toMatchObject({ status: "BENCHMARK_ONLY", live_horizon_ready: false });
+      expect(active.gates.G7_surface_mobility).toMatchObject({ status: "BENCHMARK_ONLY", live_python_engine_ready: false });
       expect(active.gates.G6_landing_assessment).toMatchObject({
         status: "BENCHMARK_ONLY",
         capabilities_path: "/api/v1/assessments/g6/capabilities"

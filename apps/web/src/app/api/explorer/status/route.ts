@@ -63,12 +63,6 @@ export async function GET() {
           frame: "MOON_PA_DE421",
           live_connected: true
         },
-        G7_surface_mobility: {
-          status: "ACTIVE",
-          rover_physics: "DISSIPATIVE_BRAKING",
-          pathfinding: "ASTAR_8DIR",
-          live_connected: true
-        },
         G8_mission_explorer: {
           status: "ACTIVE",
           views: ["3d_globe", "3d_terrain", "2d_map"],
@@ -104,13 +98,6 @@ export async function GET() {
           kernel_set: "DE421",
           frame: "MOON_PA_DE421",
           live_spice_ready: false
-        },
-        G7_surface_mobility: {
-          status: "BENCHMARK_ONLY",
-          operational_source: "PRESET_BENCHMARK_ROUTES",
-          rover_physics: "DISSIPATIVE_BRAKING",
-          pathfinding: "ASTAR_8DIR",
-          live_python_engine_ready: false
         },
         G8_mission_explorer: {
           status: "ACTIVE_BENCHMARK_EXPLORER",
@@ -153,6 +140,11 @@ export async function GET() {
         status: "BENCHMARK_ONLY",
         operational_source: "STATIC_HORIZON_BENCHMARK",
         live_horizon_ready: false
+      },
+      G7_surface_mobility: {
+        status: "BENCHMARK_ONLY",
+        operational_source: "PRESET_BENCHMARK_ROUTES",
+        live_python_engine_ready: false
       },
       G6_landing_assessment: {
         status: "BENCHMARK_ONLY",

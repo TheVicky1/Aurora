@@ -111,10 +111,22 @@ try {
   await page.keyboard.press("Escape");
   check("explicit template applies recommendations", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() !== "5");
   await button("ROVER").click();
-  const rover = mission().getByRole("combobox", { name: "Active rover platform", exact: true });
+  const rover = mission().getByRole("combobox", { name: "Rover profile preview", exact: true });
   await rover.selectOption({ index: 1 }); const roverValue = await rover.inputValue();
   await page.getByTitle("Collapse Panel").click(); await button("Open mission controls").click();
   check("rover survives panel collapse", await rover.inputValue() === roverValue);
+  check("rover preview exposes no G7 execution", await mission().getByText("Profile preview only. G7 route planning is unavailable.", { exact: true }).isVisible());
+  const terrainSource = page.getByRole("note", { name: "Terrain source and view" });
+  for (const mode of ["Globe", "Terrain Cutout", "2D Projection"]) {
+    await button(mode).click();
+    check(`${mode} states that route geometry is unavailable`, await terrainSource.getByText("Rover route geometry unavailable", { exact: true }).isVisible());
+  }
+  await button("Guided workflow").click();
+  const mobilityDialog = page.getByRole("dialog", { name: "Guided Lunar Mission Planning" });
+  await mobilityDialog.getByRole("button", { name: /^Step 5:/ }).click();
+  check("Guided Mode shares route availability", await mobilityDialog.getByText(/Route unavailable: no explicit candidate association/).isVisible());
+  await page.keyboard.press("Escape");
+  check("rover and viewport previews send no scientific POST", scientificPosts.length === 0);
   for (let index = 0; index < 30; index++) await button(["Globe", "Terrain Cutout", "2D Projection"][index % 3]).click();
   check("same canvas after mode and state transitions", await canvas.evaluate(element => element === document.querySelector("canvas")));
   await button("Globe").click();
@@ -165,11 +177,11 @@ try {
     }
     if (width <= 1100) {
       await button("Mission controls").click(); await button("ROVER").click();
-      await mission().getByRole("combobox", { name: "Active rover platform", exact: true }).selectOption({ index: 1 });
-      const mobileRover = await mission().getByRole("combobox", { name: "Active rover platform", exact: true }).inputValue();
+      await mission().getByRole("combobox", { name: "Rover profile preview", exact: true }).selectOption({ index: 1 });
+      const mobileRover = await mission().getByRole("combobox", { name: "Rover profile preview", exact: true }).inputValue();
       await page.screenshot({ path: path.join(output, `${width}x${height}-mission.png`) });
       await page.getByRole("button", { name: /Return to Moon/ }).click(); await button("Mission controls").click();
-      check(`${width} mobile panel retains rover`, await mission().getByRole("combobox", { name: "Active rover platform", exact: true }).inputValue() === mobileRover);
+      check(`${width} mobile panel retains rover`, await mission().getByRole("combobox", { name: "Rover profile preview", exact: true }).inputValue() === mobileRover);
       await page.keyboard.press("Escape");
       check(`${width} Escape restores panel-trigger focus`, await button("Mission controls").evaluate(element => element === document.activeElement));
       await button("Site Inspector").click();

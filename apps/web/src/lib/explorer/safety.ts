@@ -20,8 +20,10 @@ export function formatCoordinate(value: number, latitude: boolean): string {
 }
 
 export function routeForCandidate(routes: TraverseRouteData[], candidateId: string | null) {
-  return routes.find(route => candidateId !== null && route.candidateId === candidateId &&
-    route.provenance?.candidateId === candidateId) ?? null;
+  if (candidateId === null) return null;
+  const owned = routes.filter(route => route.candidateId === candidateId &&
+    route.provenance?.candidateId === candidateId);
+  return owned.length === 1 ? owned[0] : null;
 }
 
 // A benchmark response must match the approved preset semantically, including

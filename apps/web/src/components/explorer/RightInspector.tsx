@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { VisibilityAvailability } from "./VisibilityAvailability";
+import { MobilityAvailability } from "./MobilityAvailability";
 import { TerrainEvidence } from "./TerrainEvidence";
 import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
 import { useExplorer } from "@/lib/explorer/context";
-import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION, TRAVERSE_ROUTES } from "@/lib/explorer/data";
-import { routeForCandidate } from "@/lib/explorer/safety";
+import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION } from "@/lib/explorer/data";
 import { useCandidateBenchmark } from "@/lib/explorer/useCandidateBenchmark";
 import type {
   CandidateAssessmentOutcome,
@@ -38,7 +38,6 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
   const [copyError, setCopyError] = useState<string | null>(null);
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
-  const associatedRoute = routeForCandidate(TRAVERSE_ROUTES, selectedCandidate?.id ?? null);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [isSimConfigOpen, setIsSimConfigOpen] = useState(false);
   const identity = "REFERENCE_BENCHMARK_PRESET";
@@ -142,13 +141,14 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
       {isG6Selected ? (
         <>
           <nav className={styles.terrainTabs} aria-label="G6 Inspector views">
-            <button type="button" aria-pressed={activeTab !== "terrain" && activeTab !== "illumination"} onClick={() => setActiveTab("overview")}>Assessment</button>
+            <button type="button" aria-pressed={activeTab !== "terrain" && activeTab !== "illumination" && activeTab !== "mobility"} onClick={() => setActiveTab("overview")}>Assessment</button>
             <button type="button" aria-pressed={activeTab === "terrain"} onClick={() => setActiveTab("terrain")}>Terrain</button>
             <button type="button" aria-pressed={activeTab === "illumination"} onClick={() => setActiveTab("illumination")}>Visibility</button>
+            <button type="button" aria-pressed={activeTab === "mobility"} onClick={() => setActiveTab("mobility")}>Traverse</button>
           </nav>
-          {activeTab === "terrain" ? <TerrainEvidence /> : activeTab === "illumination" ? <VisibilityAvailability /> : <G6Assessment />}
+          {activeTab === "terrain" ? <TerrainEvidence /> : activeTab === "illumination" ? <VisibilityAvailability /> : activeTab === "mobility" ? <MobilityAvailability /> : <G6Assessment />}
         </>
-      ) : !selectedCandidate && activeTab === "illumination" ? <VisibilityAvailability /> : !selectedCandidate ? (
+      ) : !selectedCandidate && activeTab === "mobility" ? <MobilityAvailability /> : !selectedCandidate && activeTab === "illumination" ? <VisibilityAvailability /> : !selectedCandidate ? (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
           <div className="mb-3 h-12 w-12 rounded-full border border-cyan-500/30 bg-cyan-950/30 flex items-center justify-center text-cyan-400 text-xl font-mono">
             ⊙
@@ -994,74 +994,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
               </div>
             )}
 
-            {/* MOBILITY TAB (G7) */}
-            {activeTab === "mobility" && !associatedRoute && <p role="status">Route unavailable: no explicit candidate association in the benchmark route records. Rover settings do not recompute route metrics.</p>}
-            {activeTab === "mobility" && associatedRoute && (
-              <div className="space-y-4">
-                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
-                      Regional Traverse Route
-                    </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
-                      {associatedRoute.feasibilityStatus}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-sans text-slate-300 mb-3">
-                    {associatedRoute.name} (Algorithm: {associatedRoute.algorithm})
-                  </p>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[10px] text-slate-400">TOTAL DISTANCE</div>
-                      <div className="text-sm font-bold text-white">
-                        {associatedRoute.totalDistanceM.toLocaleString()} m
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400">DURATION</div>
-                      <div className="text-sm font-bold text-white">
-                        {(associatedRoute.totalDurationSec / 3600).toFixed(1)} hrs
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400">TOTAL ENERGY</div>
-                      <div className="text-sm font-bold text-white">
-                        {associatedRoute.totalEnergyConsumedWh.toFixed(1)} Wh
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400">MIN BATTERY SOC</div>
-                      <div className="text-sm font-bold text-emerald-400">
-                        {(associatedRoute.minSocReached * 100).toFixed(1)}%
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
-                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
-                    Waypoints ({associatedRoute.waypoints.length})
-                  </div>
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {associatedRoute.waypoints.map((wp) => (
-                      <div
-                        key={wp.waypointId}
-                        className="flex items-center justify-between p-1.5 rounded bg-slate-950/60 border border-slate-800"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
-                          <span className="font-semibold text-slate-200">{wp.label}</span>
-                        </div>
-                        <span className="text-[10px] text-slate-400 font-mono">
-                          Elev: {wp.elevationM} m
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+            {activeTab === "mobility" && <MobilityAvailability />}
 
             {/* SCORING BREAKDOWN TAB (G6) */}
             {activeTab === "scoring" && (
