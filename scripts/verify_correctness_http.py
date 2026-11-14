@@ -4,9 +4,11 @@ Run web on 127.0.0.1:3100 and simulator on 127.0.0.1:8100. The simulator
 must have no approved kernel runtime for the expected fail-closed 503 check.
 """
 
+import argparse
 import json
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,8 +27,17 @@ def request(origin, path, body=None):
 
 
 def main():
-    web = "http://127.0.0.1:3100"
-    backend = "http://127.0.0.1:8100"
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--web", default="http://127.0.0.1:3100")
+    cli.add_argument("--backend", default="http://127.0.0.1:8100")
+    args = cli.parse_args()
+    web, backend = args.web, args.backend
+    for origin in (web, backend):
+        url = urlsplit(origin)
+        if (url.scheme != "http" or url.hostname != "127.0.0.1" or url.username
+                or url.password or url.path or url.query or url.fragment or not url.port):
+            cli.error("Use a loopback HTTP origin with an explicit port.")
+
     fixture = json.loads(
         (
             ROOT / "apps/web/src/lib/explorer/fixtures/synthetic-m4-request.json"
@@ -87,6 +98,8 @@ def main():
         "/api/v1/missions/analyze",
         "/api/v1/simulation/scenarios/simulate",
         "/api/v1/assessments/g7/plan",
+        "/api/v1/mobility/plan",
+        "/api/v1/mobility/evaluate-route",
     ):
         assert request(web, internal, {})[0] == 404
     assert request(web, "/api/v1/health")[0] == 200
@@ -100,8 +113,15 @@ def main():
     planner = json.loads((ROOT / "packages/shared-contracts/fixtures/simulation-request.valid.json").read_text())
     status, response = request(web, "/api/v1/simulations", planner)
     assert status == 503 and response["detail"]["code"] == "capability_unavailable"
+    assert request(backend, "/api/v1/mobility/capabilities")[0] == 200
+    assert request(web, "/api/v1/mobility/capabilities")[0] == 404
+    status, catalog = request(web, "/api/explorer/mobility")
+    assert status == 200 and catalog["capability_status"] == "BENCHMARK_ONLY"
+    assert "simulator_capabilities" not in catalog
+    status, denial = request(web, "/api/explorer/mobility", {})
+    assert status == 503 and denial["error"] == "CAPABILITY_UNAVAILABLE"
     print(
-        "PASS: 20 real local HTTP checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
+        "PASS: 26 real local HTTP checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
     )
 
 
