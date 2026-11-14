@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJson } from "@/lib/bounded-json";
+import { simulatorOrigin } from "@/lib/simulator-origin";
 
 interface SimulatorRuntimeStatus {
   connected: boolean;
@@ -8,16 +10,16 @@ interface SimulatorRuntimeStatus {
 }
 
 export async function checkSimulatorRuntime(): Promise<SimulatorRuntimeStatus> {
-  const origin = process.env.SIMULATOR_INTERNAL_ORIGIN ?? "http://127.0.0.1:8000";
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 800);
     try {
-      const res = await fetch(`${origin}/api/v1/capabilities`, {
-        signal: controller.signal,
+      const res = await fetch(`${simulatorOrigin()}/api/v1/capabilities`, {
+        signal: controller.signal, redirect: "error", cache: "no-store",
         headers: { Accept: "application/json" }
       });
       if (!res.ok) {
+        void res.body?.cancel().catch(() => {});
         return {
           connected: false,
           spiceEphemeris: false,
@@ -25,7 +27,10 @@ export async function checkSimulatorRuntime(): Promise<SimulatorRuntimeStatus> {
           reason: `Simulator responded with HTTP ${res.status}`
         };
       }
-      const data = await res.json();
+      const data = await readBoundedJson(res, 16 * 1024, controller.signal);
+      if (!data || typeof data !== "object" || !("spice_ephemeris" in data) ||
+          !("terrain_horizon" in data) || typeof data.spice_ephemeris !== "boolean" ||
+          typeof data.terrain_horizon !== "boolean") throw new Error("Invalid capabilities");
       return {
         connected: true,
         spiceEphemeris: data?.spice_ephemeris === true,
@@ -47,56 +52,15 @@ export async function checkSimulatorRuntime(): Promise<SimulatorRuntimeStatus> {
 
 export async function GET() {
   const runtime = await checkSimulatorRuntime();
-  const liveActive = runtime.connected && runtime.spiceEphemeris && runtime.terrainHorizon;
-
-  const gates = liveActive
-    ? {
-        G3_terrain: {
-          status: "ACTIVE",
-          dataset: "LOLA_20M",
-          resolutionM: 20,
-          live_connected: true
-        },
-        G4_spice_geometry: {
-          status: "ACTIVE",
-          kernel_set: "DE421",
-          frame: "MOON_PA_DE421",
-          live_connected: true
-        },
-        G8_mission_explorer: {
-          status: "ACTIVE",
-          views: ["3d_globe", "3d_terrain", "2d_map"],
-          live_simulation_ready: true
-        },
-        M4_mission_design: {
-          status: "ACTIVE",
-          corridor_analysis: true,
-          spacecraft_visibility: true,
-          communication_los: true,
-          operational_windows: true,
-          live_connected: true
-        },
-        M5_mission_simulation: {
-          status: "ACTIVE",
-          scenario_simulation: true,
-          multi_scenario_comparison: true,
-          sensitivity_analysis: true,
-          live_connected: true
-        }
-      }
-    : {
+  const gates = {
         G3_terrain: {
           status: "BENCHMARK_ONLY",
           operational_source: "STATIC_DEM_PRESET",
-          dataset: "LOLA_20M",
-          resolutionM: 20,
           live_simulator_ready: false
         },
         G4_spice_geometry: {
           status: "BENCHMARK_ONLY",
           operational_source: "STATIC_EPHEMERIS_PRESET",
-          kernel_set: "DE421",
-          frame: "MOON_PA_DE421",
           live_spice_ready: false
         },
         G8_mission_explorer: {
@@ -127,7 +91,7 @@ export async function GET() {
     status: "ONLINE",
     system: "Project Aurora // Integrated Lunar Mission Explorer",
     version: "G8.1.0",
-    service_boundary_mode: liveActive ? "LIVE_SIMULATOR_MODE" : "BENCHMARK_PRESET_MODE",
+    service_boundary_mode: "BENCHMARK_PRESET_MODE",
     backend_simulator: {
       connected: runtime.connected,
       spice_ephemeris: runtime.spiceEphemeris,
@@ -161,10 +125,8 @@ export async function GET() {
       standard_parallel_deg: -90.0,
       units: "meters"
     },
-    data_source_mode: liveActive ? "LIVE_EMPIRICAL_SIMULATION" : "REFERENCE_BENCHMARK_PRESET",
-    disclaimer: liveActive
-      ? "General simulator capabilities reported. Explorer visibility analysis remains unavailable."
-      : "Explorer running in benchmark preset mode. General simulator capabilities are unavailable. Live ad-hoc simulation requires staging full SPICE kernels and terrain DEMs in local simulator service.",
+    data_source_mode: "REFERENCE_BENCHMARK_PRESET",
+    disclaimer: "Explorer uses benchmark presets and explicitly labeled synthetic G6 evidence. Public scientific execution is gated.",
     timestamp_utc: new Date().toISOString()
   });
 }

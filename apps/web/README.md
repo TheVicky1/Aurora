@@ -25,13 +25,10 @@ them with `pnpm web:contracts`; never hand-edit that directory.
 
 ## API origin
 
-For local development, the Next.js server proxies same-origin `/api/v1/*`
-requests to `http://127.0.0.1:8000`, so the browser does not need a CORS policy.
-Set the server-only `SIMULATOR_INTERNAL_ORIGIN` before `pnpm web:dev` if the
-local simulator uses another HTTP(S) origin; it must be an origin, not a path or
-URL containing credentials.
-
-A deployment that deliberately connects the browser to a different API origin
-must set `NEXT_PUBLIC_SIMULATOR_API_BASE_URL` at build time and configure an
-explicitly reviewed backend CORS policy. Do not place credentials in either
-value or any client-side environment variable.
+The browser uses same-origin API routes. Next.js exposes only health,
+capabilities, and the synthetic G6 capability and evaluation endpoints.
+The Planner simulation route validates inputs and returns typed unavailable.
+`SIMULATOR_INTERNAL_ORIGIN` is a server-only HTTP(S) origin and defaults to
+`http://127.0.0.1:8000`. The simulator must remain on a private network or
+loopback in the demo topology. Apply rate and request limits at ingress
+before exposing the demo publicly.

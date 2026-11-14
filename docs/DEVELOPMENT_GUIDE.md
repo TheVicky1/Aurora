@@ -26,8 +26,8 @@ The CI-pinned tool uses `uv 0.5.14`; CI itself runs `uv sync --locked --extra de
 
 The D3-03 web client is a pnpm workspace package. Start the simulator with the
 command above, then from the repository root use `pnpm install --frozen-lockfile`
-and `pnpm web:dev`. The Next.js development server proxies same-origin
-`/api/v1/*` requests to `http://127.0.0.1:8000` by default. Set the server-only
+and `pnpm web:dev`. The Next.js development server serves an explicit allowlist of same-origin
+`/api/v1/` routes and forwards supported calls to `http://127.0.0.1:8000` by default. Set the server-only
 `SIMULATOR_INTERNAL_ORIGIN` when the local simulator uses a different origin.
 Then run `pnpm web:contracts`, `pnpm web:lint`, `pnpm web:typecheck`,
 `pnpm web:test`, and `pnpm web:build`. Never hand-edit the generated client
@@ -122,7 +122,7 @@ mission feasibility. None of these scripts acquires scientific data or kernels.
 ### Explorer G6 synthetic verification
 
 Start FastAPI and the web app with the same-origin simulator rewrite configured
-as above. Set `SIMULATOR_INTERNAL_ORIGIN` when building and starting a production
+as above. Set `SIMULATOR_INTERNAL_ORIGIN` when starting a production
 web build that uses a nondefault simulator port. In Explorer, select an advertised G6 fixture through Mission controls,
 search, or Guided Mode's Landing Sites step. An advertised ID that also belongs
 to a benchmark site can be opened explicitly from its benchmark Inspector. Review the applied requirements and
@@ -207,3 +207,27 @@ endpoints and terrain identity, with bounded route geometry, feasibility and
 coverage. General simulator flags do not enable G7. The Chrome regression
 checks consistent unavailable states and verifies that preview interactions
 send no scientific POST.
+
+
+### H9 synthetic demo boundary
+
+The web service forwards GET health, capabilities and G6 capabilities, and
+POST G6 evaluation. POST simulations validates the Planner request and returns
+typed unavailable locally. The M4 and M5 browser routes expose benchmark
+presets and gated execution responses. The internal FastAPI M4, M5 and
+documentation surfaces must stay private. Verify that the deployed ingress
+cannot reach the simulator directly, and confirm TLS, request and rate limits,
+and logging and cache policies against the final release topology.
+
+Public scientific release remains blocked on the M6 egress and redistribution
+requirements, including APIs, export, caches, logs and derived artifacts.
+Local bare FastAPI tests exercise internal synthetic results and do not grant
+public exposure. Marketing pages package external fonts and a FormSubmit
+contact flow. Verify those destinations and consent in H10 before publication.
+
+The H9 npm production audit reported no known vulnerabilities. The full
+web dependency audit reported
+[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
+in minimatch 10.2.6 through the development lint toolchain. Track remediation
+with a compatible toolchain update. Python dependency advisory scanning and
+verification of deployed ingress remain separate release checks.

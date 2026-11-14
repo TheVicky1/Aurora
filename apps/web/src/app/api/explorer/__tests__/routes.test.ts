@@ -16,20 +16,11 @@ describe("Gate G8: Explorer API Endpoints", () => {
     expect(data.status).toBe("ONLINE");
     expect(data.version).toBe("G8.1.0");
 
-    // In unconfigured or offline simulator environment, scientific services G3–G7 must NOT claim active status
-    if (data.service_boundary_mode === "BENCHMARK_PRESET_MODE") {
-      expect(data.gates.G3_terrain.status).toBe("BENCHMARK_ONLY");
-      expect(data.gates.G4_spice_geometry.status).toBe("BENCHMARK_ONLY");
-      expect(data.gates.G5_illumination.status).toBe("BENCHMARK_ONLY");
-      expect(data.gates.G6_landing_assessment.status).toBe("BENCHMARK_ONLY");
-      expect(data.gates.G7_surface_mobility.status).toBe("BENCHMARK_ONLY");
-      expect(data.gates.G8_mission_explorer.status).toBe("ACTIVE_BENCHMARK_EXPLORER");
-      expect(data.gates.M4_mission_design.status).toBe("BENCHMARK_ONLY");
-      expect(data.gates.M5_mission_simulation.status).toBe("BENCHMARK_ONLY");
-    } else {
-      expect(data.gates.G8_mission_explorer.status).toBe("ACTIVE");
-      expect(data.gates.M4_mission_design.status).toBe("ACTIVE");
-      expect(data.gates.M5_mission_simulation.status).toBe("ACTIVE");
+    expect(data.service_boundary_mode).toBe("BENCHMARK_PRESET_MODE");
+    expect(data.data_source_mode).toBe("REFERENCE_BENCHMARK_PRESET");
+    expect(data.gates.G8_mission_explorer.live_simulation_ready).toBe(false);
+    for (const [name, gate] of Object.entries(data.gates)) {
+      if (name !== "G8_mission_explorer") expect(gate).toMatchObject({ status: "BENCHMARK_ONLY" });
     }
 
     expect(data.crs.name).toBe("IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC");
@@ -40,6 +31,9 @@ describe("Gate G8: Explorer API Endpoints", () => {
     try {
       fetcher.mockResolvedValueOnce(Response.json({ spice_ephemeris: true, terrain_horizon: true, reason: "private origin" }));
       const active = await (await getStatus()).json();
+      expect(active.data_source_mode).toBe("REFERENCE_BENCHMARK_PRESET");
+      expect(active.gates.M4_mission_design.status).toBe("BENCHMARK_ONLY");
+      expect(active.gates.M5_mission_simulation.status).toBe("BENCHMARK_ONLY");
       expect(active.gates.G5_illumination).toMatchObject({ status: "BENCHMARK_ONLY", live_horizon_ready: false });
       expect(active.gates.G7_surface_mobility).toMatchObject({ status: "BENCHMARK_ONLY", live_python_engine_ready: false });
       expect(active.gates.G6_landing_assessment).toMatchObject({
