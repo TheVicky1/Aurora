@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { GET as getCandidates } from "@/app/api/explorer/candidates/route";
-import { GET as getMobility } from "@/app/api/explorer/mobility/route";
+import { GET as getMobility, POST as postMobility } from "@/app/api/explorer/mobility/route";
 import { GET as getRegions } from "@/app/api/explorer/regions/route";
 import { GET as getStatus } from "@/app/api/explorer/status/route";
 import { GET as getMissionCapabilities } from "@/app/api/missions/capabilities/route";
@@ -84,6 +84,31 @@ describe("Gate G8: Explorer API Endpoints", () => {
     expect(data.capability_status).toBe("BENCHMARK_ONLY");
     expect(data.backend_live_connected).toBe(false);
     expect(data.physics_rules.downhill_energy_regeneration).toBe(false);
+  });
+
+  it("serves only benchmark mobility and denies planning without contacting an online simulator", async () => {
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ status: "ACTIVE", real_data_execution: true, private: "internal" })
+    );
+    try {
+      const catalog = getMobility();
+      expect(catalog.headers.get("cache-control")).toBe("no-store");
+      const payload = await catalog.json();
+      expect(payload.capability_status).toBe("BENCHMARK_ONLY");
+      expect(payload.backend_live_connected).toBe(false);
+      expect(payload).not.toHaveProperty("simulator_capabilities");
+
+      const denial = postMobility();
+      expect(denial.status).toBe(503);
+      expect(denial.headers.get("cache-control")).toBe("no-store");
+      expect(await denial.json()).toEqual({
+        error: "CAPABILITY_UNAVAILABLE",
+        message: "Public G7 route planning is unavailable."
+      });
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      fetcher.mockRestore();
+    }
   });
 
   describe("Gate M4: Mission Design & Approach Analysis Endpoints", () => {
