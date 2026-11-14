@@ -138,7 +138,7 @@ class SourceAdapter(Protocol):
 ```
 
 #### 4.1 Implemented Adapters
-1. **`PgdaHttpAdapter`**: Connects to `pgda.gsfc.nasa.gov`. Uses HTTP `HEAD` to inspect file availability and `Content-Length`. Implements range streaming for massive DEM rasters (`LDEM_80S_40MPP_ADJ.TIF`).
+1. **`PgdaHttpAdapter`**: Connects to `pgda.gsfc.nasa.gov`. Uses HTTP `HEAD` to inspect file availability and `Content-Length`. Implements range streaming for controlled DEM rasters (`LDEM_80S_80MPP_ADJ.TIF`).
 2. **`OdeRestAdapter`**: Interfaces with Washington University Lunar ODE REST endpoints. Parses XML/JSON query responses, extracting direct PDS archive URLs.
 3. **`LrocHttpAdapter`**: Interacts with the ASU LROC DTM repository, downloading GeoTIFF and detached PDS labels.
 4. **`NaifSpiceAdapter`**: Fetches binary (`.bpc`, `.bsp`) and text (`.tls`, `.tf`) kernels from NAIF JPL servers with strict version pinning.
@@ -215,10 +215,10 @@ Every network operation generates an immutable audit record appended to `data/ma
 ```json
 {
   "timestamp_utc": "2026-11-11T01:45:00Z",
-  "product_id": "LDEM_80S_40MPP_ADJ",
-  "source_url": "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_40MPP_ADJ.TIF",
+  "product_id": "LDEM_80S_80MPP_ADJ",
+  "source_url": "https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ.TIF",
   "http_status": 200,
-  "bytes_transferred": 716299920,
+  "bytes_transferred": 189158392,
   "sha256": "3a8f...b29c",
   "elapsed_seconds": 34.2,
   "client_version": "aurora-ingest-0.1.0",

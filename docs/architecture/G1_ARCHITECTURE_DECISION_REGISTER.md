@@ -131,7 +131,7 @@ flowchart TD
 
 #### Decision G1-08: Concentric Three-Tier Topography Architecture Incorporating Products 104 and 78
 - **Status**: **`PROPOSED`**
-- **Decision Statement**: Implement a concentric three-tier topography engine properly allocating all G0-approved sources: Tier 1 Near-Field ($0\text{--}5\text{ km}$; LROC NAC DTMs, Product 104 SDEM, Product 81), Tier 2 Regional ($5\text{--}25\text{ km}$; Product 90 `80S_40M`, Product 78 site suites), and Tier 3 Far-Field ($25\text{--}120\text{ km}$; Product 90 `60S_120M`). Explicitly distinguish nominal pixel spacing from physical resolving power.
+- **Decision Statement**: Implement a concentric three-tier topography engine using the controlled bundle: Tier 1 Near-Field ($0\text{--}5\text{ km}$; Product 78 Site01 comparison suite), Tier 2 Regional ($5\text{--}25\text{ km}$; Product 90 `80S_80M` with LDEC/EFFRES/ERR), and Tier 3 Far-Field ($25\text{--}120\text{ km}$; Product 90 `60S_240M` with EFFRES/ERR). Explicitly distinguish nominal pixel spacing from physical resolving power.
 - **Context**: Product 104 (5 m shape-from-shading SDEM for Artemis candidate regions) and Product 78 (20 m site-specific LOLA suites) provide high-density topography that must be utilized where available. Furthermore, nominal pixel spacing ($5\text{ m}$) does not equal independent resolving power due to laser spot spacing and interpolation.
 - **Options Considered**:
   1. *Uniform Single-Resolution Grid*: Resample entire $120\text{ km}$ to $5\text{ m}$. (Rejected: computational explosion).

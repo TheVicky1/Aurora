@@ -1,0 +1,88 @@
+{
+  "record_type": "AURORA_V4_REAL_DATA_CONTROL_EXECUTION",
+  "schema_version": "1.0",
+  "status": "BOUNDED_EMPIRICAL_CONTROL_NOT_CANDIDATE_ASSESSMENT",
+  "execution_date_utc": "2026-11-14",
+  "asset": {
+    "asset_id": "control-nac-dtm-tif",
+    "product_identifier": "NAC_DTM",
+    "product_version": "LRO-L-LROC-5-RDR-V1.0 (LROLRC_2001)",
+    "relative_path": "data/raw/lroc/nac_dtm/NAC_DTM_SHACKRDGE02.TIF",
+    "source_url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/SHACKRDGE02/NAC_DTM_SHACKRDGE02.TIF",
+    "sha256": "89d19c6ba6b0c987b503cedc3324606d9fd61d522f83db9788d3314c45f80c8a",
+    "bytes": 10073090,
+    "redistribution_tier": "PUBLIC_ALLOWED",
+    "pds3_label": {
+      "relative_path": "data/raw/lroc/nac_dtm/NAC_DTM_SHACKRDGE02.LBL",
+      "sha256": "cd901f773d194e04bdeca2f9b3b33aaae7e5b88d05be16d32d2fd45a97546e72",
+      "cross_validation": "PASS"
+    }
+  },
+  "raster_header": {
+    "width_px": 1754,
+    "height_px": 1434,
+    "crs": "Moon polar stereographic; planetocentric geographic base; lunar radius 1737400 m",
+    "transform": [3.5, 0.0, -13718.25, 0.0, -3.5, -8209.25],
+    "pixel_registration": "AREA_OR_POINT=Area",
+    "resolution_m_per_px": 3.5,
+    "nodata": -3.4028226550889045e+38
+  },
+  "integrity_session": {
+    "implementation": "simulator.terrain_adapter.real_store.VerifiedRealRasterSession",
+    "snapshot_mode": "VERIFIED_READONLY_STORE",
+    "expected_sha256_matched": true,
+    "sha256_check_count": 1,
+    "dataset_open_count": 1
+  },
+  "bounded_input": {
+    "footprint_id": "V4-SHACKLETON-RIDGE-CONTROL-100M",
+    "selection_rule": "71 by 71 pixel window centered on the GeoTIFF grid centre",
+    "window": {
+      "row_offset": 682,
+      "column_offset": 842,
+      "height_px": 71,
+      "width_px": 71,
+      "centre_row": 717,
+      "centre_column": 877
+    },
+    "centre": {
+      "longitude_deg_east": 224.82168447239178,
+      "latitude_deg_planetocentric": -89.50173440976754,
+      "derivation": "GeoTIFF-grid centre transformed from the declared lunar polar-stereographic CRS to its spherical geographic base"
+    },
+    "shape": "CIRCULAR",
+    "radius_m": 100.0,
+    "slope_threshold_deg": 10.0,
+    "elevation_range_m_in_window": [1717.03759765625, 1802.519775390625]
+  },
+  "implementation": {
+    "terrain_evaluator": "simulator.assessment.terrain.evaluator.FootprintTerrainEvaluator.evaluate_grid",
+    "slope_method": "numpy gradient of the supplied local elevation grid followed by atan(sqrt(gx^2 + gy^2))",
+    "roughness_method": "RMS and MAD residuals about the footprint median elevation",
+    "nodata_method": "source NoData and non-finite samples are excluded; coverage reports the resulting valid-cell fraction"
+  },
+  "result": {
+    "mean_slope_deg": 17.368,
+    "p50_slope_deg": 17.533,
+    "p95_slope_deg": 21.938,
+    "max_slope_deg": 26.821,
+    "fraction_below_slope_threshold": 0.0148,
+    "rms_roughness_m": 15.318,
+    "mad_roughness_m": 12.764,
+    "max_roughness_m": 32.755,
+    "total_footprint_cells": 2565,
+    "valid_terrain_cells": 2561,
+    "missing_terrain_cells": 4,
+    "terrain_coverage_fraction": 0.9984,
+    "vertical_uncertainty_m": null
+  },
+  "interpretation": {
+    "eligible_for_landing_recommendation": false,
+    "reason": "The control footprint is a deterministic GeoTIFF-centre sample, not the canonical Explorer candidate coordinate; it has four missing footprint cells and no vehicle-specific acceptance threshold has been approved.",
+    "not_a_claim": [
+      "This is not a real assessment of CANDIDATE_SHACKLETON_PEAK_A.",
+      "This is not a continuous-terrain or hazard-detection guarantee between raster cells.",
+      "This does not validate Product 90, PGDA redistribution, mission-epoch illumination, SPICE, or a public API result."
+    ]
+  }
+}
