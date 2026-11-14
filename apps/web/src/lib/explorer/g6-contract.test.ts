@@ -81,4 +81,21 @@ describe("G6 synthetic verification HTTP contract", () => {
       ...insufficient, assessment: { ...insufficient.assessment, suitability_score: 10 }
     }, noData.request)).toThrow();
   });
+
+  it("rejects favorable status on a failed observation and inconsistent coverage", () => {
+    const payload = structuredClone(alpha.response);
+    const row = payload.assessment.constraint_evaluations[0];
+    row.observed_value = 30;
+    expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow(/observations/);
+    const coverage = structuredClone(noData.response);
+    coverage.assessment.spatial_coverage_fraction = 1;
+    expect(() => decodeG6EvaluationResponse(coverage, noData.request)).toThrow(/coverage/);
+  });
+
+  it("validates all advertised candidate assessments under the same synthetic evidence contract", () => {
+    for (const { request, response } of Object.values(fixture.cases)) {
+      expect(decodeG6EvaluationResponse(response, request).scientific_validity).toBe("SYNTHETIC_VERIFICATION_ONLY");
+    }
+  });
+
 });

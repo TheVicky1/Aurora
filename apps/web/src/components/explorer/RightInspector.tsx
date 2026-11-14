@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
 import { useExplorer } from "@/lib/explorer/context";
 import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION, TRAVERSE_ROUTES } from "@/lib/explorer/data";
@@ -17,6 +18,9 @@ type InspectorTab = "overview" | "approach" | "simulation" | "terrain" | "illumi
 export function RightInspector() {
   const {
     state,
+    isG6Selected,
+    g6,
+    selectG6Candidate,
     selectedCandidate,
     selectCandidate,
     toggleRightInspector,
@@ -135,7 +139,7 @@ export function RightInspector() {
         </button>
       </div>
 
-      {!selectedCandidate ? (
+      {isG6Selected ? <G6Assessment /> : !selectedCandidate ? (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
           <div className="mb-3 h-12 w-12 rounded-full border border-cyan-500/30 bg-cyan-950/30 flex items-center justify-center text-cyan-400 text-xl font-mono">
             ⊙
@@ -171,6 +175,11 @@ export function RightInspector() {
             </div>
 
             <p className={styles.provenanceNote}>Reference benchmark · Not live NASA analysis. Metrics below describe the selected preset; the Moon is an interim visualizer.</p>
+            {g6.fixtureIds.includes(selectedCandidate.id) && (
+              <button type="button" className="mt-2" onClick={() => selectG6Candidate(selectedCandidate.id)}>
+                Open G6 synthetic assessment
+              </button>
+            )}
             {/* Hero Metrics Row */}
             <div className="mt-4 grid grid-cols-2 gap-2">
               {/* Suitability Score Tile */}

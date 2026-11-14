@@ -43,6 +43,7 @@ function ExplorerInner() {
       <Header
         onOpenGuidedWizard={() => setGuidedWizardOpen(true)}
         onOpenComparisonModal={() => setComparisonModalOpen(true)}
+        onSelectFixture={() => { panelTrigger.current = null; setMobilePanel("inspector"); }}
       />
 
       {/* Main 3D WebGL / Canvas Viewport */}
@@ -64,7 +65,10 @@ function ExplorerInner() {
       </nav>
       {mobilePanel && <button className={styles.panelDismiss} onClick={closePanel}>Return to Moon · Close panel</button>}
       <div className={styles.missionSlot}>
-        <LeftPanel onOpenGuidedWizard={() => setGuidedWizardOpen(true)} />
+        <LeftPanel
+          onOpenGuidedWizard={() => setGuidedWizardOpen(true)}
+          onSelectFixture={() => setMobilePanel(current => current === "mission" ? "inspector" : current)}
+        />
       </div>
 
       {/* Right Site Inspector Window */}

@@ -76,6 +76,37 @@ export function decodeG6EvaluationResponse(
     throw new G6DomainValidationError(["G6 constraint evidence does not match the submitted requirements"]);
   }
 
+  const spatial = assessment.terrain_statistics?.terrain_coverage_fraction ?? 0;
+  const temporal = assessment.illumination_statistics?.temporal_coverage_fraction ?? 0;
+  if (Math.abs(spatial - assessment.spatial_coverage_fraction) > 0.000051 ||
+      Math.abs(temporal - assessment.temporal_coverage_fraction) > 0.000051) {
+    throw new G6DomainValidationError(["G6 coverage contradicts the supplied statistics"]);
+  }
+  const observed = {
+    C_MAX_SLOPE: assessment.terrain_statistics?.valid_terrain_cells
+      ? assessment.terrain_statistics.max_slope_deg : null,
+    C_MAX_ROUGHNESS: assessment.terrain_statistics?.valid_terrain_cells
+      ? assessment.terrain_statistics.mean_roughness_m : null,
+    C_MIN_ILLUMINATION: assessment.illumination_statistics?.valid_temporal_samples
+      ? assessment.illumination_statistics.mean_illumination_fraction : null,
+    C_MAX_DARKNESS: assessment.illumination_statistics?.valid_temporal_samples
+      ? assessment.illumination_statistics.max_continuous_darkness_seconds : null,
+    C_MIN_TERRAIN_COVERAGE: spatial,
+    C_MIN_ILLUM_COVERAGE: temporal
+  };
+  for (const row of rows) {
+    const id = row.constraint_id as keyof typeof observed;
+    const value = observed[id];
+    const coverage = id === "C_MIN_TERRAIN_COVERAGE" || id === "C_MIN_ILLUM_COVERAGE";
+    const minimum = id.startsWith("C_MIN_");
+    const status = value === null ? "UNKNOWN"
+      : (minimum ? value >= row.threshold_value : value <= row.threshold_value) ? "PASSED"
+        : coverage ? "UNKNOWN" : "FAILED";
+    if (row.observed_value !== value || row.status !== status) {
+      throw new G6DomainValidationError(["G6 constraint outcome contradicts the supplied observations"]);
+    }
+  }
+
   const mandatory = rows.filter(row => row.severity === "MANDATORY");
   const failed = mandatory.some(row => row.status === "FAILED");
   const unknown = mandatory.some(row => row.status === "UNKNOWN");

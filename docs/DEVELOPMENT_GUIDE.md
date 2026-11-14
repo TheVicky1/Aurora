@@ -118,3 +118,21 @@ Playwright/Chrome environment variables. Their default artifacts are under
 `/private/tmp/aurora-integration-verification/`. The HTTP script additionally
 uses the existing synthetic M5 API fixture and expects UNKNOWN, never validated
 mission feasibility. None of these scripts acquires scientific data or kernels.
+
+### Explorer G6 synthetic verification
+
+Start FastAPI and the web app with the same-origin simulator rewrite configured
+as above. Set `SIMULATOR_INTERNAL_ORIGIN` when building and starting a production
+web build that uses a nondefault simulator port. In Explorer, select an advertised G6 fixture through Mission controls,
+search, or Guided Mode's Landing Sites step. An advertised ID that also belongs
+to a benchmark site can be opened explicitly from its benchmark Inspector. Review the applied requirements and
+run the assessment. The Inspector and Guided Mode show the same current result.
+The comparison dialog shows that assessment outside its benchmark ranking.
+Only the four applied slope, roughness, illumination, and darkness values and
+the two explicit coverage defaults affect a G6 request. The fixture evidence
+timestamp is independent of the Explorer epoch.
+
+With the local servers up and the Playwright and Chrome environment variables
+described above, run `node apps/web/scripts/verify-g6-browser.mjs`. This checks
+the actual FastAPI request via the web app, the three fixture outcomes, a
+threshold change, shared views, focus containment, and mobile selection.

@@ -1,5 +1,6 @@
 "use client";
 
+import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
 import { useEffect, useRef } from "react";
@@ -17,6 +18,7 @@ export function CandidateComparisonModal({
 }: CandidateComparisonModalProps) {
   const {
     state,
+    isG6Selected,
     comparisonCandidates,
     toggleCompareCandidate,
     selectCandidate
@@ -35,7 +37,7 @@ export function CandidateComparisonModal({
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
         const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href], [tabindex="0"]'
         )).filter((element) => element.getClientRects().length > 0);
         const first = controls[0];
         const last = controls[controls.length - 1];
@@ -70,7 +72,9 @@ export function CandidateComparisonModal({
           </button>
         </div>
 
-        {/* Candidate Selector Bar */}
+        {isG6Selected && <G6Assessment summary />}
+
+      {/* Candidate Selector Bar */}
         <div className="border-b border-slate-900 bg-slate-900/40 p-3 flex items-center gap-2 overflow-x-auto text-xs">
           <span className="text-[10px] text-slate-400 uppercase mr-1">Available Candidates:</span>
           {LANDING_CANDIDATES.map((cand) => {

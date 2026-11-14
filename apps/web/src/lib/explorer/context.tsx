@@ -15,6 +15,7 @@ import {
   LUNAR_REGIONS,
   ROVER_PROFILES
 } from "./data";
+import { useG6Assessment } from "./useG6Assessment";
 import type {
   CandidateAssessmentOutcome,
   ExplorerMode,
@@ -30,6 +31,9 @@ import type {
 
 interface ExplorerContextValue {
   state: ExplorerState;
+  g6: ReturnType<typeof useG6Assessment> & { fixtureIds: string[] };
+  isG6Selected: boolean;
+  selectG6Candidate: (id: string) => void;
   activeRegion: LunarRegion;
   selectedCandidate: LandingCandidate | null;
   candidatesInRegion: LandingCandidate[];
@@ -303,6 +307,7 @@ export function ExplorerProvider({
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(
     "CANDIDATE_SHACKLETON_PEAK_A"
   );
+  const [g6CandidateId, setG6CandidateId] = useState<string | null>(null);
   const [selectedWaypointId] = useState<string | null>(null);
   const [comparisonCandidateIds, setComparisonCandidateIds] = useState<string[]>([
     "CANDIDATE_SHACKLETON_PEAK_A",
@@ -317,6 +322,11 @@ export function ExplorerProvider({
     "AURORA EXPLORER // BENCHMARK MODE (PRESET DATA)"
   );
 
+  const isG6Selected = g6CandidateId !== null && g6CandidateId === selectedCandidateId;
+  const g6 = useG6Assessment(isG6Selected ? selectedCandidateId : null, constraints);
+
+  const fixtureIds = useMemo(() => g6.capabilities?.supported_candidate_ids ?? [], [g6.capabilities]);
+
   const activeRegion = useMemo(() => {
     return (
       LUNAR_REGIONS.find((r) => r.id === selectedRegionId) ?? LUNAR_REGIONS[0]
@@ -328,9 +338,9 @@ export function ExplorerProvider({
   }, [constraints]);
 
   const selectedCandidate = useMemo(() => {
-    if (!selectedCandidateId) return null;
+    if (isG6Selected || !selectedCandidateId) return null;
     return allEvaluatedCandidates.find((c) => c.id === selectedCandidateId) ?? null;
-  }, [selectedCandidateId, allEvaluatedCandidates]);
+  }, [selectedCandidateId, allEvaluatedCandidates, isG6Selected]);
 
   const candidatesInRegion = useMemo(() => {
     return allEvaluatedCandidates.filter((c) => c.regionId === selectedRegionId);
@@ -342,6 +352,7 @@ export function ExplorerProvider({
 
   const selectRegion = useCallback(
     (regionId: string) => {
+      setG6CandidateId(null);
       setSelectedRegionId(regionId);
       const inRegion = allEvaluatedCandidates.filter((c) => c.regionId === regionId);
       if (inRegion.length > 0) {
@@ -382,16 +393,26 @@ export function ExplorerProvider({
   }, []);
 
   const selectCandidate = useCallback((candidateId: string | null) => {
+    const match = LANDING_CANDIDATES.find(candidate => candidate.id === candidateId);
+    setG6CandidateId(null);
     setSelectedCandidateId(candidateId);
     if (candidateId) {
       setRightInspectorOpen(true);
-      const match = LANDING_CANDIDATES.find((c) => c.id === candidateId);
       if (match) {
         setSelectedRegionId(match.regionId);
         setStatusMessage(`Selected Candidate: ${match.name}`);
+
       }
     }
   }, []);
+
+  const selectG6Candidate = useCallback((id: string) => {
+    if (!fixtureIds.includes(id)) return;
+    setSelectedCandidateId(id);
+    setG6CandidateId(id);
+    setRightInspectorOpen(true);
+    setStatusMessage("G6 SYNTHETIC VERIFICATION");
+  }, [fixtureIds]);
 
   const toggleCompareCandidate = useCallback((candidateId: string) => {
     setComparisonCandidateIds((prev) =>
@@ -410,6 +431,7 @@ export function ExplorerProvider({
   }, []);
 
   const resetToDefaults = useCallback(() => {
+    setG6CandidateId(null);
     setConstraints(DEFAULT_CONSTRAINTS);
     setRoverProfile(ROVER_PROFILES[0]);
     setActiveLayers(DEFAULT_LAYERS);
@@ -439,6 +461,9 @@ export function ExplorerProvider({
 
   const contextValue: ExplorerContextValue = {
     state,
+    g6: { ...g6, fixtureIds },
+    isG6Selected,
+    selectG6Candidate,
     activeRegion,
     selectedCandidate,
     candidatesInRegion,
