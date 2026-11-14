@@ -57,7 +57,7 @@ try {
   const source = page.getByRole("note", { name: "Terrain source and view" });
   for (const [view, label] of [
     ["Globe", "NASA LROC color imagery · visual reference"],
-    ["Terrain Cutout", "ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER"],
+    ["Terrain Cutout", "Site terrain evidence"],
     ["2D Projection", "Illustrative 2D projection"]
   ]) {
     await page.getByRole("button", { name: view, exact: true }).click();

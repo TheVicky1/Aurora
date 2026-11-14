@@ -250,10 +250,9 @@ process was started from. When using different simulator ports, set
 `SIMULATOR_INTERNAL_ORIGIN` on the Next.js server before starting it. Refresh
 Explorer's synthetic assessment availability after a successful preflight.
 
-The globe's color map comes from [NASA SVS's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/),
-credited to NASA/GSFC and the Lunar Reconnaissance Orbiter Camera team. The
-color map provides visual context. Terrain, landing, and simulation results
-carry separate evidence and capability labels.
+Explorer shares Aurora’s bundled NASA LROC color imagery and LOLA visual relief
+with the marketing globe. The WebGL renderer draws the globe locally. Its
+visual relief is independent of the candidate terrain and assessment evidence.
 
 ---
 

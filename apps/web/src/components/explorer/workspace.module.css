@@ -105,8 +105,8 @@
 }
 .projection {
   position: absolute; inset: 0; z-index: 10;
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 12px; padding: 16px 72px 80px 16px;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px; padding: 116px 72px 16px 16px;
 }
 .projectionHeader, .projectionFooter {
   display: grid; grid-template-columns: 1.4fr 1fr .8fr; gap: 8px 16px;
@@ -125,7 +125,12 @@
 .projectionRim {
   position: relative; display: flex; align-items: center; justify-content: center;
   width: auto; height: min(100%, 480px); max-width: 100%; aspect-ratio: 1;
-  border: 2px dashed var(--explorer-border); border-radius: 50%;
+  border: 1px solid var(--explorer-border); border-radius: 8px;
+  background:
+    linear-gradient(90deg, transparent 49.8%, #577287 50%, transparent 50.2%),
+    linear-gradient(transparent 49.8%, #577287 50%, transparent 50.2%),
+    repeating-radial-gradient(circle, transparent 0 15%, #34485a 15.3%, transparent 15.6% 24%);
+
 }
 .projectionLabel { padding: 4px; text-align: center; font-size: 10px; line-height: 1.4; color: var(--explorer-accent); }
 @media (max-width: 600px) {
@@ -133,7 +138,7 @@
   .viewportHud { top: -54px; left: 12px; right: 12px; flex-direction: row; justify-content: center; gap: 8px; }
   .viewportReadings { bottom: -62px; left: 12px; right: 12px; }
   .terrainNotice { top: 12px; left: 12px; right: 12px; }
-  .projection { padding: 0 12px; gap: 8px; }
+  .projection { padding: 104px 12px 0; gap: 8px; }
   .projectionHeader, .projectionFooter { grid-template-columns: 1fr; gap: 2px; padding: 8px 10px; font-size: 10px; }
 }
 
@@ -360,3 +365,24 @@
 .resultSummary[data-outcome="UNSUITABLE"] { border-inline-start-color: #eda7ac; }
 .resultSummary[data-outcome="UNSUITABLE"] > strong { color: #eda7ac; }
 .resultSummary p { margin: 0; }
+
+
+.projectionMarker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+.projectionMarker::after {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: auto;
+  border-radius: 50%;
+  background: #7bc9f4;
+}
+.projectionMarker[aria-pressed="true"]::after { background: #fff; }
+.projectionLabel { transform: translateY(16px); pointer-events: none; }

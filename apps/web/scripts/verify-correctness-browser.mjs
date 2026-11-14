@@ -39,6 +39,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("canvas").length === 1);
   check("initial one canvas", await page.locator("canvas").count() === 1);
   await page.getByText("NASA LROC color imagery · visual reference", { exact: true }).waitFor();
+  await page.getByText("LOLA visual relief", { exact: true }).waitFor();
   await button("Find a site").click();
   check("journey focuses site search", await page.getByRole("searchbox").evaluate(element => element === document.activeElement));
   await button("Set requirements").click();
@@ -179,10 +180,10 @@ try {
     for (const [mode, label] of [["Globe", "globe"], ["Terrain Cutout", "terrain"], ["2D Projection", "projection"]]) {
       await button(mode).click();
       const dimensions = await page.locator("canvas").boundingBox();
-      check(`${width} ${mode} canvas dimensions`, dimensions.width > 100 && dimensions.height > 100);
+      check(`${width} ${mode} canvas visibility`, mode === "Globe" ? Boolean(dimensions && dimensions.width > 100 && dimensions.height > 100) : dimensions === null);
       check(`${width} ${mode} one canvas`, await page.locator("canvas").count() === 1);
       check(`${width} ${mode} no horizontal overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      check(`${width} ${mode} canvas within viewport`, dimensions.x >= 0 && dimensions.y >= 0 && dimensions.x + dimensions.width <= width + 1 && dimensions.y + dimensions.height <= height + 1);
+      check(`${width} ${mode} canvas within viewport`, dimensions === null || dimensions.x >= 0 && dimensions.y >= 0 && dimensions.x + dimensions.width <= width + 1 && dimensions.y + dimensions.height <= height + 1);
       layouts.push({ width, height, mode, dimensions });
       await page.screenshot({ path: path.join(output, `${width}x${height}-${label}.png`) });
     }
