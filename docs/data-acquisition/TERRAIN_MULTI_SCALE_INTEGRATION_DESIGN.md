@@ -23,8 +23,8 @@ Aurora addresses this using a **3-Tier Concentric Pyramid** with a **Variable-St
 ```mermaid
 flowchart LR
     Center["Observer (0, 0)"] ---|0 - 5 km| T1["Tier 1: Near-Field Core (5m / 3.5m)"]
-    T1 ---|5 - 25 km| T2["Tier 2: Regional Buffer (40m)"]
-    T2 ---|25 - 120+ km| T3["Tier 3: Far-Field Ring (120m)"]
+    T1 ---|5 - 25 km| T2["Tier 2: Regional Buffer (80m)"]
+    T2 ---|25 - 120+ km| T3["Tier 3: Far-Field Ring (240m)"]
 ```
 
 ### 2.1 Spatial Extents and Product Assignment
@@ -32,8 +32,8 @@ flowchart LR
 | Tier Level | Inner Radius ($r_{\text{in}}$) | Outer Radius ($r_{\text{out}}$) | Resolution ($\Delta s$) | Candidate Datasets | Spatial Coverage Rules |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Tier 1 (Core)** | $0\text{ km}$ | $5.0\text{ km}$ | $5.0\text{ m}$ ($3.5\text{ m}$ if NAC available) | • LOLA PGDA 78 (Site Suites)<br>• LOLA PGDA 81 (Mosaic)<br>• LROC NAC DTMs<br>• LROC PGDA 104 (SfS) | • Sites in $87.5^\circ\text{S}\text{--}90^\circ\text{S}$ ($-90^\circ$ through $-87.5^\circ$): PGDA 81 mosaic or PGDA 78.<br>• Sites in $84^\circ\text{S}\text{--}87.5^\circ\text{S}$ ($-87.5^\circ$ through $-84^\circ$): PGDA 78, PGDA 104, or NAC DTMs (PGDA 81 has zero coverage). |
-| **Tier 2 (Regional)** | $5.0\text{ km}$ | $25.0\text{ km}$ | $40.0\text{ m}$ | LOLA PGDA 90 (`LDEM_80S_40MPP_ADJ.TIF`) | Polar cap coverage ($80^\circ\text{S}\text{--}90^\circ\text{S}$, $-90^\circ$ through $-80^\circ$). |
-| **Tier 3 (Far-Field)**| $25.0\text{ km}$ | $120.0+\text{ km}$ | $120.0\text{ m}$ | LOLA PGDA 90 (`LDEM_60S_120MPP_ADJ.TIF`) | Extended coverage down to $60^\circ\text{S}$ ($-90^\circ$ through $-60^\circ$). |
+| **Tier 2 (Regional)** | $5.0\text{ km}$ | $25.0\text{ km}$ | $80.0\text{ m}$ | LOLA PGDA 90 (`LDEM_80S_80MPP_ADJ.TIF`) with LDEC, EFFRES, and ERR companions | Polar cap coverage ($80^\circ\text{S}\text{--}90^\circ\text{S}$, $-90^\circ$ through $-80^\circ$). |
+| **Tier 3 (Far-Field)**| $25.0\text{ km}$ | $120.0+\text{ km}$ | $240.0\text{ m}$ | LOLA PGDA 90 (`LDEM_60S_240MPP_ADJ.TIF`) with EFFRES and ERR companions | Extended coverage down to $60^\circ\text{S}$ ($-90^\circ$ through $-60^\circ$). |
 
 ---
 
@@ -103,31 +103,33 @@ The full NASA GSFC PGDA Product 90 archive contains **121 files totaling over 30
 
 | Selected File Name | Product Role & Layer | Spatial Resolution | Dimensions (Cols $\times$ Rows) | Declared CRS / Datum | Geographic Footprint (Signed Lat) | Exact Physical Size (Bytes) | Checksum Status (SHA-256) | Download Source URL |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`LDEM_80S_40MPP_ADJ.TIF`** | Tier 2 Regional Elevation | $40.0\text{ m/pix}$ | $15,172 \times 15,172$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -80.0^\circ$ | $716,299,920\text{ B}$ ($716.30\text{ MB} / 683.12\text{ MiB}$) | `UNVERIFIED_PENDING_DOWNLOAD` | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_40MPP_ADJ.TIF` |
-| **`LDEC_80S_40MPP_ADJ.TIF`** | Tier 2 Observation Support | $40.0\text{ m/pix}$ | $15,172 \times 15,172$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -80.0^\circ$ | $386,669,623\text{ B}$ ($386.67\text{ MB} / 368.76\text{ MiB}$) | `UNVERIFIED_PENDING_DOWNLOAD` | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEC_80S_40MPP_ADJ.TIF` |
-| **`LDEM_60S_120MPP_ADJ.TIF`** | Tier 3 Far-Field Elevation | $120.0\text{ m/pix}$ | $15,172 \times 15,172$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -60.0^\circ$ | $821,504,895\text{ B}$ ($821.50\text{ MB} / 783.45\text{ MiB}$) | `UNVERIFIED_PENDING_DOWNLOAD` | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_120MPP_ADJ.TIF` |
-| **`LDEC_60S_120MPP_ADJ.TIF`** | Tier 3 Observation Support | $120.0\text{ m/pix}$ | $15,172 \times 15,172$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -60.0^\circ$ | $484,698,084\text{ B}$ ($484.70\text{ MB} / 462.24\text{ MiB}$) | `UNVERIFIED_PENDING_DOWNLOAD` | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEC_60S_120MPP_ADJ.TIF` |
-| **`LDEM_60S_120MPP_ADJ_EFFRES.TIF`**| Tier 3 Effective Resolution | $120.0\text{ m/pix}$ | $15,172 \times 15,172$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -60.0^\circ$ | $1,047,700,755\text{ B}$ ($1,047.70\text{ MB} / 999.17\text{ MiB}$) | `UNVERIFIED_PENDING_DOWNLOAD` | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_120MPP_ADJ_EFFRES.TIF` |
+| **`LDEM_80S_80MPP_ADJ.TIF`** | Tier 2 Regional Elevation | $80.0\text{ m/pix}$ | $7,600 \times 7,600$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -80.0^\circ$ | $189,158,392\text{ B}$ | locally validated; private only | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ.TIF` |
+| **`LDEC_80S_80MPP_ADJ.TIF`** | Tier 2 Observation Support | $80.0\text{ m/pix}$ | $7,600 \times 7,600$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -80.0^\circ$ | $115,657,642\text{ B}$ | locally validated; private only | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEC_80S_80MPP_ADJ.TIF` |
+| **`LDEM_80S_80MPP_ADJ_EFFRES.TIF`** | Tier 2 Effective Resolution | $80.0\text{ m/pix}$ | $7,600 \times 7,600$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -80.0^\circ$ | $250,228,467\text{ B}$ | locally validated; private only | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ_EFFRES.TIF` |
+| **`LDEM_80S_80MPP_ADJ_ERR.TIF`** | Tier 2 Elevation Error | $80.0\text{ m/pix}$ | $7,600 \times 7,600$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -80.0^\circ$ | $254,808,965\text{ B}$ | locally validated; private only | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ_ERR.TIF` |
+| **`LDEM_60S_240MPP_ADJ.TIF`** | Tier 3 Far-Field Elevation | $240.0\text{ m/pix}$ | $7,760 \times 7,760$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -60.0^\circ$ | $218,961,039\text{ B}$ | locally validated; private only | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_240MPP_ADJ.TIF` |
+| **`LDEM_60S_240MPP_ADJ_EFFRES.TIF`**| Tier 3 Effective Resolution | $240.0\text{ m/pix}$ | $7,760 \times 7,760$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -60.0^\circ$ | $259,831,703\text{ B}$ | locally validated; private only | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_240MPP_ADJ_EFFRES.TIF` |
+| **`LDEM_60S_240MPP_ADJ_ERR.TIF`**| Tier 3 Elevation Error | $240.0\text{ m/pix}$ | $7,760 \times 7,760$ | Polar Stereographic, $R=1,737,400\text{ m}$ | $-90.0^\circ\text{ to } -60.0^\circ$ | $267,005,175\text{ B}$ | locally validated; private only | `https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_60S_240MPP_ADJ_ERR.TIF` |
 
-### 5.1 Storage Totals (Provisional Pending Download)
-- **Elevation-Only Subset (`LDEM_80S_40M` + `LDEM_60S_120M`):** $716,299,920 + 821,504,895 = \mathbf{1,537,804,815\text{ bytes}}$ ($\sim \mathbf{1.432\text{ GiB}}$ / $1.538\text{ GB}$).
-- **Total Selected 5-File Candidate Subset:** $3,456,873,277\text{ bytes}$ ($\sim \mathbf{3.220\text{ GiB}}$ / $3.457\text{ GB}$).
-- **Verification Status:** Exact file sizes were retrieved directly via HTTP `HEAD` `Content-Length` headers from NASA GSFC PGDA. In accordance with strict Gate G0 scope boundaries (prohibiting large dataset downloads), full payload retrieval and empirical SHA-256 calculation remain **`UNVERIFIED_PENDING_DOWNLOAD`** until authorized in Gate G3. Manifest totals are therefore classified as **provisional**.
+### 5.1 Storage Totals and Local Validation Boundary
+- **Elevation-only subset:** $189,158,392 + 218,961,039 = \mathbf{408,119,431\text{ bytes}}$.
+- **Controlled seven-file bundle:** $\mathbf{1,555,651,383\text{ bytes}}$.
+- **Verification status:** The approved local private data root passed byte, signature, header, grid-alignment, and receipt checks on 2026-11-14. PGDA payloads remain private-research-only and are not committed, served, or redistributed by this repository.
 
 ---
 
 ## 6. Multi-Scale Grid Continuity: Validation Requirements
 
-While the geographic coverage of `LDEM_60S_120M` ($-90^\circ$ to $-60^\circ$) geographically encloses the footprint of `LDEM_80S_40M` ($-90^\circ$ to $-80^\circ$), nested coverage does **not** by itself establish seamless raster integration.
+While the geographic coverage of `LDEM_60S_240M` ($-90^\circ$ to $-60^\circ$) geographically encloses the footprint of `LDEM_80S_80M` ($-90^\circ$ to $-80^\circ$), nested coverage does **not** by itself establish seamless raster integration.
 
 Topographic discontinuities can arise from differing spatial filter bandwidths, resampling phase shifts, differing orbit track adjustments, or half-pixel pixel-center vs pixel-corner registration mismatches.
 
 Before multi-scale blending is declared production-ready, Gate G4 must execute the following 6-step grid continuity validation suite:
 1. **Pixel Registration Audit:** Confirm whether both grids use `Area` (pixel-is-area) or `Point` (pixel-is-point) convention and verify grid origin alignment.
-2. **Affine Transform Alignment:** Verify that pixel coordinates scale by exact integer multiples ($\Delta s_{\text{T3}} / \Delta s_{\text{T2}} = 120\text{ m} / 40\text{ m} = 3$) without fractional grid phase shifts.
+2. **Affine Transform Alignment:** Verify that pixel coordinates scale by exact integer multiples ($\Delta s_{\text{T3}} / \Delta s_{\text{T2}} = 240\text{ m} / 80\text{ m} = 3$) without fractional grid phase shifts.
 3. **Coordinate Frame & Datum Concordance:** Verify that both rasters share the identical reference sphere ($R_{\text{ref}} = 1,737,400.0\text{ m}$) and projection pole.
-4. **Overlap Elevation Difference Residuals:** Extract the mutual overlap zone ($-90^\circ$ to $-80^\circ$), resample `LDEM_60S_120M` to $40\text{ m}$, and compute the residual elevation difference map:
-   $$\Delta z(x, y) = z_{\text{80S\_40M}}(x, y) - z_{\text{60S\_120M\_resampled}}(x, y)$$
+4. **Overlap Elevation Difference Residuals:** Extract the mutual overlap zone ($-90^\circ$ to $-80^\circ$), resample `LDEM_60S_240M` to $80\text{ m}$, and compute the residual elevation difference map:
+   $$\Delta z(x, y) = z_{\text{80S\_80M}}(x, y) - z_{\text{60S\_240M\_resampled}}(x, y)$$
 5. **Discontinuity & Gradient Quantification:** Quantify mean bias, root-mean-square error (RMSE), and maximum vertical step at the transition margin ($r = 25\text{ km}$).
 6. **Harmonization Blending Policy:** Implement the annular cosine blending taper across a documented transition margin ($\delta = 200\text{ m}$) to enforce continuous derivatives for horizon ray-marching.
 

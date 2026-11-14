@@ -21,12 +21,12 @@ flowchart TD
     end
 
     subgraph Tier_2 ["Tier 2: Regional Topography (5 - 25 km)"]
-        P90_40["Product 90: LDEM_80S_40M (40 m)<br/>Continuous Regional DEM (-90° to -80°S)"]
+        P90_80["Product 90: LDEM_80S_80M (80 m)<br/>Controlled Regional DEM (-90° to -80°S)"]
         P78["Product 78: LOLA Targeted Site DEMs (20 m)<br/>High-Density Targeted Site Suites"]
     end
 
     subgraph Tier_3 ["Tier 3: Far-Field Horizons (25 - 120 km)"]
-        P90_120["Product 90: LDEM_60S_120M (120 m)<br/>Far-Field Topography (-90° to -60°S)"]
+        P90_240["Product 90: LDEM_60S_240M (240 m)<br/>Controlled Far-Field DEM (-90° to -60°S)"]
     end
 
     Tier_1 -->|Annular Cosine Taper delta = 200m| Tier_2
@@ -43,10 +43,10 @@ The table below allocates all G0-approved NASA terrain products to their respect
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Tier 1** | **LROC NAC Stereo DTMs** | $3.5\text{ m/pix}$ | $5\text{--}10\text{ m}$ in sunlit zones; degraded in deep shadow ($< 2^\circ$). | Targeted coverage for high-priority landing sites (e.g., Shackleton ridge). | Primary near-field micro-relief source where available. Geodetically tied to LOLA. | Fallback to **Product 104** or **Product 81**. |
 | **Tier 1** | **Product 104 (LOLA/LROC SDEM)** | $5.0\text{ m/pix}$ | Effective $5\text{--}15\text{ m}$ through shape-from-shading (SfS) optical refinement. | Specific candidate regions (e.g., Connecting Ridge, Shackleton, de Gerlache). | High-resolution hybrid terrain combining LOLA active altimetry with LROC multi-illumination SfS. | Fallback to **Product 81** (if south of $-87.5^\circ$) or **Tier 2 Product 90**. |
-| **Tier 1** | **Product 81 (LOLA 5m Mosaic)** | $5.0\text{ m/pix}$ | $10\text{--}50\text{ m}$ depending on cross-track laser shot density. | Restricted to $87.5^\circ\text{S}\text{--}90.0^\circ\text{S}$ (5 of 13 regions full, 1 partial, 7 zero). | Laser-only elevation model; penetrates deep polar shadows and PSRs where photogrammetry fails. | Fallback to **Tier 2 Product 90 (`80S_40M`)**. |
-| **Tier 2** | **Product 78 (LOLA Site DEMs)** | $20.0\text{ m/pix}$ | $20\text{--}60\text{ m}$ along track; high-density site-specific orbits. | Targeted candidate sites (Shackleton, Faustini, Malapert, etc.). | High-resolution regional topography for specific candidate sites; superior track density to Product 90. | Fallback to **Product 90 (`80S_40M`)**. |
-| **Tier 2** | **Product 90 (`LDEM_80S_40M`)** | $40.0\text{ m/pix}$ | $40\text{--}100\text{ m}$; continuous adjusted orbit tracks. | Continuous from $-90.0^\circ$ to $-80.0^\circ\text{S}$ ($360^\circ$ azimuth). | Primary baseline regional DEM covering all 13 Artemis 2022 regions and all 9 Artemis 2024 candidate sites. | Mandatory regional baseline. |
-| **Tier 3** | **Product 90 (`LDEM_60S_120M`)** | $120.0\text{ m/pix}$ | $120\text{ m}$ at pole to $\approx 2\text{ km}$ at $-60^\circ\text{S}$ (see `EFFRES`). | Continuous from $-90.0^\circ$ to $-60.0^\circ\text{S}$ ($360^\circ$ azimuth). | Primary far-field horizon-casting layer for distant massifs out to $120\text{ km}$ radius. | Mandatory far-field baseline. |
+| **Tier 1** | **Product 81 (LOLA 5m Mosaic)** | $5.0\text{ m/pix}$ | $10\text{--}50\text{ m}$ depending on cross-track laser shot density. | Restricted to $87.5^\circ\text{S}\text{--}90.0^\circ\text{S}$ (5 of 13 regions full, 1 partial, 7 zero). | Laser-only elevation model; penetrates deep polar shadows and PSRs where photogrammetry fails. | Fallback to **Tier 2 Product 90 (`80S_80M`)**. |
+| **Tier 2** | **Product 78 (LOLA Site DEMs)** | $20.0\text{ m/pix}$ | $20\text{--}60\text{ m}$ along track; high-density site-specific orbits. | Targeted candidate sites (Shackleton, Faustini, Malapert, etc.). | High-resolution regional topography for specific candidate sites; superior track density to Product 90. | Fallback to **Product 90 (`80S_80M`)**. |
+| **Tier 2** | **Product 90 (`LDEM_80S_80MPP_ADJ`)** | $80.0\text{ m/pix}$ | Read from aligned `EFFRES`; nominal spacing is not resolving power. | $-90.0^\circ$ to $-80.0^\circ\text{S}$. | Controlled regional baseline with aligned LDEC, EFFRES, and ERR companions. | Mandatory for the controlled bundle. |
+| **Tier 3** | **Product 90 (`LDEM_60S_240MPP_ADJ`)** | $240.0\text{ m/pix}$ | Read from aligned `EFFRES`; nominal spacing is not resolving power. | $-90.0^\circ$ to $-60.0^\circ\text{S}$. | Controlled far-field baseline with EFFRES and ERR companions. | Mandatory for the controlled bundle. |
 
 ---
 
@@ -72,7 +72,7 @@ The table below allocates all G0-approved NASA terrain products to their respect
 ### 4. Observation Support, Effective Resolution & Uncertainty Layers
 
 #### 4.1 LOLA `LDEC` Observation Support Semantics
-- `LDEC_80S_40MPP_ADJ.TIF` and companion `LDEC` rasters are **observation-support / return count indicators**, NOT definitive interpolation masks.
+- `LDEC_80S_80MPP_ADJ.TIF` and companion `LDEC` rasters are **observation-support / return count indicators**, NOT definitive interpolation masks.
 - **Physical Meaning**: Each cell records the cumulative count of valid LOLA laser returns falling within that cell's spatial bounds.
 - **Feathering Artifacts**: Overlapping sub-fields in mosaics introduce non-integer values (e.g., $3.42$) due to weighted distance feathering across tile borders.
 - **Correct Interpretation**:
@@ -81,7 +81,7 @@ The table below allocates all G0-approved NASA terrain products to their respect
   - However, **LDEC must not be used alone as a binary classification of validity**. Aurora maintains `LDEC` as an observation support metric. Distinct quality classifications are applied only when corroborated by product metadata or explicit error rasters.
 
 #### 4.2 LOLA `EFFRES` Effective Resolution Layer
-- For Tier 3 (`LDEM_60S_120MPP_ADJ_EFFRES.TIF`), the GSFC LOLA team provides an explicit spatial resolving power raster.
+- For Tier 3 (`LDEM_60S_240MPP_ADJ_EFFRES.TIF`), the controlled bundle requires an aligned effective-resolution raster.
 - Because polar orbit tracks converge at the pole and spread out at lower latitudes, the actual resolving power varies continuously from $120\text{ m}$ near $-90^\circ\text{S}$ to $> 1.5\text{ km}$ near $-60^\circ\text{S}$. Aurora logs the effective resolution of controlling horizon obstacles.
 
 #### 4.3 Inherited Gate G0 Constraint: Product 78 Clone Files

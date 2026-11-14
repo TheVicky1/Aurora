@@ -34,16 +34,17 @@
 
 ---
 
-## 4. Product 90 Storage Footprint (Provisional Subset)
+## 4. Product 90 Controlled Bundle
 
-- `LDEM_80S_40MPP_ADJ.TIF`: $716,299,920\text{ bytes}$ ($683.12\text{ MB}$)
-- `LDEC_80S_40MPP_ADJ.TIF`: $386,669,623\text{ bytes}$ ($368.76\text{ MB}$)
-- `LDEM_60S_120MPP_ADJ.TIF`: $821,504,895\text{ bytes}$ ($783.45\text{ MB}$)
-- `LDEC_60S_120MPP_ADJ.TIF`: $484,698,084\text{ bytes}$ ($462.24\text{ MB}$)
-- `LDEM_60S_120MPP_ADJ_EFFRES.TIF`: $1,047,700,755\text{ bytes}$ ($999.17\text{ MB}$)
-- **Elevation-Only Subset Size:** **$1.538\text{ GB}$** ($1,537,804,815\text{ bytes}$).
-- **Total Selected 5-File Candidate Subset:** **$3.457\text{ GB}$** ($3,456,873,277\text{ bytes}$).
-- **Verification Status:** Sizes retrieved via HTTP `HEAD` `Content-Length`. Checksums remain `UNVERIFIED_PENDING_DOWNLOAD` under Gate G0 download restrictions.
+The executable selection is the seven-file 80/240 m Product 90 bundle defined by
+`NASA_DATA_STAGING_MANIFEST.md`: four 80 m regional assets totaling
+`809,853,466` bytes and three 240 m far-field assets totaling `745,797,917`
+bytes. The combined Product 90 total is **`1,555,651,383` bytes**. Each file must
+be paired with its documented companions and pass the Step 7, dual-fetch SHA-256,
+base-IFD, CRS, NoData, and grid-alignment checks before use. See
+`V3_NASA_LOLA_PRODUCT_DECISION.md` for the authoritative selection and the
+remaining private-storage gate; this report does not authorize an alternative
+40/120 m bundle.
 
 ---
 
@@ -54,7 +55,7 @@ Gate G0 approves scientific source selection and research specifications only—
 | Subsystem / Item ID | Evaluated Item | Gate G0 Classification | Technical Rationale & Preconditions |
 | :--- | :--- | :--- | :--- |
 | **G0-01** | NASA-Only Data Provenance Boundary | **APPROVED** | Foreign spacecraft (Kaguya SLDEM, Chandrayaan M3) and third-party databases (Robbins) strictly excluded. |
-| **G0-02** | LOLA Product 90 Regional & Far-Field Subset | **CONDITIONAL** | Approved conditionally on provisional subset manifest ($3.46\text{ GB}$, $1.54\text{ GB}$ elevation-only); full payload verification and overlap continuity checks required in G3/G4. |
+| **G0-02** | LOLA Product 90 Regional & Far-Field Subset | **CONDITIONAL** | Current executable selection is the 80/240 m seven-file bundle (`1,555,651,383` bytes); full payload verification and overlap continuity checks remain required in G3/G4. |
 | **G0-03** | LOLA Product 69 Contextual Illumination & PSR | **CONDITIONAL** | Approved conditionally as long-term contextual layers; mission-epoch time-window and mast-height modeling preserved for G5/G6. |
 | **G0-04** | LOLA Product 81 Regional Mosaic ($87.5^\circ\text{S}\text{--}90^\circ\text{S}$) | **CONDITIONAL** | Approved conditionally for regions south of $-87.5^\circ$; requires `LDEC` companion raster to flag blended/interpolated cells; covers only 5 of 13 candidate regions fully. |
 | **G0-05** | LOLA Product 78 Targeted Site Suites | **CONDITIONAL** | Approved conditionally for targeted ROI elevation, slope, count, and error; 100 clone files deferred pending methodology review. |

@@ -135,8 +135,8 @@ Architects a cross-platform (Windows, Linux, macOS) CSPICE/SpiceyPy astrodynamic
 #### Subsystem E: Multi-Scale Terrain Subsystem (`TERRAIN_MULTI_SCALE_ARCHITECTURE.md`)
 Designs the concentric three-tier topography engine, properly allocating all G0-approved sources:
 - **Tier 1 (Near-Field, $0\text{--}5\text{ km}$)**: LROC NAC Stereo DTMs ($3.5\text{ m}$), LOLA/LROC Shape-from-Shading SDEMs (**Product 104**, $5\text{ m}$ for selected Artemis regions), and LOLA South Pole Mosaic (Product 81, $5\text{ m}$, strictly south of $-87.5^\circ$).
-- **Tier 2 (Regional, $5\text{--}25\text{ km}$)**: LOLA Regional Polar DEM (Product 90 `80S_40M`, $40\text{ m}$) and LOLA Targeted Site DEMs (**Product 78**, $20\text{ m}$).
-- **Tier 3 (Far-Field, $25\text{--}120\text{ km}$)**: LOLA Polar DEM (Product 90 `60S_120M`, $120\text{ m}$).
+- **Tier 2 (Regional, $5\text{--}25\text{ km}$)**: LOLA Regional Polar DEM (Product 90 `80S_80M`, $80\text{ m}$) with aligned LDEC, EFFRES, and ERR companions.
+- **Tier 3 (Far-Field, $25\text{--}120\text{ km}$)**: LOLA Polar DEM (Product 90 `60S_240M`, $240\text{ m}$) with aligned EFFRES and ERR companions.
 - **Nominal Spacing vs. Resolving Power**: Explicitly distinguishes grid cell spacing from independent physical resolution.
 - **LDEC Semantics**: Retains LDEC strictly as an observation-support indicator (laser return count), never as a standalone binary interpolation flag.
 - **Continuity Protocol**: Governs multi-scale grid transitions via the 6-step Gate G3 seam validation suite.
