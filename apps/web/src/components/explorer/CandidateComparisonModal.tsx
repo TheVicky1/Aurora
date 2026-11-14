@@ -1,5 +1,8 @@
 "use client";
 
+import styles from "./workspace.module.css";
+
+import { useEffect, useRef } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import { LANDING_CANDIDATES } from "@/lib/explorer/data";
 
@@ -19,11 +22,28 @@ export function CandidateComparisonModal({
     selectCandidate
   } = useExplorer();
 
-  if (!isOpen) return null;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (isOpen) dialog?.showModal();
+    else dialog?.close();
+    return () => { dialog?.close(); };
+  }, [isOpen]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
-      <div className="w-full max-w-5xl rounded-2xl border border-cyan-800/60 bg-slate-950/95 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-200 font-mono">
+    <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="comparison-dialog-title" onCancel={onClose}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'
+        )).filter((element) => element.getClientRects().length > 0);
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }}
+    >
+      <div className={styles.dialogSurface}>
         {/* Modal Top Bar */}
         <div className="flex items-center justify-between border-b border-cyan-950/80 bg-slate-900/60 px-6 py-4">
           <div className="flex items-center gap-3">
@@ -31,7 +51,7 @@ export function CandidateComparisonModal({
               ⇄
             </div>
             <div>
-              <h2 className="text-sm font-bold tracking-wider text-white uppercase">
+              <h2 id="comparison-dialog-title" className="text-sm font-bold tracking-wider text-white uppercase">
                 Landing Site Comparison Matrix (Gate G6)
               </h2>
               <div className="text-[10px] text-cyan-400">
@@ -43,6 +63,7 @@ export function CandidateComparisonModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close dialog"
             className="text-slate-400 hover:text-white text-lg p-1"
           >
             ✕
@@ -255,6 +276,6 @@ export function CandidateComparisonModal({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
