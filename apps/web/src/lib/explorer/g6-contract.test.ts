@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import fixture from "./fixtures/synthetic-g6-http.json";
+import { assertG6EvaluationRequest, decodeG6Capabilities, decodeG6EvaluationResponse } from "./g6-contract";
+
+const alpha = fixture.cases["SYNTHETIC-G6-ALPHA"];
+const steep = fixture.cases["SYNTHETIC-G6-STEEP"];
+const noData = fixture.cases["SYNTHETIC-G6-NODATA"];
+
+describe("G6 synthetic verification HTTP contract", () => {
+  it("accepts the advertised synthetic capabilities", () => {
+    const capabilities = decodeG6Capabilities(fixture.capabilities);
+    expect(capabilities.supported_candidate_ids).toEqual(Object.keys(fixture.cases));
+    expect(capabilities.real_data_execution).toBe(false);
+  });
+
+  it.each([
+    { real_data_execution: true },
+    { version: "future" },
+    { supported_candidate_ids: ["duplicate", "duplicate"] },
+    { supported_requirements: ["earth_visibility_fraction"] }
+  ])("rejects unsupported capability metadata %j", patch => {
+    expect(() => decodeG6Capabilities({ ...fixture.capabilities, ...patch })).toThrow();
+  });
+
+  it.each([
+    [alpha, "SUITABLE"],
+    [steep, "UNSUITABLE"],
+    [noData, "INSUFFICIENT_DATA"]
+  ] as const)("decodes FastAPI fixture outcome %s as %s", (testCase, outcome) => {
+    const result = decodeG6EvaluationResponse(testCase.response, testCase.request);
+    expect(result.scientific_validity).toBe("SYNTHETIC_VERIFICATION_ONLY");
+    expect(result.assessment.outcome).toBe(outcome);
+    if (outcome !== "SUITABLE") expect(result.assessment.suitability_score).toBeNull();
+  });
+
+  it.each([
+    { ...alpha.request, candidate_id: " padded " },
+    { ...alpha.request, requirements: { ...alpha.request.requirements, analysis_window: {} } },
+    { ...alpha.request, requirements: { ...alpha.request.requirements, max_slope_deg: Infinity } },
+    { ...alpha.request, requirements: {} },
+    { ...alpha.request, coordinates: [0, 0] }
+  ])("rejects invalid or unattributable requests", request => {
+    expect(() => assertG6EvaluationRequest(request)).toThrow();
+  });
+
+  it("rejects a different candidate at the envelope, result, or provenance boundary", () => {
+    const payload = structuredClone(alpha.response);
+    expect(() => decodeG6EvaluationResponse(payload, steep.request)).toThrow();
+    payload.assessment.candidate_id = steep.request.candidate_id;
+    expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow();
+    payload.assessment.candidate_id = alpha.request.candidate_id;
+    payload.assessment.provenance.candidate_id = steep.request.candidate_id;
+    expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow();
+  });
+
+  it("rejects missing or altered threshold, unit, severity, and duplicate evidence", () => {
+    const payload = structuredClone(alpha.response);
+    const original = payload.assessment.constraint_evaluations[0];
+    for (const changes of [{ threshold_value: 4 }, { units: "m" }, { severity: "PREFERENCE_WARNING" }]) {
+      payload.assessment.constraint_evaluations[0] = { ...original, ...changes };
+      expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow();
+    }
+    payload.assessment.constraint_evaluations[0] = payload.assessment.constraint_evaluations[1];
+    expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow();
+  });
+
+  it.each([
+    { execution_status: "COMPUTED_REAL_DATA" },
+    { scientific_validity: undefined },
+    { data_source_mode: "BENCHMARK" }
+  ])("rejects unsupported evidence labels %j", patch => {
+    expect(() => decodeG6EvaluationResponse({ ...alpha.response, ...patch }, alpha.request)).toThrow();
+  });
+
+  it("rejects missing scientific provenance and scores that contradict evidence", () => {
+    const payload = structuredClone(alpha.response);
+    payload.assessment.provenance.mission_profile_fingerprint = "";
+    expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow();
+    const insufficient = structuredClone(noData.response);
+    expect(() => decodeG6EvaluationResponse({
+      ...insufficient, assessment: { ...insufficient.assessment, suitability_score: 10 }
+    }, noData.request)).toThrow();
+  });
+});

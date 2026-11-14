@@ -1,0 +1,547 @@
+{
+  "capabilities": {
+    "real_data_execution": false,
+    "service": "AURORA_G6_CANDIDATE_ASSESSMENT",
+    "status": "SYNTHETIC_VERIFICATION_ONLY",
+    "supported_candidate_ids": [
+      "SYNTHETIC-G6-ALPHA",
+      "SYNTHETIC-G6-NODATA",
+      "SYNTHETIC-G6-STEEP"
+    ],
+    "supported_requirements": [
+      "max_slope_deg",
+      "max_roughness_m",
+      "min_illumination_fraction",
+      "max_continuous_darkness_seconds",
+      "min_terrain_coverage_fraction",
+      "min_illumination_coverage_fraction"
+    ],
+    "unsupported_requirements": [
+      "earth_visibility_fraction",
+      "observer_height_m",
+      "footprint_radius_m",
+      "analysis_window",
+      "real_nasa_data_selection"
+    ],
+    "version": "AURORA-G6-HTTP-V1",
+    "warnings": [
+      "Responses use server-owned synthetic fixtures and are not NASA observations.",
+      "No response establishes landing safety, communication link feasibility, or mission approval."
+    ]
+  },
+  "cases": {
+    "SYNTHETIC-G6-ALPHA": {
+      "request": {
+        "candidate_id": "SYNTHETIC-G6-ALPHA",
+        "requirements": {
+          "max_continuous_darkness_seconds": 86400.0,
+          "max_roughness_m": 0.75,
+          "max_slope_deg": 12.0,
+          "min_illumination_coverage_fraction": 0.9,
+          "min_illumination_fraction": 0.6,
+          "min_terrain_coverage_fraction": 0.9
+        }
+      },
+      "response": {
+        "assessment": {
+          "candidate_id": "SYNTHETIC-G6-ALPHA",
+          "candidate_name": "Synthetic South-Pole Alpha",
+          "conditions_and_caveats": [],
+          "constraint_evaluations": [
+            {
+              "constraint_id": "C_MAX_SLOPE",
+              "margin": 7.1,
+              "name": "Maximum Footprint Slope",
+              "observed_value": 4.9,
+              "rationale": "Observed 4.90 deg meets threshold 12.00 deg. Margin: +7.10 deg below limit.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 12.0,
+              "units": "deg"
+            },
+            {
+              "constraint_id": "C_MAX_ROUGHNESS",
+              "margin": 0.53,
+              "name": "Maximum Footprint Roughness",
+              "observed_value": 0.22,
+              "rationale": "Observed 0.22 m meets threshold 0.75 m. Margin: +0.53 m below limit.",
+              "severity": "PREFERENCE_WARNING",
+              "status": "PASSED",
+              "threshold_value": 0.75,
+              "units": "m"
+            },
+            {
+              "constraint_id": "C_MIN_ILLUMINATION",
+              "margin": 0.22,
+              "name": "Minimum Illumination Availability",
+              "observed_value": 0.82,
+              "rationale": "Observed 0.82 fraction meets threshold 0.60 fraction. Margin: +0.22 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.6,
+              "units": "fraction"
+            },
+            {
+              "constraint_id": "C_MAX_DARKNESS",
+              "margin": 82800.0,
+              "name": "Maximum Continuous Darkness",
+              "observed_value": 3600.0,
+              "rationale": "Observed 3600.00 seconds meets threshold 86400.00 seconds. Margin: +82800.00 seconds below limit.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 86400.0,
+              "units": "seconds"
+            },
+            {
+              "constraint_id": "C_MIN_TERRAIN_COVERAGE",
+              "margin": 0.1,
+              "name": "Minimum Valid Terrain Coverage",
+              "observed_value": 1.0,
+              "rationale": "Observed 1.00 fraction meets threshold 0.90 fraction. Margin: +0.10 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.9,
+              "units": "fraction"
+            },
+            {
+              "constraint_id": "C_MIN_ILLUM_COVERAGE",
+              "margin": 0.1,
+              "name": "Minimum Temporal Simulation Coverage",
+              "observed_value": 1.0,
+              "rationale": "Observed 1.00 fraction meets threshold 0.90 fraction. Margin: +0.10 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.9,
+              "units": "fraction"
+            }
+          ],
+          "criterion_scores": [
+            {
+              "criterion_id": "SLOPE",
+              "name": "Terrain Slope (p95)",
+              "normalized_score": 0.6417,
+              "rationale": "p95 slope 4.30 deg vs max 12.0 deg.",
+              "raw_value": 4.3,
+              "weight": 0.25,
+              "weighted_contribution": 16.04
+            },
+            {
+              "criterion_id": "ROUGHNESS",
+              "name": "Surface Roughness (RMS)",
+              "normalized_score": 0.7067,
+              "rationale": "Roughness 0.22 m vs max 0.75 m.",
+              "raw_value": 0.22,
+              "weight": 0.2,
+              "weighted_contribution": 14.13
+            },
+            {
+              "criterion_id": "ILLUMINATION",
+              "name": "Direct Illumination Availability",
+              "normalized_score": 1.0,
+              "rationale": "Mean illum 82.0% vs req 60.0%.",
+              "raw_value": 0.82,
+              "weight": 0.25,
+              "weighted_contribution": 25.0
+            },
+            {
+              "criterion_id": "SHADOW_DURATION",
+              "name": "Continuous Shadow Duration",
+              "normalized_score": 0.9583,
+              "rationale": "Darkness 1.0h vs limit 24.0h.",
+              "raw_value": 3600.0,
+              "weight": 0.15,
+              "weighted_contribution": 14.37
+            },
+            {
+              "criterion_id": "DATA_CONFIDENCE",
+              "name": "Evidence Completeness & Uncertainty",
+              "normalized_score": 0.95,
+              "rationale": "Spatial 100.0%, temporal 100.0%, vertical uncertainty: \u00b10.25m.",
+              "raw_value": 1.0,
+              "weight": 0.15,
+              "weighted_contribution": 14.25
+            }
+          ],
+          "explanation_summary": "Suitability Score: 83.8/100 (SUITABLE). Key strengths: Direct Illumination Availability, Continuous Shadow Duration, Evidence Completeness & Uncertainty.",
+          "failed_constraints": [],
+          "hard_constraints_passed": true,
+          "illumination_statistics": {
+            "fraction_meeting_illum_threshold": 1.0,
+            "intermittent_cell_fraction": 0.05,
+            "is_spatial_footprint_resolved": false,
+            "max_continuous_darkness_seconds": 3600.0,
+            "mean_illumination_fraction": 0.82,
+            "min_illumination_fraction": 0.75,
+            "persistent_shadow_cell_fraction": 0.0,
+            "psr_candidate_present": false,
+            "psr_classification": "NOT_EVALUATED",
+            "spatial_correspondence_notes": [
+              "Synthetic center-point temporal fixture; spatial footprint variation is unresolved."
+            ],
+            "spatial_footprint_coverage_fraction": 1.0,
+            "temporal_coverage_fraction": 1.0,
+            "total_temporal_samples": 24,
+            "valid_temporal_samples": 24
+          },
+          "is_evaluable": true,
+          "outcome": "SUITABLE",
+          "profile_id": "explorer-g6-request-v1",
+          "profile_name": "Explorer G6 Synthetic Verification Profile",
+          "provenance": {
+            "assessment_engine_version": "AURORA-G6-ENGINE-V1.0.0",
+            "calculation_method": "TWO_STAGE_CONSTRAINED_WEIGHTED_ASSESSMENT",
+            "candidate_fingerprint": "SCI-9133cb199422567d",
+            "candidate_id": "SYNTHETIC-G6-ALPHA",
+            "candidate_record_version": 1,
+            "candidate_scientific_version": 1,
+            "candidate_version": 1,
+            "evaluation_timestamp_utc": "2026-11-14T00:00:00Z",
+            "metadata": {},
+            "mission_profile_fingerprint": "624c6c702a2b9b9d",
+            "mission_profile_id": "explorer-g6-request-v1",
+            "mission_profile_version": 1,
+            "scoring_model_version": "AURORA-G6-SCORING-V1.0.0",
+            "simulation_reference_id": "AURORA_SYNTHETIC_G5_FIXTURE_V1",
+            "terrain_crs": "AURORA_SYNTHETIC_LON_LAT_DEG_V1",
+            "terrain_dataset_id": "AURORA_SYNTHETIC_G6_FIXTURE_V1"
+          },
+          "spatial_coverage_fraction": 1.0,
+          "suitability_score": 83.79,
+          "temporal_coverage_fraction": 1.0,
+          "terrain_statistics": {
+            "fraction_below_slope_threshold": 1.0,
+            "mad_roughness_m": 0.18,
+            "max_roughness_m": 0.52,
+            "max_slope_deg": 4.9,
+            "mean_roughness_m": 0.22,
+            "mean_slope_deg": 3.1,
+            "missing_terrain_cells": 0,
+            "p50_slope_deg": 3.0,
+            "p95_slope_deg": 4.3,
+            "terrain_coverage_fraction": 1.0,
+            "total_footprint_cells": 100,
+            "valid_terrain_cells": 100,
+            "vertical_uncertainty_m": 0.25
+          },
+          "uncertainty_state": "MEASURED_PROPAGATION"
+        },
+        "candidate_id": "SYNTHETIC-G6-ALPHA",
+        "data_source_mode": "SERVER_OWNED_SYNTHETIC_FIXTURE",
+        "execution_status": "COMPUTED_SYNTHETIC_VERIFICATION",
+        "scientific_validity": "SYNTHETIC_VERIFICATION_ONLY",
+        "warnings": [
+          "Synthetic fixture result: not a NASA observation or real lunar site qualification.",
+          "Unavailable terrain or temporal evidence fails closed and withholds suitability scoring."
+        ]
+      }
+    },
+    "SYNTHETIC-G6-NODATA": {
+      "request": {
+        "candidate_id": "SYNTHETIC-G6-NODATA",
+        "requirements": {
+          "max_continuous_darkness_seconds": 86400.0,
+          "max_roughness_m": 0.75,
+          "max_slope_deg": 12.0,
+          "min_illumination_coverage_fraction": 0.9,
+          "min_illumination_fraction": 0.6,
+          "min_terrain_coverage_fraction": 0.9
+        }
+      },
+      "response": {
+        "assessment": {
+          "candidate_id": "SYNTHETIC-G6-NODATA",
+          "candidate_name": "Synthetic NoData Control",
+          "conditions_and_caveats": [
+            "Data Warning: Maximum Footprint Roughness unverified due to missing data."
+          ],
+          "constraint_evaluations": [
+            {
+              "constraint_id": "C_MAX_SLOPE",
+              "margin": null,
+              "name": "Maximum Footprint Slope",
+              "observed_value": null,
+              "rationale": "Required scientific data is missing or incomplete.",
+              "severity": "MANDATORY",
+              "status": "UNKNOWN",
+              "threshold_value": 12.0,
+              "units": "deg"
+            },
+            {
+              "constraint_id": "C_MAX_ROUGHNESS",
+              "margin": null,
+              "name": "Maximum Footprint Roughness",
+              "observed_value": null,
+              "rationale": "Required scientific data is missing or incomplete.",
+              "severity": "PREFERENCE_WARNING",
+              "status": "UNKNOWN",
+              "threshold_value": 0.75,
+              "units": "m"
+            },
+            {
+              "constraint_id": "C_MIN_ILLUMINATION",
+              "margin": 0.22,
+              "name": "Minimum Illumination Availability",
+              "observed_value": 0.82,
+              "rationale": "Observed 0.82 fraction meets threshold 0.60 fraction. Margin: +0.22 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.6,
+              "units": "fraction"
+            },
+            {
+              "constraint_id": "C_MAX_DARKNESS",
+              "margin": 82800.0,
+              "name": "Maximum Continuous Darkness",
+              "observed_value": 3600.0,
+              "rationale": "Observed 3600.00 seconds meets threshold 86400.00 seconds. Margin: +82800.00 seconds below limit.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 86400.0,
+              "units": "seconds"
+            },
+            {
+              "constraint_id": "C_MIN_TERRAIN_COVERAGE",
+              "margin": -0.9,
+              "name": "Minimum Valid Terrain Coverage",
+              "observed_value": 0.0,
+              "rationale": "Coverage 0.0% is below required 90.0%; cannot establish safety.",
+              "severity": "MANDATORY",
+              "status": "UNKNOWN",
+              "threshold_value": 0.9,
+              "units": "fraction"
+            },
+            {
+              "constraint_id": "C_MIN_ILLUM_COVERAGE",
+              "margin": 0.1,
+              "name": "Minimum Temporal Simulation Coverage",
+              "observed_value": 1.0,
+              "rationale": "Observed 1.00 fraction meets threshold 0.90 fraction. Margin: +0.10 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.9,
+              "units": "fraction"
+            }
+          ],
+          "criterion_scores": [],
+          "explanation_summary": "Candidate classified as INSUFFICIENT_DATA due to missing coverage: Maximum Footprint Slope (Required scientific data is missing or incomplete.); Minimum Valid Terrain Coverage (Coverage 0.0% is below required 90.0%; cannot establish safety.); Terrain data coverage (0.0%) is below mandatory threshold (90.0%).. Suitability scoring cannot be defensibly computed.",
+          "failed_constraints": [],
+          "hard_constraints_passed": false,
+          "illumination_statistics": {
+            "fraction_meeting_illum_threshold": 1.0,
+            "intermittent_cell_fraction": 0.05,
+            "is_spatial_footprint_resolved": false,
+            "max_continuous_darkness_seconds": 3600.0,
+            "mean_illumination_fraction": 0.82,
+            "min_illumination_fraction": 0.75,
+            "persistent_shadow_cell_fraction": 0.0,
+            "psr_candidate_present": false,
+            "psr_classification": "NOT_EVALUATED",
+            "spatial_correspondence_notes": [
+              "Synthetic center-point temporal fixture; spatial footprint variation is unresolved."
+            ],
+            "spatial_footprint_coverage_fraction": 1.0,
+            "temporal_coverage_fraction": 1.0,
+            "total_temporal_samples": 24,
+            "valid_temporal_samples": 24
+          },
+          "is_evaluable": false,
+          "outcome": "INSUFFICIENT_DATA",
+          "profile_id": "explorer-g6-request-v1",
+          "profile_name": "Explorer G6 Synthetic Verification Profile",
+          "provenance": {
+            "assessment_engine_version": "AURORA-G6-ENGINE-V1.0.0",
+            "calculation_method": "TWO_STAGE_CONSTRAINED_WEIGHTED_ASSESSMENT",
+            "candidate_fingerprint": "SCI-4a49ab15a4b82f92",
+            "candidate_id": "SYNTHETIC-G6-NODATA",
+            "candidate_record_version": 1,
+            "candidate_scientific_version": 1,
+            "candidate_version": 1,
+            "evaluation_timestamp_utc": "2026-11-14T00:00:00Z",
+            "metadata": {},
+            "mission_profile_fingerprint": "624c6c702a2b9b9d",
+            "mission_profile_id": "explorer-g6-request-v1",
+            "mission_profile_version": 1,
+            "scoring_model_version": "AURORA-G6-SCORING-V1.0.0",
+            "simulation_reference_id": "AURORA_SYNTHETIC_G5_FIXTURE_V1",
+            "terrain_crs": "AURORA_SYNTHETIC_LON_LAT_DEG_V1",
+            "terrain_dataset_id": "AURORA_SYNTHETIC_G6_FIXTURE_V1"
+          },
+          "spatial_coverage_fraction": 0.0,
+          "suitability_score": null,
+          "temporal_coverage_fraction": 1.0,
+          "terrain_statistics": null,
+          "uncertainty_state": "PARAMETRIC_TOLERANCE"
+        },
+        "candidate_id": "SYNTHETIC-G6-NODATA",
+        "data_source_mode": "SERVER_OWNED_SYNTHETIC_FIXTURE",
+        "execution_status": "COMPUTED_SYNTHETIC_VERIFICATION",
+        "scientific_validity": "SYNTHETIC_VERIFICATION_ONLY",
+        "warnings": [
+          "Synthetic fixture result: not a NASA observation or real lunar site qualification.",
+          "Unavailable terrain or temporal evidence fails closed and withholds suitability scoring."
+        ]
+      }
+    },
+    "SYNTHETIC-G6-STEEP": {
+      "request": {
+        "candidate_id": "SYNTHETIC-G6-STEEP",
+        "requirements": {
+          "max_continuous_darkness_seconds": 86400.0,
+          "max_roughness_m": 0.75,
+          "max_slope_deg": 12.0,
+          "min_illumination_coverage_fraction": 0.9,
+          "min_illumination_fraction": 0.6,
+          "min_terrain_coverage_fraction": 0.9
+        }
+      },
+      "response": {
+        "assessment": {
+          "candidate_id": "SYNTHETIC-G6-STEEP",
+          "candidate_name": "Synthetic Steep-Rim Control",
+          "conditions_and_caveats": [],
+          "constraint_evaluations": [
+            {
+              "constraint_id": "C_MAX_SLOPE",
+              "margin": -6.0,
+              "name": "Maximum Footprint Slope",
+              "observed_value": 18.0,
+              "rationale": "Observed 18.00 deg violates threshold 12.00 deg. Margin: -6.00 deg below limit.",
+              "severity": "MANDATORY",
+              "status": "FAILED",
+              "threshold_value": 12.0,
+              "units": "deg"
+            },
+            {
+              "constraint_id": "C_MAX_ROUGHNESS",
+              "margin": 0.53,
+              "name": "Maximum Footprint Roughness",
+              "observed_value": 0.22,
+              "rationale": "Observed 0.22 m meets threshold 0.75 m. Margin: +0.53 m below limit.",
+              "severity": "PREFERENCE_WARNING",
+              "status": "PASSED",
+              "threshold_value": 0.75,
+              "units": "m"
+            },
+            {
+              "constraint_id": "C_MIN_ILLUMINATION",
+              "margin": 0.22,
+              "name": "Minimum Illumination Availability",
+              "observed_value": 0.82,
+              "rationale": "Observed 0.82 fraction meets threshold 0.60 fraction. Margin: +0.22 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.6,
+              "units": "fraction"
+            },
+            {
+              "constraint_id": "C_MAX_DARKNESS",
+              "margin": 82800.0,
+              "name": "Maximum Continuous Darkness",
+              "observed_value": 3600.0,
+              "rationale": "Observed 3600.00 seconds meets threshold 86400.00 seconds. Margin: +82800.00 seconds below limit.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 86400.0,
+              "units": "seconds"
+            },
+            {
+              "constraint_id": "C_MIN_TERRAIN_COVERAGE",
+              "margin": 0.1,
+              "name": "Minimum Valid Terrain Coverage",
+              "observed_value": 1.0,
+              "rationale": "Observed 1.00 fraction meets threshold 0.90 fraction. Margin: +0.10 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.9,
+              "units": "fraction"
+            },
+            {
+              "constraint_id": "C_MIN_ILLUM_COVERAGE",
+              "margin": 0.1,
+              "name": "Minimum Temporal Simulation Coverage",
+              "observed_value": 1.0,
+              "rationale": "Observed 1.00 fraction meets threshold 0.90 fraction. Margin: +0.10 fraction above threshold.",
+              "severity": "MANDATORY",
+              "status": "PASSED",
+              "threshold_value": 0.9,
+              "units": "fraction"
+            }
+          ],
+          "criterion_scores": [],
+          "explanation_summary": "Candidate classified as UNSUITABLE due to mandatory violations: Maximum Footprint Slope (Observed 18.00 deg violates threshold 12.00 deg. Margin: -6.00 deg below limit.). Suitability scoring was withheld under fail-closed governance.",
+          "failed_constraints": [
+            "Maximum Footprint Slope (Observed 18.00 deg violates threshold 12.00 deg. Margin: -6.00 deg below limit.)"
+          ],
+          "hard_constraints_passed": false,
+          "illumination_statistics": {
+            "fraction_meeting_illum_threshold": 1.0,
+            "intermittent_cell_fraction": 0.05,
+            "is_spatial_footprint_resolved": false,
+            "max_continuous_darkness_seconds": 3600.0,
+            "mean_illumination_fraction": 0.82,
+            "min_illumination_fraction": 0.75,
+            "persistent_shadow_cell_fraction": 0.0,
+            "psr_candidate_present": false,
+            "psr_classification": "NOT_EVALUATED",
+            "spatial_correspondence_notes": [
+              "Synthetic center-point temporal fixture; spatial footprint variation is unresolved."
+            ],
+            "spatial_footprint_coverage_fraction": 1.0,
+            "temporal_coverage_fraction": 1.0,
+            "total_temporal_samples": 24,
+            "valid_temporal_samples": 24
+          },
+          "is_evaluable": false,
+          "outcome": "UNSUITABLE",
+          "profile_id": "explorer-g6-request-v1",
+          "profile_name": "Explorer G6 Synthetic Verification Profile",
+          "provenance": {
+            "assessment_engine_version": "AURORA-G6-ENGINE-V1.0.0",
+            "calculation_method": "TWO_STAGE_CONSTRAINED_WEIGHTED_ASSESSMENT",
+            "candidate_fingerprint": "SCI-4434bb7862fe4816",
+            "candidate_id": "SYNTHETIC-G6-STEEP",
+            "candidate_record_version": 1,
+            "candidate_scientific_version": 1,
+            "candidate_version": 1,
+            "evaluation_timestamp_utc": "2026-11-14T00:00:00Z",
+            "metadata": {},
+            "mission_profile_fingerprint": "624c6c702a2b9b9d",
+            "mission_profile_id": "explorer-g6-request-v1",
+            "mission_profile_version": 1,
+            "scoring_model_version": "AURORA-G6-SCORING-V1.0.0",
+            "simulation_reference_id": "AURORA_SYNTHETIC_G5_FIXTURE_V1",
+            "terrain_crs": "AURORA_SYNTHETIC_LON_LAT_DEG_V1",
+            "terrain_dataset_id": "AURORA_SYNTHETIC_G6_FIXTURE_V1"
+          },
+          "spatial_coverage_fraction": 1.0,
+          "suitability_score": null,
+          "temporal_coverage_fraction": 1.0,
+          "terrain_statistics": {
+            "fraction_below_slope_threshold": 1.0,
+            "mad_roughness_m": 0.18,
+            "max_roughness_m": 0.52,
+            "max_slope_deg": 18.0,
+            "mean_roughness_m": 0.22,
+            "mean_slope_deg": 14.0,
+            "missing_terrain_cells": 0,
+            "p50_slope_deg": 3.0,
+            "p95_slope_deg": 15.5,
+            "terrain_coverage_fraction": 1.0,
+            "total_footprint_cells": 100,
+            "valid_terrain_cells": 100,
+            "vertical_uncertainty_m": 0.25
+          },
+          "uncertainty_state": "MEASURED_PROPAGATION"
+        },
+        "candidate_id": "SYNTHETIC-G6-STEEP",
+        "data_source_mode": "SERVER_OWNED_SYNTHETIC_FIXTURE",
+        "execution_status": "COMPUTED_SYNTHETIC_VERIFICATION",
+        "scientific_validity": "SYNTHETIC_VERIFICATION_ONLY",
+        "warnings": [
+          "Synthetic fixture result: not a NASA observation or real lunar site qualification.",
+          "Unavailable terrain or temporal evidence fails closed and withholds suitability scoring."
+        ]
+      }
+    }
+  }
+}
