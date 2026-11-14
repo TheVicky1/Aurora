@@ -375,6 +375,9 @@ class ScenarioComparisonResult(StrictSimulationModel):
         "Transparent multi-metric trade-off evaluation. Project Aurora does not synthesize "
         "arbitrary black-box universal scores."
     )
+    redistribution_tier: str = "PUBLIC_ALLOWED"
+    public_export_allowed: bool = True
+    origin_class: str = "NASA_SOLE"
 
 
 # ---------------------------------------------------------------------------
@@ -397,6 +400,9 @@ class SensitivityAnalysisResult(StrictSimulationModel):
     scenario_id: str
     tested_parameters: tuple[SensitivityParameter, ...]
     feasibility_boundary_summary: str
+    redistribution_tier: str = "PUBLIC_ALLOWED"
+    public_export_allowed: bool = True
+    origin_class: str = "NASA_SOLE"
 
 
 # ---------------------------------------------------------------------------
@@ -417,6 +423,9 @@ class SimulationExecutionProvenance(StrictSimulationModel):
     algorithm_version: str = "AURORA-M5-ENGINE-V1.0.0"
     sha256_digest: str
     uncertainties_and_limitations: tuple[str, ...]
+    redistribution_tier: str = "PUBLIC_ALLOWED"
+    public_export_allowed: bool = True
+    origin_class: str = "NASA_SOLE"
 
 
 class MissionSimulationReport(StrictSimulationModel):
