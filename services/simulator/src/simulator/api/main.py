@@ -6,6 +6,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from simulator.api.g6 import (
+    G6CandidateAssessmentRequest,
+    G6CandidateAssessmentResponse,
+    G6CapabilitiesResponse,
+    evaluate_synthetic_g6,
+    g6_capabilities,
+)
 from simulator.contracts import (
     CapabilityResponse,
     CapabilityUnavailableDetail,
@@ -82,6 +89,26 @@ def create_simulation(request: SimulationRequest) -> SimulationResult:
             request_coordinate=request.coordinate,
         ).model_dump(mode="json"),
     )
+
+
+# ---------------------------------------------------------------------------
+# G6: Candidate Landing-Site Assessment (synthetic verification only)
+# ---------------------------------------------------------------------------
+@app.get("/api/v1/assessments/g6/capabilities")
+def g6_assessment_capabilities() -> G6CapabilitiesResponse:
+    """Expose the exact evidence and input boundary of the initial G6 HTTP API."""
+    return g6_capabilities()
+
+
+@app.post(
+    "/api/v1/assessments/g6/candidates/evaluate",
+    response_model=G6CandidateAssessmentResponse,
+)
+def evaluate_g6_candidate_endpoint(
+    request: G6CandidateAssessmentRequest,
+) -> G6CandidateAssessmentResponse:
+    """Evaluate server-owned synthetic evidence under supported mission thresholds."""
+    return evaluate_synthetic_g6(request)
 
 
 # ---------------------------------------------------------------------------

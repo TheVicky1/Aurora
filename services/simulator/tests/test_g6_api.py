@@ -1,0 +1,131 @@
+"""Integration tests for the fail-closed synthetic-only G6 HTTP boundary."""
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from simulator.api.g6 import (
+    G6CandidateAssessmentRequest,
+    G6CandidateAssessmentResponse,
+    G6DataSourceMode,
+    G6ExecutionStatus,
+    G6ScientificValidity,
+    evaluate_synthetic_g6,
+)
+from simulator.api.main import app
+
+client = TestClient(app)
+
+
+def _request(candidate_id: str = "SYNTHETIC-G6-ALPHA") -> dict[str, object]:
+    return {
+        "candidate_id": candidate_id,
+        "requirements": {
+            "max_slope_deg": 12.0,
+            "max_roughness_m": 0.75,
+            "min_illumination_fraction": 0.60,
+            "max_continuous_darkness_seconds": 86_400.0,
+            "min_terrain_coverage_fraction": 0.90,
+            "min_illumination_coverage_fraction": 0.90,
+        },
+    }
+
+
+def test_g6_capabilities_are_explicitly_synthetic_and_bounded() -> None:
+    response = client.get("/api/v1/assessments/g6/capabilities")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "SYNTHETIC_VERIFICATION_ONLY"
+    assert body["real_data_execution"] is False
+    assert "earth_visibility_fraction" in body["unsupported_requirements"]
+    assert "SYNTHETIC-G6-ALPHA" in body["supported_candidate_ids"]
+
+
+def test_g6_evaluates_only_server_owned_candidate_evidence() -> None:
+    response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=_request())
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["candidate_id"] == "SYNTHETIC-G6-ALPHA"
+    assert body["assessment"]["candidate_id"] == "SYNTHETIC-G6-ALPHA"
+    assert body["execution_status"] == "COMPUTED_SYNTHETIC_VERIFICATION"
+    assert body["scientific_validity"] == "SYNTHETIC_VERIFICATION_ONLY"
+    dataset_id = body["assessment"]["provenance"]["terrain_dataset_id"]
+    assert dataset_id == "AURORA_SYNTHETIC_G6_FIXTURE_V1"
+
+
+def test_g6_request_threshold_changes_recompute_the_hard_constraint() -> None:
+    payload = _request()
+    payload["requirements"] = {**payload["requirements"], "max_slope_deg": 4.0}
+
+    response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["assessment"]["outcome"] == "UNSUITABLE"
+    assert body["assessment"]["suitability_score"] is None
+    assert body["assessment"]["hard_constraints_passed"] is False
+
+
+def test_g6_missing_terrain_is_insufficient_data_not_favorable() -> None:
+    response = client.post(
+        "/api/v1/assessments/g6/candidates/evaluate",
+        json=_request("SYNTHETIC-G6-NODATA"),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["assessment"]["outcome"] == "INSUFFICIENT_DATA"
+    assert body["assessment"]["suitability_score"] is None
+    assert body["assessment"]["hard_constraints_passed"] is False
+
+
+def test_g6_rejects_unknown_candidate_without_fallback() -> None:
+    response = client.post(
+        "/api/v1/assessments/g6/candidates/evaluate",
+        json=_request("NOT-A-SERVER-OWNED-CANDIDATE"),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "candidate_not_available"
+
+
+def test_g6_rejects_unsupported_client_supplied_scientific_evidence() -> None:
+    payload = _request()
+    payload["location"] = {"latitude_deg": -89.8, "longitude_deg_east": 100.0}
+
+    response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_g6_rejects_invalid_thresholds() -> None:
+    payload = _request()
+    payload["requirements"] = {**payload["requirements"], "max_slope_deg": 0.0}
+
+    response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_g6_is_deterministic_for_identical_requests() -> None:
+    first = client.post("/api/v1/assessments/g6/candidates/evaluate", json=_request())
+    second = client.post("/api/v1/assessments/g6/candidates/evaluate", json=_request())
+
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+
+
+def test_g6_response_contract_rejects_candidate_identity_mismatch() -> None:
+    response = evaluate_synthetic_g6(G6CandidateAssessmentRequest.model_validate(_request()))
+
+    with pytest.raises(ValidationError, match="response candidate_id must match"):
+        G6CandidateAssessmentResponse(
+            execution_status=G6ExecutionStatus.COMPUTED_SYNTHETIC_VERIFICATION,
+            scientific_validity=G6ScientificValidity.SYNTHETIC_VERIFICATION_ONLY,
+            data_source_mode=G6DataSourceMode.SERVER_OWNED_SYNTHETIC_FIXTURE,
+            candidate_id="SYNTHETIC-G6-STEEP",
+            assessment=response.assessment,
+            warnings=(),
+        )
