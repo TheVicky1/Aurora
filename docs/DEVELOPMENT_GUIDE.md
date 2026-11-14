@@ -149,3 +149,19 @@ Explorer starts with 10° slope, 0.35 m mean roughness, 70% mean illumination,
 illumination. All six are sent explicitly when running G6. The browser
 verification exercises each threshold through FastAPI and checks its returned
 constraint row. Fixture evidence and its UTC timestamp are fixed by the server.
+
+### Inspect terrain evidence
+
+Select a benchmark candidate or a G6 fixture, then open Terrain in the Site
+Inspector or use the terrain link in any viewport. Evaluate the fixture in the
+Assessment view first to populate its terrain evidence. The Terrain view keeps
+benchmark and synthetic results separate, even when the candidate IDs match.
+Synthetic terrain shows valid/missing/total cells, observed and required
+coverage, supported slope and roughness, uncertainty, and provenance. The
+current response provides no elevation summary, vertical datum, terrain
+product version, or DEM resolution.
+
+The Globe, 2D Projection, and procedural Terrain Cutout remain illustrative.
+NASA-backed summaries and real visual products require candidate-bound
+backend evidence and the relevant data-governance approvals. The browser
+verification exercises terrain source labels and the no-data transition.

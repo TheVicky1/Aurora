@@ -76,6 +76,16 @@ export function decodeG6EvaluationResponse(
     throw new G6DomainValidationError(["G6 constraint evidence does not match the submitted requirements"]);
   }
 
+  const terrain = assessment.terrain_statistics;
+  if (terrain) {
+    const { total_footprint_cells: total, valid_terrain_cells: valid, missing_terrain_cells: missing } = terrain;
+    // The current G6 evaluator counts valid and missing cells across one footprint and rounds coverage to four decimals.
+    if (![total, valid, missing].every(Number.isSafeInteger) || valid > total || missing !== total - valid ||
+        Math.abs(valid / total - terrain.terrain_coverage_fraction) > 0.000051) {
+      throw new G6DomainValidationError(["G6 terrain coverage contradicts the footprint cell counts"]);
+    }
+  }
+
   const spatial = assessment.terrain_statistics?.terrain_coverage_fraction ?? 0;
   const temporal = assessment.illumination_statistics?.temporal_coverage_fraction ?? 0;
   if (Math.abs(spatial - assessment.spatial_coverage_fraction) > 0.000051 ||

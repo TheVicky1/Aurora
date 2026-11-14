@@ -97,7 +97,7 @@ it("renders one backend evaluation across Inspector, Guided Mode and comparison"
   fireEvent.click(within(inspector).getByRole("button", { name: "Run G6 assessment" }));
   for (const surface of [inspector, guided, comparison]) {
     await within(surface).findByText("SUITABLE", { selector: "strong" });
-    expect(within(surface).getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
+    expect(within(surface).getAllByText("<img src=x onerror=alert(1)>").length).toBeGreaterThan(0);
     expect(surface.querySelector("img")).toBeNull();
   }
   expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/evaluate"))).toHaveLength(1);
@@ -149,4 +149,42 @@ it("shares drafts, preserves category changes, and scopes requirements reset", a
   expect(within(mission).getByRole<HTMLSelectElement>("combobox", { name: "Mission category" }).value).toBe("science_scout");
   expect((choose as HTMLSelectElement).value).toBe("SYNTHETIC-G6-ALPHA");
   expect(vi.mocked(fetch).mock.calls.every(([path]) => String(path).endsWith("/capabilities"))).toBe(true);
+});
+
+
+it("keeps benchmark terrain separate from G6 on the same candidate ID, and clears evidence before a no-data result", async () => {
+  const id = "CANDIDATE_SHACKLETON_PEAK_A";
+  const noData = "SYNTHETIC-G6-NODATA";
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+    if (url.endsWith("/capabilities")) return Response.json(fixture.capabilities);
+    const request = JSON.parse(String(options?.body));
+    return Response.json(fixture.cases[request.candidate_id as keyof typeof fixture.cases].response);
+  }));
+  render(<ExplorerProvider><Controls /><G6CandidatePicker /><RightInspector /></ExplorerProvider>);
+  const inspector = screen.getByRole("complementary", { name: "Site Inspector Panel" });
+  const picker = screen.getByRole("combobox", { name: "G6 synthetic verification candidate" });
+  await within(picker).findByRole("option", { name: id });
+  fireEvent.click(within(inspector).getByRole("button", { name: "Terrain" }));
+  expect(within(inspector).getByText("Benchmark Topography (illustrative)")).toBeTruthy();
+  expect(within(inspector).getByText("Preset elevation (minimum / mean / maximum)")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Apply G6 verification defaults" }));
+  fireEvent.change(picker, { target: { value: id } });
+  expect(within(inspector).getByText(/Awaiting evaluation/)).toBeTruthy();
+  expect(within(inspector).queryByText("Preset elevation (minimum / mean / maximum)")).toBeNull();
+  fireEvent.click(within(inspector).getByRole("button", { name: "Assessment" }));
+  fireEvent.click(within(inspector).getByRole("button", { name: "Run G6 assessment" }));
+  await within(inspector).findByText("SUITABLE", { selector: "strong" });
+  fireEvent.click(within(inspector).getByRole("button", { name: "Terrain" }));
+  expect(within(inspector).getByText("100 / 0 / 100")).toBeTruthy();
+  expect(within(inspector).getByText("Unavailable in this response")).toBeTruthy();
+
+  fireEvent.change(picker, { target: { value: noData } });
+  expect(within(inspector).queryByText("100 / 0 / 100")).toBeNull();
+  fireEvent.click(within(inspector).getByRole("button", { name: "Assessment" }));
+  fireEvent.click(within(inspector).getByRole("button", { name: "Run G6 assessment" }));
+  await within(inspector).findByText("INSUFFICIENT DATA", { selector: "strong" });
+  fireEvent.click(within(inspector).getByRole("button", { name: "Terrain" }));
+  expect(within(inspector).getByText(/No valid terrain measurements/)).toBeTruthy();
+  expect(within(inspector).queryByText("Mean slope")).toBeNull();
 });

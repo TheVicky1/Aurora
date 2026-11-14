@@ -235,7 +235,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
               </div>
 
               <G6CandidatePicker />
-              {isG6Selected ? <G6Assessment /> : <div className="space-y-2">
+              {isG6Selected ? <G6Assessment showTerrain /> : <div className="space-y-2">
                 <h4>Benchmark candidate preview</h4>
                 {evaluatedCandidates.filter((c) => c.regionId === state.selectedRegionId).map((cand) => (
                   <button

@@ -226,3 +226,44 @@
   outline: 2px solid #67e8f9;
   outline-offset: 2px;
 }
+
+.terrainNotice {
+  overflow-wrap: anywhere;
+}
+
+.terrainLink {
+  pointer-events: auto;
+  text-decoration: underline;
+  color: #a5f3fc;
+  cursor: pointer;
+}
+
+.terrainLink:focus-visible,
+.terrainTabs button:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 2px;
+}
+
+.terrainTabs {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.terrainTabs button[aria-pressed="true"] {
+  color: #a5f3fc;
+  text-decoration: underline;
+}
+
+.terrainMetrics {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.terrainMetrics dt {
+  color: #a8baca;
+}
+
+.terrainMetrics dd {
+  margin: 0;
+}
