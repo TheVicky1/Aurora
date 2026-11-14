@@ -143,3 +143,4 @@ tests\test_g7_real_data_mobility.py ......                               [100%]
 - **Web Contract & Unit Tests (`pnpm web:test`):** 151/151 passing (100%).
 - **TypeScript & ESLint Checks (`pnpm web:typecheck`, `pnpm web:lint`):** 0 errors, 0 warnings.
 - **Ruff Python Formatter & Linter:** 236 files clean, 0 errors.
+

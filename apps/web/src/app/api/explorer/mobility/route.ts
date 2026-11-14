@@ -3,17 +3,23 @@ import { ROVER_PROFILES, TRAVERSE_ROUTES } from "@/lib/explorer/data";
 
 interface SimulatorMobilityCapabilities {
   status: string;
-  gate: string;
+  service: string;
   version: string;
-  algorithms: string[];
-  supported_profiles: string[];
-  physics_engine: {
-    downhill_regeneration: boolean;
-    braking_model: string;
-    mechanical_power_clamp: string;
-    solar_recharge: boolean;
-    battery_cutoff_enforced: boolean;
+  supported_rover_profile_ids: string[];
+  supported_algorithms: string[];
+  physics_model: {
+    gravitational_acceleration_m_s2: number;
+    dissipative_mechanical_braking: boolean;
+    regenerative_braking: boolean;
+    power_formula: string;
+    continuous_hotel_load: boolean;
+    diagonal_corner_cutting_prevention: boolean;
+    slope_speed_modulation: boolean;
   };
+  rover_profiles?: Record<string, unknown>;
+  supported_candidate_ids?: string[];
+  real_data_execution?: boolean;
+  warnings?: string[];
 }
 
 async function checkSimulatorMobility(): Promise<{
@@ -53,9 +59,11 @@ export async function GET() {
       backend_live_connected: true,
       simulator_capabilities: capabilities,
       physics_rules: {
-        downhill_energy_regeneration: capabilities.physics_engine.downhill_regeneration,
-        braking_model: capabilities.physics_engine.braking_model,
-        power_clamp: capabilities.physics_engine.mechanical_power_clamp
+        downhill_energy_regeneration: capabilities.physics_model.regenerative_braking,
+        braking_model: capabilities.physics_model.dissipative_mechanical_braking
+          ? "DISSIPATIVE_MECHANICAL_POWER_CLAMP_ZERO"
+          : "UNCONSTRAINED",
+        power_clamp: capabilities.physics_model.power_formula
       },
       disclaimer:
         "Surface mobility engine connected to Python G7 SurfaceMobilityService with mechanistic power and A* pathfinding.",
