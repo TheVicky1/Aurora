@@ -11,9 +11,10 @@ export const errorMessages: Record<G6ErrorKind, string> = {
   timeout: "The G6 request timed out.",
   network: "Could not reach the G6 service.",
   "candidate-unavailable": "This candidate is unavailable for G6 assessment.",
-  "service-unavailable": "The G6 service is unavailable.",
+  "service-unavailable": "The simulator could not be reached for G6. Check availability again in a moment.",
+  "g6-endpoint-missing": "The simulator is running, but this version does not provide G6.",
   "invalid-input": "G6 rejected the assessment inputs. Review the applied constraints.",
-  "invalid-response": "The G6 response failed validation.",
+  "invalid-response": "The simulator returned an incompatible G6 response.",
   "http-error": "The G6 service returned an unexpected response."
 };
 
@@ -33,8 +34,9 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
   return (
     <section className={styles.g6Section} aria-label="G6 candidate selection">
       <label>
-        <span>G6 synthetic verification candidate</span>
+        <span>Synthetic assessment</span>
         <select
+          aria-label="G6 synthetic verification candidate"
           value={isG6Selected && ids.includes(selected) ? selected : ""}
           disabled={ids.length === 0}
           onChange={event => {
@@ -44,7 +46,7 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
             if (id) onSelect?.();
           }}
         >
-          <option value="">Select a fixture</option>
+          <option value="">Choose a test site</option>
           {ids.map(id => <option key={id} value={id}>{id}</option>)}
         </select>
       </label>
@@ -77,7 +79,15 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
       <h3>G6 synthetic verification</h3>
       <p>Server-owned fixtures use fixed evidence. Explorer epoch, footprint, observer height, Earth visibility and rover controls are outside this assessment.</p>
       {state.selectedCandidateId && <p>Candidate <strong>{state.selectedCandidateId}</strong></p>}
-      {!request && <p role="status">Assessment unavailable. Check G6 availability and select an advertised fixture.</p>}
+      {!request && (
+        <div>
+          <p role="status">{g6.discovery.status === "loading" ? "Checking G6 availability…"
+            : g6.discovery.status === "error" ? errorMessages[g6.discovery.error]
+              : "Choose an available test site to run an assessment."}</p>
+          {!summary && g6.discovery.status === "error" &&
+            <button type="button" onClick={g6.refreshCapabilities}>Retry G6 availability</button>}
+        </div>
+      )}
       {displayed && (
         <>
           <details>

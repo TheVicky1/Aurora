@@ -993,6 +993,7 @@ def test_stage_assets_and_validate_assets_independent_of_groups(tmp_path: Path) 
             network_execution_enabled=True,
             owner_signoff_ref="TEST-SIGNOFF",
             allow_ci_override=True,
+            min_free_headroom_bytes=0,
         ),
         run_post_validation=True,
     )

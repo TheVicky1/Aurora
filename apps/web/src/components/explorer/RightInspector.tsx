@@ -17,7 +17,7 @@ import type {
 
 type InspectorTab = "overview" | "approach" | "simulation" | "terrain" | "illumination" | "mobility" | "scoring" | "provenance";
 
-export function RightInspector({ navigation }: { navigation?: { tab: "terrain" | "illumination" } }) {
+export function RightInspector({ navigation }: { navigation?: { tab: InspectorTab } }) {
   const {
     state,
     isG6Selected,
@@ -166,9 +166,6 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
           <div className="border-b border-cyan-950/50 bg-slate-900/40 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400">
-                  {selectedCandidate.id}
-                </span>
                 <h2 className="text-base font-bold text-white tracking-tight">
                   {selectedCandidate.name}
                 </h2>
@@ -176,14 +173,14 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
               <div>{getOutcomeBadge(selectedCandidate.outcome)}</div>
             </div>
 
-            <div className="mt-2 text-xs font-mono text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
-              <span>Lat: {selectedCandidate.latitudeDeg.toFixed(3)}°</span>
-              <span>Lon: {selectedCandidate.longitudeDeg.toFixed(3)}°</span>
-              <span>X: {selectedCandidate.polarStereoXM.toLocaleString()} m</span>
-              <span>Y: {selectedCandidate.polarStereoYM.toLocaleString()} m</span>
-            </div>
+            <details className={styles.siteCoordinates}>
+              <summary>Coordinates and site ID</summary>
+              <p>{selectedCandidate.id}</p>
+              <p>{selectedCandidate.latitudeDeg.toFixed(3)}°, {selectedCandidate.longitudeDeg.toFixed(3)}°</p>
+              <p>X {selectedCandidate.polarStereoXM.toLocaleString()} m · Y {selectedCandidate.polarStereoYM.toLocaleString()} m</p>
+            </details>
 
-            <p className={styles.provenanceNote}>Reference benchmark · Not live NASA analysis. Metrics below describe the selected preset; the Moon is an interim visualizer.</p>
+            <p className={styles.provenanceNote}>Reference benchmark. These metrics describe a preset under your current requirements.</p>
             {g6.fixtureIds.includes(selectedCandidate.id) && (
               <button type="button" className="mt-2" onClick={() => selectG6Candidate(selectedCandidate.id)}>
                 Open G6 synthetic assessment
@@ -227,33 +224,23 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
               {/* Evidential Spatial Coverage Tile (Replaces unsupported hardcoded certainty) */}
               <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2.5">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  Spatial Coverage
+                  Spatial coverage
                 </div>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span className="text-2xl font-bold font-mono text-cyan-300">
-                    {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(0)}%
+                    Unverified
                   </span>
-                  <span className="text-xs text-cyan-500 font-mono">VALID</span>
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
-                  Benchmark coverage unverified
+                  Preset coverage: {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(0)}%
                 </div>
               </div>
             </div>
 
-            {/* Reference Benchmark Dataset Banner */}
-            <div className="mt-3 flex items-center justify-between rounded border border-cyan-900/60 bg-cyan-950/30 px-2.5 py-1 text-[10px] font-mono">
-              <span className="text-cyan-300 font-semibold">
-                ● REFERENCE BENCHMARK
-              </span>
-              <span className="text-slate-400">
-                PRESET SOURCE LABELS · NOT LIVE DATA
-              </span>
-            </div>
           </div>
 
           {/* Tab Navigation */}
-          <div className="flex border-b border-cyan-950/60 bg-slate-900/60 px-2 overflow-x-auto text-xs font-mono">
+          <nav className={styles.inspectorTabs} aria-label="Site evidence">
             {[
               { id: "overview", label: "Overview" },
               { id: "approach", label: "Approach (M4)" },
@@ -269,7 +256,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
                 type="button"
                 aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as InspectorTab)}
-                className={`px-3 py-2 border-b-2 font-medium whitespace-nowrap transition ${
+                className={`border-b-2 font-medium transition ${
                   activeTab === tab.id
                     ? "border-cyan-400 text-cyan-300 bg-cyan-950/30"
                     : "border-transparent text-slate-400 hover:text-slate-200"
@@ -278,7 +265,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: "terrain" |
                 {tab.label}
               </button>
             ))}
-          </div>
+          </nav>
 
           {/* Scrollable Tab Content */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-mono">

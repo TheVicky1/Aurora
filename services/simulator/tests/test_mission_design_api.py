@@ -115,6 +115,18 @@ def test_api_mission_operational_windows(client: TestClient, sample_config_dict:
     data = res.json()
     assert "candidate_windows" in data
     assert "rejected_intervals" in data
+    combined = client.post("/api/v1/missions/analyze", json=sample_config_dict)
+    assert combined.status_code == 200
+    assert data == combined.json()["operational_windows"]
+
+
+def test_api_mission_rejects_unbounded_corridor_sampling(
+    client: TestClient, sample_config_dict: dict
+) -> None:
+    config = {**sample_config_dict, "corridor_sampling_step_m": 1e-6}
+    res = client.post("/api/v1/missions/approach-corridor", json=config)
+    assert res.status_code == 422
+    assert "sampling budget" in res.json()["detail"]
 
 
 def test_api_mission_validation_error(client: TestClient, sample_config_dict: dict) -> None:

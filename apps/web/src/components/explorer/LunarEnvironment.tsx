@@ -21,6 +21,8 @@ function latLonToSphere(latDeg: number, lonDeg: number, radius = 10): THREE.Vect
   return new THREE.Vector3(x, y, z);
 }
 
+const lunarColorMap = "/explorer/nasa-lroc-color.jpg";
+
 export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: HTMLButtonElement) => void }): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -33,6 +35,8 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       : evidence.source === "pending" ? evidence.status : "No candidate selected";
 
   const [mousePos, setMousePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [textureStatus, setTextureStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const [zoomLevel, setZoomLevel] = useState<number>(100);
 
   // Scene references
@@ -64,7 +68,13 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
     cameraRef.current = camera;
 
     // 3. WebGL Renderer
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -105,46 +115,21 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
     moonGroupRef.current = moonGroup;
     scene.add(moonGroup);
 
-    // Procedural High-Detail Lunar Sphere
+    // The NASA map is centered on 0° longitude, matching latLonToSphere.
     const moonRadius = 10;
-    const sphereGeo = new THREE.SphereGeometry(moonRadius, 64, 64);
-
-    // Create high-contrast procedural lunar crater texture
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Draw synthetic crater rings and highland ejecta
-      for (let i = 0; i < 400; i++) {
-        const cx = Math.random() * canvas.width;
-        const cy = Math.random() * canvas.height;
-        const cr = Math.random() * 25 + 2;
-        const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, cr);
-        grad.addColorStop(0, "rgba(226, 232, 240, 0.4)");
-        grad.addColorStop(0.7, "rgba(51, 65, 85, 0.6)");
-        grad.addColorStop(1, "rgba(15, 23, 42, 0.9)");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Add polar south highlight
-      ctx.fillStyle = "rgba(56, 189, 248, 0.15)";
-      ctx.beginPath();
-      ctx.arc(canvas.width / 2, canvas.height * 0.95, 80, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const moonTexture = new THREE.CanvasTexture(canvas);
-
-    const moonMat = new THREE.MeshStandardMaterial({
-      map: moonTexture,
-      roughness: 0.88,
-      metalness: 0.05
+    const sphereGeo = new THREE.SphereGeometry(moonRadius, 96, 64);
+    const moonMat = new THREE.MeshStandardMaterial({ color: 0x647184, roughness: 1 });
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let disposed = false;
+    const moonTexture = new THREE.TextureLoader().load(lunarColorMap, texture => {
+      if (disposed) return;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      moonMat.color.set(0xffffff);
+      moonMat.map = texture;
+      moonMat.needsUpdate = true;
+      setTextureStatus("ready");
+    }, undefined, () => {
+      if (!disposed) setTextureStatus("unavailable");
     });
     const moonMesh = new THREE.Mesh(sphereGeo, moonMat);
     moonGroup.add(moonMesh);
@@ -233,7 +218,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       animId = requestAnimationFrame(animate);
 
       // Subtle slow cosmic rotation when not actively dragging
-      if (!isDraggingRef.current && moonGroupRef.current) {
+      if (!reducedMotion.matches && !isDraggingRef.current && moonGroupRef.current) {
         moonGroupRef.current.rotation.y += 0.0006;
       }
 
@@ -253,6 +238,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
     window.addEventListener("resize", handleResize);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", handleResize);
       // Dispose only resources owned by this renderer mount.
@@ -374,6 +360,12 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
         aria-hidden="true"
         style={{ position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none" }}
       />
+      {webglUnavailable && state.viewMode !== "2d_map" && (
+        <div className={styles.globeFallback}>
+          <p>3D rendering is unavailable on this device.</p>
+          <button type="button" onClick={() => setViewMode("2d_map")}>Open 2D projection</button>
+        </div>
+      )}
       {/* 2D Tactical Planar Projection Overlay */}
       {state.viewMode === "2d_map" && (
         <div className={styles.projection}>
@@ -496,10 +488,12 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       <div className={styles.terrainNotice} role="note" aria-label="Terrain source and view">
         <div className="text-xs font-mono font-bold text-amber-300">
           {state.viewMode === "3d_terrain" ? "ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER"
-            : state.viewMode === "2d_map" ? "Illustrative 2D projection" : "Illustrative lunar globe"}
+            : state.viewMode === "2d_map" ? "Illustrative 2D projection"
+              : textureStatus === "ready" ? "NASA LROC color imagery · visual reference"
+                : textureStatus === "unavailable" ? "Lunar imagery unavailable" : "Lunar globe"}
         </div>
         <div className="text-xs">Rover route geometry unavailable</div>
-        <div className="text-xs">{terrainSource}{evidence.source !== "none" && ` · ${evidence.candidateId}`}</div>
+        <div className="text-xs">{terrainSource}</div>
         {evidence.source !== "none" && (
           <button type="button" className={styles.terrainLink} onClick={event => onOpenTerrain(event.currentTarget)}>
             Open Terrain Inspector

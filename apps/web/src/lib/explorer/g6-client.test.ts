@@ -56,3 +56,11 @@ it("maps a deadline to timeout", async () => {
     timeout.mockRestore();
   }
 });
+
+
+it.each(["g6-endpoint-missing", "invalid-response", "timeout"] as const)(
+  "preserves the allowlisted G6 readiness failure %s", async code => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ detail: { code } }, { status: 503 })));
+    await expect(getG6Capabilities(signal())).rejects.toMatchObject({ kind: code });
+  }
+);

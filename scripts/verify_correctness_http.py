@@ -30,6 +30,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--web", default="http://127.0.0.1:3100")
     cli.add_argument("--backend", default="http://127.0.0.1:8100")
+    cli.add_argument("--preflight-only", action="store_true", help="Verify simulator health and public G6 readiness.")
     args = cli.parse_args()
     web, backend = args.web, args.backend
     for origin in (web, backend):
@@ -37,6 +38,25 @@ def main():
         if (url.scheme != "http" or url.hostname != "127.0.0.1" or url.username
                 or url.password or url.path or url.query or url.fragment or not url.port):
             cli.error("Use a loopback HTTP origin with an explicit port.")
+
+    alpha = json.loads(
+        (ROOT / "apps/web/src/lib/explorer/fixtures/synthetic-g6-http.json").read_text()
+    )["cases"]["SYNTHETIC-G6-ALPHA"]
+    try:
+        assert request(backend, "/api/v1/health")[0] == 200, "FastAPI health"
+        assert request(web, "/api/v1/health")[0] == 200, "Next.js proxy health"
+        capability = "/api/v1/assessments/g6/capabilities"
+        for origin in (backend, web):
+            status, body = request(origin, capability)
+            assert status == 200, f"{origin} G6 capabilities returned HTTP {status}"
+            assert "SYNTHETIC-G6-ALPHA" in body["supported_candidate_ids"], f"{origin} fixture catalog"
+        status, body = request(web, "/api/v1/assessments/g6/candidates/evaluate", alpha["request"])
+        assert status == 200 and body == alpha["response"], "Next.js → FastAPI G6 fixture parity"
+    except (AssertionError, OSError, ValueError, KeyError, TypeError) as error:
+        cli.exit(1, f"Preflight failed: {error}. Check the loaded revision, listening ports, and SIMULATOR_INTERNAL_ORIGIN.\n")
+    if args.preflight_only:
+        print("PASS: both services reachable, G6 capability available, deterministic assessment verified.")
+        return
 
     fixture = json.loads(
         (
@@ -57,14 +77,14 @@ def main():
             provenance.get("targetCandidateId") or provenance.get("g6CandidateId")
         ) == "CANDIDATE_SHACKLETON_PEAK_A"
     status, body = request(web, "/api/missions/analyze", fixture)
-    assert status == 503 and "result" not in body
+    assert status == 503 and body["error"] == "CAPABILITY_UNAVAILABLE" and "result" not in body
     status, body = request(backend, "/api/v1/missions/analyze", fixture)
     assert (
         status == 503 and body["detail"]["capability"] == "verified_utc_et_conversion"
     )
     invalid = {**fixture, "analysis_start_utc": "not-a-time"}
     assert request(backend, "/api/v1/missions/analyze", invalid)[0] == 422
-    assert request(web, "/api/missions/analyze", invalid)[0] == 422
+    assert request(web, "/api/missions/analyze", invalid)[0] == 503
     assert (
         request(
             web,
@@ -93,7 +113,8 @@ def main():
         == scenario["landing_site"]["candidate_id"]
     )
     assert request(backend, "/api/v1/simulation/scenarios/validate", {})[0] == 422
-    assert request(web, "/api/missions/simulate", scenario)[0] == 503
+    status, body = request(web, "/api/missions/simulate", scenario)
+    assert status == 503 and body["error"] == "CAPABILITY_UNAVAILABLE" and "result" not in body
     for internal in (
         "/api/v1/missions/analyze",
         "/api/v1/simulation/scenarios/simulate",
@@ -104,12 +125,6 @@ def main():
         assert request(web, internal, {})[0] == 404
     assert request(web, "/api/v1/health")[0] == 200
     assert request(web, "/api/v1/capabilities")[1]["terrain_horizon"] is False
-    g6 = json.loads(
-        (ROOT / "apps/web/src/lib/explorer/fixtures/synthetic-g6-http.json").read_text()
-    )
-    alpha = g6["cases"]["SYNTHETIC-G6-ALPHA"]
-    status, response = request(web, "/api/v1/assessments/g6/candidates/evaluate", alpha["request"])
-    assert status == 200 and response == alpha["response"]
     planner = json.loads((ROOT / "packages/shared-contracts/fixtures/simulation-request.valid.json").read_text())
     status, response = request(web, "/api/v1/simulations", planner)
     assert status == 503 and response["detail"]["code"] == "capability_unavailable"
@@ -121,7 +136,7 @@ def main():
     status, denial = request(web, "/api/explorer/mobility", {})
     assert status == 503 and denial["error"] == "CAPABILITY_UNAVAILABLE"
     print(
-        "PASS: 26 real local HTTP checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
+        "PASS: local HTTP contract checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
     )
 
 

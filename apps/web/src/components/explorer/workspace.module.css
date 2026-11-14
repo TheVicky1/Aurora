@@ -17,8 +17,6 @@
 .inspectorPanel > :last-child { margin-top: auto; }
 .missionPanel > div:nth-last-child(2) { flex-shrink: 1; min-height: 0; }
 .missionPanel > div:first-child { flex-wrap: wrap; gap: 8px; }
-.missionPanel > div:nth-child(2) { padding: 10px; gap: 4px; }
-.missionPanel > div:nth-child(3) button { padding-inline: 4px; font-size: 10px; }
 .inspectorPanel h2 { font-size: 19px; }
 .inspectorPanel > div:nth-child(2) > div:first-child { flex-wrap: wrap; }
 .inspectorPanel > div:nth-child(3) { flex-shrink: 0; }
@@ -80,8 +78,6 @@
 }
 
 .utcClock { font-size: 11px; color: var(--explorer-muted); font-variant-numeric: tabular-nums; margin-left: auto; white-space: nowrap; }
-.missionPanel > div:nth-child(3) { display: grid; grid-template-columns: 1fr 1.6fr 1fr 1fr; }
-.missionPanel > div:nth-child(3) button { min-width: 0; padding-inline: 2px; font-size: 10px; }
 @media (max-width:1100px) { .utcClock { display: none; } }
 
 /* Wrap candidate actions instead of requiring horizontal swipes on narrow dialogs. */
@@ -310,3 +306,41 @@
   border: 1px solid var(--explorer-border);
   border-radius: 6px;
 }
+
+.missionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border-bottom: 1px solid var(--explorer-border);
+}
+.missionHeading h2 { margin: 0; font-size: 16px; }
+.missionTabs, .inspectorTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--explorer-border);
+}
+.missionPanel .missionTabs button, .inspectorPanel .inspectorTabs button {
+  padding-inline: 2px;
+  font-size: 11px;
+  white-space: normal;
+  min-height: 36px;
+}
+.inspectorTabs button { line-height: 1.25; }
+.terrainNotice { right: auto; width: max-content; max-width: calc(100% - 80px); padding: 7px 9px; }
+.globeFallback {
+  position: absolute;
+  inset: 34% 15% auto;
+  text-align: center;
+  z-index: 12;
+}
+@media (max-width: 600px) {
+  .missionPanel, .inspectorPanel { top: 144px; bottom: 202px; height: auto; }
+  .viewportReadings { display: none; }
+  .terrainNotice { max-width: calc(100% - 24px); }
+}
+
+.siteCoordinates { margin-block: 8px; font-size: 11px; overflow-wrap: anywhere; }
+.siteCoordinates summary { color: var(--explorer-secondary); cursor: pointer; }

@@ -62,6 +62,20 @@ class ApproachCorridorEngine:
         if len(states) < 2:
             raise ValueError("Corridor analysis requires a trajectory with at least 2 states.")
 
+        if not math.isfinite(corridor_width_m) or not math.isfinite(corridor_sampling_step_m):
+            raise ValueError("Corridor width and sampling step must be finite.")
+        if corridor_width_m <= 0 or corridor_sampling_step_m <= 0:
+            raise ValueError("Corridor width and sampling step must be positive.")
+        samples_per_segment = corridor_width_m / corridor_sampling_step_m
+        if samples_per_segment > 4096:
+            raise ValueError("Corridor exceeds the cross-track sampling budget.")
+        sample_count = max(3, int(samples_per_segment))
+        if sample_count * (len(states) - 1) > 1_000_000:
+            raise ValueError("Corridor exceeds the total sampling budget.")
+        cross_offsets = np.linspace(
+            -corridor_width_m / 2.0, corridor_width_m / 2.0, num=sample_count
+        )
+
         segments: list[CorridorSegmentAnalysis] = []
         total_valid_samples = 0
         total_samples = 0
@@ -124,13 +138,6 @@ class ApproachCorridorEngine:
             else:
                 ux, uy = 1.0, 0.0
                 nx, ny = 0.0, 1.0
-
-            # Sub-sample cross-track points
-            cross_offsets = np.linspace(
-                -corridor_width_m / 2.0,
-                corridor_width_m / 2.0,
-                num=max(3, int(corridor_width_m / corridor_sampling_step_m)),
-            )
 
             segment_elevations: list[float] = []
             segment_valid_count = 0
