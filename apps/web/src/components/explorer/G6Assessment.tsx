@@ -62,10 +62,12 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
 }
 
 export function G6Assessment({ summary = false }: { summary?: boolean }) {
-  const { g6, state } = useExplorer();
+  const { g6, state, requirements: configuration } = useExplorer();
   const { evaluation, request } = g6;
   const computed = evaluation.status === "computed" ? evaluation.result : null;
   const result = computed?.assessment;
+  const evaluated = evaluation.status === "computed" ? evaluation.submitted : null;
+  const displayed = evaluated ?? request;
   const provenance = result?.provenance;
   const coverage = (value: number) => `${(value * 100).toFixed(1)}%`;
 
@@ -75,21 +77,26 @@ export function G6Assessment({ summary = false }: { summary?: boolean }) {
       <p>Server-owned fixtures use fixed evidence. Explorer epoch, footprint, observer height, Earth visibility and rover controls are outside this assessment.</p>
       {state.selectedCandidateId && <p>Candidate <strong>{state.selectedCandidateId}</strong></p>}
       {!request && <p role="status">Assessment unavailable. Check G6 availability and select an advertised fixture.</p>}
-      {request && !summary && (
+      {displayed && (
         <>
           <details>
-            <summary>Applied G6 requirements</summary>
+            <summary>{evaluated ? "Evaluated" : "Applied"} G6 requirements</summary>
             <dl>
               {Object.entries(requirements).map(([key, [label, unit]]) => (
                 <div key={key}>
                   <dt>{label}</dt>
-                  <dd>{request.requirements[key as keyof typeof requirements]} {unit}</dd>
+                  <dd>{displayed?.requirements[key as keyof typeof requirements]} {unit}</dd>
                 </div>
               ))}
             </dl>
           </details>
+        </>
+      )}
+      {request && !summary && (
+        <>
+          {configuration.dirty && <p role="status">Apply or discard edits in Mission requirements before running G6.</p>}
           {!g6.validRequest && <p role="alert">Review the applied constraints before running G6.</p>}
-          <button type="button" disabled={!g6.validRequest || evaluation.status === "loading"} onClick={g6.run}>
+          <button type="button" disabled={!g6.validRequest || configuration.dirty || evaluation.status === "loading"} onClick={g6.run}>
             {evaluation.status === "error" || evaluation.status === "cancelled" ? "Retry G6 assessment" : "Run G6 assessment"}
           </button>
           {evaluation.status === "loading" && <button type="button" onClick={g6.cancel}>Cancel assessment</button>}

@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useG6Assessment } from "./useG6Assessment";
+import type { MissionConstraints } from "./types";
 import { DEFAULT_CONSTRAINTS } from "./data";
 import fixture from "./fixtures/synthetic-g6-http.json";
 
@@ -17,8 +18,8 @@ function setup() {
     if (url.endsWith("/capabilities")) return Promise.resolve(Response.json(fixture.capabilities));
     return new Promise<Response>((resolve, reject) => requests.push({ signal: options.signal!, resolve, reject }));
   }));
-  const hook = renderHook(({ id, slope }) => useG6Assessment(id, { ...applied, maxSlopeDeg: slope }),
-    { initialProps: { id: alpha.request.candidate_id, slope: 12 } });
+  const hook = renderHook<ReturnType<typeof useG6Assessment>, { id: string; slope: number; changes?: Partial<MissionConstraints> }>(({ id, slope, changes }) => useG6Assessment(id, { ...applied, maxSlopeDeg: slope, ...changes }),
+    { initialProps: { id: alpha.request.candidate_id, slope: 12, changes: {} as Partial<MissionConstraints> } });
   return { ...hook, requests };
 }
 
@@ -67,5 +68,20 @@ it("invalidates a completed assessment when switching away and back", async () =
   await waitFor(() => expect(result.current.evaluation.status).toBe("computed"));
   rerender({ id: noData.request.candidate_id, slope: 12 });
   rerender({ id: alpha.request.candidate_id, slope: 12 });
+  expect(result.current.evaluation.status).toBe("idle");
+});
+
+
+it.each<Partial<MissionConstraints>>([
+  { maxSlopeDeg: 4 }, { maxRoughnessM: 0.1 }, { minIlluminationFraction: 0.9 },
+  { maxContinuousDarknessHours: 0.5 }, { minTerrainCoverageFraction: 1 },
+  { minIlluminationCoverageFraction: 1 }
+])("invalidates an in-flight assessment when applied settings change: %j", async changes => {
+  const { result, rerender, requests } = setup();
+  await waitFor(() => expect(result.current.discovery.status).toBe("ready"));
+  act(() => { void result.current.run(); });
+  rerender({ id: alpha.request.candidate_id, slope: 12, changes });
+  expect(requests[0].signal.aborted).toBe(true);
+  await act(async () => requests[0].resolve(Response.json(alpha.response)));
   expect(result.current.evaluation.status).toBe("idle");
 });

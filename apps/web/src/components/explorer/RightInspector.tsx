@@ -32,16 +32,9 @@ export function RightInspector() {
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
   const associatedRoute = routeForCandidate(TRAVERSE_ROUTES, selectedCandidate?.id ?? null);
-  const [corridorWidthM, setCorridorWidthM] = useState(1000);
-  const [maxSlopeDeg, setMaxSlopeDeg] = useState(15);
-  const [minElevationDeg, setMinElevationDeg] = useState(15);
-  const [minCoveragePct, setMinCoveragePct] = useState(85);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
-  const [batteryCapacityWh, setBatteryCapacityWh] = useState(2500);
-  const [safeSocReservePct, setSafeSocReservePct] = useState(20);
   const [isSimConfigOpen, setIsSimConfigOpen] = useState(false);
-  const identity = JSON.stringify([state.constraints, state.missionType, state.roverProfile.id, state.activeEpochUtc,
-    corridorWidthM, maxSlopeDeg, minElevationDeg, minCoveragePct, batteryCapacityWh, safeSocReservePct, "NO_APPROVED_TRAJECTORY"]);
+  const identity = "REFERENCE_BENCHMARK_PRESET";
   const analysis = useCandidateBenchmark("/api/missions/analyze", selectedCandidate?.id ?? null, identity, activeTab === "approach", BENCHMARK_MISSION_ANALYSIS);
   const simulation = useCandidateBenchmark("/api/missions/simulate", selectedCandidate?.id ?? null, identity, activeTab === "simulation", BENCHMARK_MISSION_SIMULATION);
   const missionAnalysis = analysis.result;
@@ -402,74 +395,10 @@ export function RightInspector() {
                   <div className="p-3 rounded-lg border border-cyan-700/50 bg-slate-900/70 space-y-3">
                     <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
                       <span>Mission Parameters & Constraints</span>
-                      <span className="text-[10px] font-normal text-slate-400">Customizable</span>
+                      <span className="text-[10px] font-normal text-slate-400">Unavailable</span>
                     </div>
 
-                    <div className="space-y-2 text-[11px]">
-                      <div>
-                        <div className="flex justify-between text-slate-300 mb-1">
-                          <span>Corridor Width (W):</span>
-                          <span className="font-mono text-cyan-300">{corridorWidthM} m</span>
-                        </div>
-                        <input
-                          type="range" aria-label="Corridor width"
-                          min="500"
-                          max="5000"
-                          step="250"
-                          value={corridorWidthM}
-                          onChange={(e) => setCorridorWidthM(Number(e.target.value))}
-                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-slate-300 mb-1">
-                          <span>Max Approach Slope:</span>
-                          <span className="font-mono text-cyan-300">{maxSlopeDeg}°</span>
-                        </div>
-                        <input
-                          type="range" aria-label="Maximum approach slope"
-                          min="5"
-                          max="30"
-                          step="1"
-                          value={maxSlopeDeg}
-                          onChange={(e) => setMaxSlopeDeg(Number(e.target.value))}
-                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-slate-300 mb-1">
-                          <span>Min Target Elevation:</span>
-                          <span className="font-mono text-cyan-300">{minElevationDeg}°</span>
-                        </div>
-                        <input
-                          type="range" aria-label="Minimum target elevation"
-                          min="0"
-                          max="45"
-                          step="5"
-                          value={minElevationDeg}
-                          onChange={(e) => setMinElevationDeg(Number(e.target.value))}
-                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-slate-300 mb-1">
-                          <span>Min Terrain Coverage:</span>
-                          <span className="font-mono text-cyan-300">{minCoveragePct}%</span>
-                        </div>
-                        <input
-                          type="range" aria-label="Minimum terrain coverage"
-                          min="50"
-                          max="100"
-                          step="5"
-                          value={minCoveragePct}
-                          onChange={(e) => setMinCoveragePct(Number(e.target.value))}
-                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
-                        />
-                      </div>
-                    </div>
+                    <p>Custom approach requirements are unavailable for the reference benchmark.</p>
 
                     <button
                       type="button"
@@ -702,42 +631,11 @@ export function RightInspector() {
                   <div className="p-3 rounded-lg border border-cyan-700/50 bg-slate-900/70 space-y-3">
                     <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
                       <span>Scenario & Rover Parameters</span>
-                      <span className="text-[10px] font-normal text-slate-400">Customizable</span>
+                      <span className="text-[10px] font-normal text-slate-400">Unavailable</span>
                     </div>
 
-                    <div className="space-y-2 text-[11px]">
-                      <div>
-                        <div className="flex justify-between text-slate-300 mb-1">
-                          <span>Battery Capacity:</span>
-                          <span className="font-mono text-cyan-300">{batteryCapacityWh} Wh</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="1000"
-                          max="5000"
-                          step="250"
-                          value={batteryCapacityWh}
-                          onChange={(e) => setBatteryCapacityWh(Number(e.target.value))}
-                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-slate-300 mb-1">
-                          <span>Safe SoC Reserve Floor:</span>
-                          <span className="font-mono text-cyan-300">{safeSocReservePct}%</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="10"
-                          max="40"
-                          step="5"
-                          value={safeSocReservePct}
-                          onChange={(e) => setSafeSocReservePct(Number(e.target.value))}
-                          className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
-                        />
-                      </div>
-
+                    <div>
+                      <p>Custom battery and reserve requirements are unavailable for the reference benchmark.</p>
                       <div className="pt-2">
                         <button
                           type="button"

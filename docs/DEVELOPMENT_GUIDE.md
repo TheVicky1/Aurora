@@ -128,11 +128,24 @@ search, or Guided Mode's Landing Sites step. An advertised ID that also belongs
 to a benchmark site can be opened explicitly from its benchmark Inspector. Review the applied requirements and
 run the assessment. The Inspector and Guided Mode show the same current result.
 The comparison dialog shows that assessment outside its benchmark ranking.
-Only the four applied slope, roughness, illumination, and darkness values and
-the two explicit coverage defaults affect a G6 request. The fixture evidence
+Only the six applied mission requirements affect the G6 thresholds. The fixture evidence
 timestamp is independent of the Explorer epoch.
 
 With the local servers up and the Playwright and Chrome environment variables
 described above, run `node apps/web/scripts/verify-g6-browser.mjs`. This checks
 the actual FastAPI request via the web app, the three fixture outcomes, a
 threshold change, shared views, focus containment, and mobile selection.
+
+### Apply mission requirements
+
+The Mission Controls and Guided Mode editors share a draft. Apply the full
+draft, discard edits, or reset requirements without changing the selected
+candidate. Category changes only select recommendations. Applying a category
+template replaces the four slope, roughness, mean illumination, and darkness
+settings and preserves the applied coverage thresholds.
+
+Explorer starts with 10° slope, 0.35 m mean roughness, 70% mean illumination,
+36 h continuous darkness, and 90% minimum coverage for terrain and temporal
+illumination. All six are sent explicitly when running G6. The browser
+verification exercises each threshold through FastAPI and checks its returned
+constraint row. Fixture evidence and its UTC timestamp are fixed by the server.

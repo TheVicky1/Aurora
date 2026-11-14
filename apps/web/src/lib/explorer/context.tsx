@@ -13,8 +13,10 @@ import {
   DEFAULT_CONSTRAINTS,
   LANDING_CANDIDATES,
   LUNAR_REGIONS,
+  MISSION_TYPE_PRESETS,
   ROVER_PROFILES
 } from "./data";
+import { formatMissionDraft, missionFieldKeys, parseMissionDraft, type MissionDraft, type MissionField } from "./mission-requirements";
 import { useG6Assessment } from "./useG6Assessment";
 import type {
   CandidateAssessmentOutcome,
@@ -44,6 +46,16 @@ interface ExplorerContextValue {
   selectRegion: (regionId: string) => void;
   setMissionType: (missionType: MissionType) => void;
   updateConstraints: (constraints: Partial<MissionConstraints>) => void;
+  requirements: {
+    draft: MissionDraft;
+    dirty: boolean;
+    errors: Partial<Record<MissionField, string>>;
+    edit: (key: MissionField, value: string) => void;
+    apply: () => MissionField | undefined;
+    discard: () => void;
+    reset: () => void;
+    applyTemplate: () => void;
+  };
   selectRoverProfile: (profileId: string) => void;
   toggleLayer: (layerId: ScientificLayerId) => void;
   setLayerState: (layerId: ScientificLayerId, active: boolean) => void;
@@ -302,6 +314,10 @@ export function ExplorerProvider({
   const [selectedRegionId, setSelectedRegionId] = useState<string>("REGION_SHACKLETON_RIM");
   const [missionType, setMissionType] = useState<MissionType>("crewed_outpost");
   const [constraints, setConstraints] = useState<MissionConstraints>(DEFAULT_CONSTRAINTS);
+  const [draft, setDraft] = useState(() => formatMissionDraft(DEFAULT_CONSTRAINTS));
+  const [requirementErrors, setRequirementErrors] = useState<Partial<Record<MissionField, string>>>({});
+  const appliedDraft = useMemo(() => formatMissionDraft(constraints), [constraints]);
+  const dirty = missionFieldKeys.some(key => draft[key] !== appliedDraft[key]);
   const [roverProfile, setRoverProfile] = useState<RoverProfileConfig>(ROVER_PROFILES[0]);
   const [activeLayers, setActiveLayers] = useState<Record<ScientificLayerId, boolean>>(DEFAULT_LAYERS);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(
@@ -323,7 +339,7 @@ export function ExplorerProvider({
   );
 
   const isG6Selected = g6CandidateId !== null && g6CandidateId === selectedCandidateId;
-  const g6 = useG6Assessment(isG6Selected ? selectedCandidateId : null, constraints);
+  const g6 = useG6Assessment(isG6Selected ? selectedCandidateId : null, constraints, dirty);
 
   const fixtureIds = useMemo(() => g6.capabilities?.supported_candidate_ids ?? [], [g6.capabilities]);
 
@@ -365,10 +381,46 @@ export function ExplorerProvider({
     [allEvaluatedCandidates]
   );
 
-  const updateConstraints = useCallback((newConstraints: Partial<MissionConstraints>) => {
-    setConstraints((prev) => ({ ...prev, ...newConstraints }));
-    setStatusMessage("Client Preview Rescoring Under Modified Constraints (Preview Mode)");
-  }, []);
+  const commitRequirements = (next: MissionConstraints) => {
+    setConstraints(next);
+    setDraft(formatMissionDraft(next));
+    setRequirementErrors({});
+    setStatusMessage("Mission requirements applied");
+  };
+
+  const requirements: ExplorerContextValue["requirements"] = {
+    draft,
+    dirty,
+    errors: requirementErrors,
+    edit(key, value) {
+      setDraft(previous => ({ ...previous, [key]: value }));
+      setRequirementErrors(previous => ({ ...previous, [key]: undefined }));
+    },
+    apply() {
+      const parsed = parseMissionDraft(draft);
+      setRequirementErrors(parsed.errors);
+      if (!parsed.values) return missionFieldKeys.find(key => parsed.errors[key]);
+      commitRequirements(parsed.values);
+    },
+    discard() {
+      setDraft(appliedDraft);
+      setRequirementErrors({});
+    },
+    reset() {
+      commitRequirements(DEFAULT_CONSTRAINTS);
+    },
+    applyTemplate() {
+      const template = MISSION_TYPE_PRESETS.find(item => item.id === missionType);
+      if (!template) return;
+      const parsed = parseMissionDraft(formatMissionDraft({ ...constraints, ...template.recommendedConstraints }));
+      if (parsed.values) commitRequirements(parsed.values);
+    }
+  };
+
+  const updateConstraints = (changes: Partial<MissionConstraints>) => {
+    const parsed = parseMissionDraft(formatMissionDraft({ ...constraints, ...changes }));
+    if (parsed.values) commitRequirements(parsed.values);
+  };
 
   const selectRoverProfile = useCallback((profileId: string) => {
     const prof = ROVER_PROFILES.find((p) => p.id === profileId);
@@ -433,6 +485,9 @@ export function ExplorerProvider({
   const resetToDefaults = useCallback(() => {
     setG6CandidateId(null);
     setConstraints(DEFAULT_CONSTRAINTS);
+    setDraft(formatMissionDraft(DEFAULT_CONSTRAINTS));
+    setRequirementErrors({});
+    setMissionType("crewed_outpost");
     setRoverProfile(ROVER_PROFILES[0]);
     setActiveLayers(DEFAULT_LAYERS);
     setSelectedRegionId("REGION_SHACKLETON_RIM");
@@ -474,6 +529,7 @@ export function ExplorerProvider({
     selectRegion,
     setMissionType,
     updateConstraints,
+    requirements,
     selectRoverProfile,
     toggleLayer,
     setLayerState,
