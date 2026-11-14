@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { GET as getCandidates } from "@/app/api/explorer/candidates/route";
 import { GET as getMobility } from "@/app/api/explorer/mobility/route";
@@ -33,6 +33,25 @@ describe("Gate G8: Explorer API Endpoints", () => {
     }
 
     expect(data.crs.name).toBe("IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC");
+  });
+
+  it("does not derive G6 readiness or disclose upstream details from general flags", async () => {
+    const fetcher = vi.spyOn(globalThis, "fetch");
+    try {
+      fetcher.mockResolvedValueOnce(Response.json({ spice_ephemeris: true, terrain_horizon: true, reason: "private origin" }));
+      const active = await (await getStatus()).json();
+      expect(active.gates.G6_landing_assessment).toMatchObject({
+        status: "BENCHMARK_ONLY",
+        capabilities_path: "/api/v1/assessments/g6/capabilities"
+      });
+      expect(JSON.stringify(active)).not.toContain("private origin");
+      fetcher.mockResolvedValueOnce(Response.json({ spice_ephemeris: "false", terrain_horizon: "false" }));
+      expect((await (await getStatus()).json()).service_boundary_mode).toBe("BENCHMARK_PRESET_MODE");
+      fetcher.mockRejectedValueOnce(new Error("private stack"));
+      expect(await (await getStatus()).text()).not.toContain("private stack");
+    } finally {
+      fetcher.mockRestore();
+    }
   });
 
   it("GET /api/explorer/regions returns lunar regions list", async () => {

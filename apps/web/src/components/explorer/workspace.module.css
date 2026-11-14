@@ -140,3 +140,48 @@
   .projection { padding: 0 12px; gap: 8px; }
   .projectionHeader, .projectionFooter { grid-template-columns: 1fr; gap: 2px; padding: 8px 10px; font-size: 10px; }
 }
+
+.g6Section {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem;
+  border-block-end: 1px solid #224052;
+  color: #d5e3ec;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.g6Section h3 {
+  color: #a5f3fc;
+  font-weight: 650;
+}
+
+.g6Section label,
+.g6Evidence {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.g6Section select,
+.g6Section button {
+  max-width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #426a7d;
+  border-radius: 0.35rem;
+  color: #e4f5fb;
+  background: #122a3b;
+}
+
+.g6Section button:disabled,
+.g6Section select:disabled {
+  opacity: 0.65;
+}
+
+.g6Section :is(button, select, summary):focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 2px;
+}
+
+.g6Section :is(dd, li) {
+  margin-block-end: 0.4rem;
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { G6Assessment, G6CandidatePicker } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +20,7 @@ interface GuidedModeModalProps {
 export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
   const {
     state,
+    isG6Selected,
     evaluatedCandidates,
     setMode,
     setMissionType,
@@ -48,7 +50,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
         const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href], [tabindex="0"]'
         )).filter((element) => element.getClientRects().length > 0);
         const first = controls[0];
         const last = controls[controls.length - 1];
@@ -320,14 +322,16 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
             <div className="space-y-4">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Step 4: Benchmark Candidate Preview (not Python G6)
+                  Step 4: Candidate assessment
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
-                  Select a candidate site within the region to inspect suitability outcomes and constraint verification.
+                  Select a G6 fixture to evaluate the applied requirements, or select a regional benchmark to preview its evidence.
                 </p>
               </div>
 
-              <div className="space-y-2">
+              <G6CandidatePicker />
+              {isG6Selected ? <G6Assessment /> : <div className="space-y-2">
+                <h4>Benchmark candidate preview</h4>
                 {evaluatedCandidates.filter((c) => c.regionId === state.selectedRegionId).map((cand) => (
                   <button
                     key={cand.id}
@@ -373,7 +377,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                     </div>
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
           )}
 

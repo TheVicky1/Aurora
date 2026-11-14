@@ -28,19 +28,19 @@ export async function checkSimulatorRuntime(): Promise<SimulatorRuntimeStatus> {
       const data = await res.json();
       return {
         connected: true,
-        spiceEphemeris: Boolean(data?.spice_ephemeris),
-        terrainHorizon: Boolean(data?.terrain_horizon),
-        reason: data?.reason
+        spiceEphemeris: data?.spice_ephemeris === true,
+        terrainHorizon: data?.terrain_horizon === true,
+        reason: "Simulator reported its runtime capabilities"
       };
     } finally {
       clearTimeout(timeoutId);
     }
-  } catch (err) {
+  } catch {
     return {
       connected: false,
       spiceEphemeris: false,
       terrainHorizon: false,
-      reason: err instanceof Error ? err.message : "Simulator service offline"
+      reason: "Simulator service offline"
     };
   }
 }
@@ -67,12 +67,6 @@ export async function GET() {
           status: "ACTIVE",
           model: "TERRAIN_HORIZON_SHADOWS",
           psr_tracked: true,
-          live_connected: true
-        },
-        G6_landing_assessment: {
-          status: "ACTIVE",
-          two_stage_gate: true,
-          hard_constraints_enforced: true,
           live_connected: true
         },
         G7_surface_mobility: {
@@ -124,13 +118,6 @@ export async function GET() {
           psr_tracked: true,
           live_horizon_ready: false
         },
-        G6_landing_assessment: {
-          status: "BENCHMARK_ONLY",
-          operational_source: "PRESET_BENCHMARK_RECORDS",
-          two_stage_gate: true,
-          hard_constraints_enforced: true,
-          live_python_engine_ready: false
-        },
         G7_surface_mobility: {
           status: "BENCHMARK_ONLY",
           operational_source: "PRESET_BENCHMARK_ROUTES",
@@ -173,7 +160,15 @@ export async function GET() {
       terrain_horizon: runtime.terrainHorizon,
       fail_closed_reason: runtime.reason ?? null
     },
-    gates,
+    gates: {
+      ...gates,
+      G6_landing_assessment: {
+        status: "BENCHMARK_ONLY",
+        operational_source: "PRESET_BENCHMARK_RECORDS",
+        live_python_engine_ready: false,
+        capabilities_path: "/api/v1/assessments/g6/capabilities"
+      }
+    },
     crs: {
       name: "IAU_LUNAR_SOUTH_POLE_POLAR_STEREOGRAPHIC",
       projection: "Polar Stereographic (Variant A)",
@@ -185,7 +180,7 @@ export async function GET() {
     data_source_mode: liveActive ? "LIVE_EMPIRICAL_SIMULATION" : "REFERENCE_BENCHMARK_PRESET",
     disclaimer: liveActive
       ? "Live SPICE kernels and LOLA DEM terrain simulation active."
-      : "Explorer running in benchmark preset mode. Scientific services G3–G7 report BENCHMARK_ONLY. Live ad-hoc simulation requires staging full SPICE kernels and terrain DEMs in local simulator service.",
+      : "Explorer running in benchmark preset mode. General simulator capabilities are unavailable. Live ad-hoc simulation requires staging full SPICE kernels and terrain DEMs in local simulator service.",
     timestamp_utc: new Date().toISOString()
   });
 }

@@ -8,15 +8,18 @@ import { LUNAR_REGIONS } from "@/lib/explorer/data";
 interface HeaderProps {
   onOpenGuidedWizard: () => void;
   onOpenComparisonModal: () => void;
+  onSelectFixture?: () => void;
 }
 
 export function Header({
   onOpenGuidedWizard,
-  onOpenComparisonModal
+  onOpenComparisonModal,
+  onSelectFixture
 }: HeaderProps) {
   const {
     state,
     evaluatedCandidates,
+    g6,
     setMode,
     selectRegion,
     selectCandidate,
@@ -59,14 +62,25 @@ export function Header({
       subtitle: `Candidate · ${c.outcome} · Lat ${c.latitudeDeg.toFixed(2)}°`
     }));
 
-    return [...regions, ...candidates].slice(0, 6);
-  }, [internalQuery, evaluatedCandidates]);
+    const fixtures = g6.fixtureIds
+      .filter(id => id.toLowerCase().includes(q) || "g6 synthetic verification".includes(q))
+      .map(id => ({
+        type: "candidate" as const,
+        id,
+        title: id,
+        subtitle: state.selectedCandidateId === id && g6.evaluation.status === "computed"
+          ? `G6 synthetic verification · ${g6.evaluation.result.assessment.outcome}`
+          : "G6 synthetic verification"
+      }));
+    return [...fixtures, ...regions, ...candidates].slice(0, 6);
+  }, [internalQuery, evaluatedCandidates, g6.fixtureIds, g6.evaluation, state.selectedCandidateId]);
 
   const handleSelectSearchResult = (result: (typeof searchResults)[0]) => {
     if (result.type === "region") {
       selectRegion(result.id);
     } else {
       selectCandidate(result.id);
+      if (g6.fixtureIds.includes(result.id)) onSelectFixture?.();
     }
     setInternalQuery("");
     setSearchFocused(false);

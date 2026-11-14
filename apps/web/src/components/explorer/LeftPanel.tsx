@@ -1,5 +1,6 @@
 "use client";
 
+import { G6CandidatePicker } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
 import { useState, type JSX } from "react";
@@ -9,7 +10,10 @@ import { LAYER_METADATA_CATALOG, LUNAR_REGIONS, ROVER_PROFILES } from "@/lib/exp
 import { formatCoordinate } from "@/lib/explorer/safety";
 import type { MissionType, ScientificLayerId } from "@/lib/explorer/types";
 
-export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => void }): JSX.Element {
+export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
+  onOpenGuidedWizard: () => void;
+  onSelectFixture?: () => void;
+}): JSX.Element {
   const {
     state,
     evaluatedCandidates,
@@ -76,15 +80,16 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
           </button>
         </div>
       </div>
+      <G6CandidatePicker onSelect={onSelectFixture} />
 
       {/* Overview Stat Cards (Matching Video Reference Dashboard cards) */}
       <div className="p-3 border-b border-cyan-900/40 grid grid-cols-3 gap-2 bg-slate-900/40">
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
-          <div className="text-[10px] font-mono text-slate-400">CANDIDATES</div>
+          <div className="text-[10px] font-mono text-slate-400">PREVIEW SITES</div>
           <div className="text-base font-mono font-bold text-cyan-400">{evaluatedCandidates.length}</div>
         </div>
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
-          <div className="text-[10px] font-mono text-slate-400">SUITABLE</div>
+          <div className="text-[10px] font-mono text-slate-400">PREVIEW PASSED</div>
           <div className="text-base font-mono font-bold text-emerald-400">{evaluatedCandidates.filter(c => c.outcome === "SUITABLE").length}</div>
         </div>
         <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
@@ -227,7 +232,7 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
         {activeTab === "constraints" && (
           <div className="space-y-4">
             <div className="text-[11px] text-slate-400 uppercase tracking-wider">
-              Benchmark Preview Constraints
+              Mission requirements
             </div>
 
             <div>
@@ -238,7 +243,7 @@ export function LeftPanel({ onOpenGuidedWizard }: { onOpenGuidedWizard: () => vo
               <input
                 aria-label="Maximum allowable slope"
                 type="range"
-                min="5"
+                min="0.5"
                 max="25"
                 step="0.5"
                 value={state.constraints.maxSlopeDeg}

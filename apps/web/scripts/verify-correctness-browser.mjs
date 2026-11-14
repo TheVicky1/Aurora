@@ -72,7 +72,7 @@ try {
   await button("CONSTRAINTS").click();
   await mission().getByRole("slider", { name: "Maximum allowable slope", exact: true }).fill("5");
   await button("MISSION").click();
-  await mission().getByRole("combobox").first().selectOption({ index: 1 });
+  await mission().getByRole("combobox", { name: "Mission category", exact: true }).selectOption({ index: 1 });
   await button("CONSTRAINTS").click();
   check("category preserves custom constraints", await mission().getByRole("slider", { name: "Maximum allowable slope", exact: true }).inputValue() === "5");
   await button("Overview").click();
