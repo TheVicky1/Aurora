@@ -216,9 +216,7 @@ class OperationalWindowsEngine:
                             if unsupported_time or unsupported_aggregate:
                                 observed = None
                                 status = ConstraintStatus.UNKNOWN
-                                expl = (
-                                    "Unsupported G5 temporal coverage for this analysis."
-                                )
+                                expl = "Unsupported G5 temporal coverage for this analysis."
                                 if constraint.is_mandatory:
                                     all_mandatory_pass = False
                                     reasons_fail.append("Illumination temporal support unknown")
