@@ -6,6 +6,7 @@ import { comparisonLimit, compareScores, type ComparisonRow } from "@/lib/explor
 import { formatMissionDraft, missionFieldKeys, missionFields } from "@/lib/explorer/mission-requirements";
 import { useG6Comparison } from "@/lib/explorer/useG6Comparison";
 import { g6ConstraintRows } from "@/lib/explorer/g6-domain";
+import { G6ResultSummary } from "./G6ResultSummary";
 import { errorMessages } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
@@ -21,8 +22,8 @@ export function G6Comparison({ enabled, onInspect }: { enabled: boolean; onInspe
     : g6.discovery.status === "loading" ? "Checking G6 availability…" : "No G6 fixtures available.";
   return (
     <section className={styles.g6Section} aria-label="G6 synthetic comparison">
-      <h3>G6 synthetic verification</h3>
-      <p>One set of applied requirements is used for every candidate. The server evaluates fixed fixture evidence. Analysis intervals, Earth visibility, and DEM resolution are unavailable in this API.</p>
+      <h3>Compare synthetic assessments</h3>
+      <p>Every candidate is evaluated against the same applied requirements using fixed fixture evidence.</p>
       {g6.fixtureIds.length === 0 && <p role="status">{availability}</p>}
       {g6.discovery.status === "error" && <button type="button" onClick={g6.refreshCapabilities}>Refresh G6 availability</button>}
       <fieldset>
@@ -39,7 +40,7 @@ export function G6Comparison({ enabled, onInspect }: { enabled: boolean; onInspe
           </label>
         ))}
       </fieldset>
-      <details>
+      <details open>
         <summary>Applied comparison requirements</summary>
         <dl>{missionFieldKeys.map(key => (
           <div key={key}><dt>{missionFields[key].label}</dt><dd>{applied[key]} {missionFields[key].unit}</dd></div>
@@ -88,15 +89,16 @@ function CandidateEvidence({ row }: { row: ComparisonRow }) {
   const provenance = assessment.provenance;
   return (
     <>
-      <p>{assessment.outcome.replaceAll("_", " ")}</p>
-      <p>Mandatory constraints: {assessment.hard_constraints_passed ? "Passed" : assessment.outcome === "INSUFFICIENT_DATA" ? "Undetermined" : "Failed"}</p>
-      <p>Suitability score: {assessment.suitability_score === null ? "Withheld" : `${assessment.suitability_score} / 100`}</p>
+      <G6ResultSummary assessment={assessment} />
+      <details>
+        <summary>Constraint evidence</summary>
       <ul aria-label="Constraint evidence">{g6ConstraintRows(assessment).map(constraint => (
         <li key={constraint.id}>
           {constraint.name} · {constraint.status} · {constraint.severity === "MANDATORY" ? "Mandatory" : "Preference warning"}
           <div>Observed {constraint.measuredValue === null ? "Unknown" : `${constraint.measuredValue} ${constraint.units}`} · Required {constraint.thresholdValue} {constraint.units}</div>
         </li>
       ))}</ul>
+      </details>
       <details>
         <summary>Evidence and provenance</summary>
         <p>Candidate name: {assessment.candidate_name}</p>

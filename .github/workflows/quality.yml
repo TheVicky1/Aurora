@@ -65,6 +65,7 @@ jobs:
           trap 'kill "$web_pid" "$simulator_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 "$AURORA_WEB_ORIGIN/api/v1/health"
           python scripts/verify_correctness_http.py
+          python scripts/verify_hosted_explorer.py "$AURORA_WEB_ORIGIN" --allow-loopback-http
           export AURORA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/aurora-browser/node_modules/playwright/index.mjs"
           node apps/web/scripts/verify-correctness-browser.mjs
           node apps/web/scripts/verify-g6-browser.mjs

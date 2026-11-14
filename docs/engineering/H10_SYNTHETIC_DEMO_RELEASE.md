@@ -41,6 +41,33 @@ controls at the actual ingress. Inspect access logs and cache headers.
 Review the marketing font and contact destinations with the release owner,
 including consent and failure behavior. Leave contact out of the walkthrough.
 
+From the intended user network, run this against the authorized synthetic
+release origin:
+
+```bash
+python3 scripts/verify_hosted_explorer.py https://YOUR-EXPLORER-HOST
+```
+
+It checks exact G6 catalog and fixture response parity, public execution gates,
+and selected private routes through the web origin. Record both deployed
+revisions and check the backend's direct network exposure separately. The
+smoke tool does not discover infrastructure or modify deployments.
+
+For scientific acceptance, stage approved terrain and kernels on the private
+runner and run the suite from `services/simulator`:
+
+```bash
+AURORA_RUN_REAL_DATA=1 uv run --locked pytest -ra --junitxml=/tmp/aurora-real-data.xml
+```
+
+Record the tested Git revision, dataset and kernel IDs and hashes, CRS and
+units, scenario parameters, independent reference and tolerance, observed
+result, and disposition. Include failure and skip reasons. Treat a skipped
+required case as outstanding. Require separate evidence for terrain masks and
+edges, geometry and UTC conversion, G6 to G7 ownership and mobility, M4/M5
+feasibility, and M6 export provenance. Keep public live execution gated
+until the capability's evidence and release decision are recorded.
+
 After authorized staging, verify the running revision, HTTPS, representative
 valid requests, gated methods and unsupported routes from the intended user
 network. Check platform-generated hostnames, old previews, and private

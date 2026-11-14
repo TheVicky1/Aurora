@@ -103,7 +103,8 @@ try {
   await guided.getByText("UNSUITABLE", { exact: true }).waitFor();
   await picker(guided).selectOption(noData);
   await run(guided, noData, 10, "INSUFFICIENT_DATA");
-  await guided.getByText("Hard constraints: Undetermined", { exact: true }).waitFor();
+  await guided.getByText("Suitability score: Withheld", { exact: true }).waitFor();
+  await guided.getByText("Constraint evidence", { exact: true }).click();
   await guided.getByText("Observed Unknown", { exact: false }).first().waitFor();
   await guided.getByRole("button", { name: "Run G6 assessment" }).focus();
   for (let step = 0; step < 12; step++) {
@@ -166,6 +167,11 @@ try {
   await mission.getByRole("button", { name: "Apply requirements", exact: true }).click();
   await mission.getByRole("button", { name: "Continue to assessment", exact: true }).click();
   await run(inspector, alpha, 3, "UNSUITABLE");
+  const decision = inspector.locator('[data-outcome="UNSUITABLE"]');
+  await decision.getByText("Maximum Footprint Slope", { exact: true }).waitFor();
+  await decision.getByText(/Observed 4.9 deg · Limit 3 deg/).waitFor();
+  await decision.getByText("Suitability score: Withheld", { exact: true }).waitFor();
+
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(new URL("/explorer", origin).href);

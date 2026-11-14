@@ -344,3 +344,19 @@
 
 .siteCoordinates { margin-block: 8px; font-size: 11px; overflow-wrap: anywhere; }
 .siteCoordinates summary { color: var(--explorer-secondary); cursor: pointer; }
+
+.resultSummary {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--explorer-border);
+  border-inline-start: 3px solid #e3c587;
+  border-radius: 8px;
+  background: #111a26;
+}
+.resultSummary > strong { color: #e3c587; font-size: 15px; }
+.resultSummary[data-outcome="SUITABLE"] { border-inline-start-color: #9bd3b6; }
+.resultSummary[data-outcome="SUITABLE"] > strong { color: #9bd3b6; }
+.resultSummary[data-outcome="UNSUITABLE"] { border-inline-start-color: #eda7ac; }
+.resultSummary[data-outcome="UNSUITABLE"] > strong { color: #eda7ac; }
+.resultSummary p { margin: 0; }
