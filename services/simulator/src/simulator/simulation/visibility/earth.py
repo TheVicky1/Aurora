@@ -115,12 +115,15 @@ class EarthVisibilityEvaluator:
         if horizon_elev is None:
             status = EarthVisibilityStatus.INVALID_OR_UNKNOWN
             is_vis = False
+            obstacle_dist = None
         elif earth_elev > (horizon_elev + tolerance_deg):
             status = EarthVisibilityStatus.DIRECT_LOS_OPEN
             is_vis = True
+            obstacle_dist = None
         else:
             status = EarthVisibilityStatus.TERRAIN_OCCULTED
             is_vis = False
+            obstacle_dist = closest_sample.distance_m
 
         provenance = SimulationProvenance(
             terrain_dataset_id=horizon_profile.provenance.terrain_dataset_id,
@@ -149,6 +152,7 @@ class EarthVisibilityEvaluator:
             uncertainty_state=unc_state,
             status=status,
             is_visible=is_vis,
+            distance_to_occulting_obstacle_m=obstacle_dist,
             earth_direction_moon_me=earth_geom.earth_direction_moon_me,
             subearth_latitude_deg=earth_geom.subearth_latitude_deg,
             subearth_longitude_deg=earth_geom.subearth_longitude_deg,

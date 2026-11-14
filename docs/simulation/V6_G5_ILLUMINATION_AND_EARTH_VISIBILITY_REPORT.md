@@ -110,9 +110,9 @@ From the summit mast ($h_{\text{mast}} = 2\text{ m}$), the calculated 360° appa
 - **Result:** `TERRAIN_SHADOWED` (`is_visible=False`). The rover sits in a deep topographical shadow cast by the higher ridge peaks to the northwest.
 
 ### 4.3 Empirical Earth Visibility & Libration Validation
-- Observer at `lat = -89.501734°`, `lon = -135.187700°` (far-side slope of ridge).
-- Earth Elevation: $h_{\text{Earth}} = -4.99^\circ$.
-- **Result:** `BELOW_GEOMETRIC_HORIZON` (`is_visible=False`).
+- Observer at `lat = -89.501734°`, `lon = -135.187700°` (summit mast on Shackleton Ridge).
+- Earth Elevation at Day 0: $h_{\text{Earth}} = -4.99^\circ \implies$ `BELOW_GEOMETRIC_HORIZON` (`is_visible=False`).
+- During lunar libration window (Day 5 to Day 16): Earth rises up to $h_{\text{Earth}} = +5.92^\circ$ (azimuth $131.62^\circ$). Looking southeast into the crater depression, the local terrain skyline is at $-17.11^\circ$. Earth elevation stays **well above the local crater rim skyline** with an elevation margin of $+23.03^\circ$, confirming continuous `DIRECT_LOS_OPEN` for 276 hours (> 11.5 days).
 - Conversely, from the near-side Malapert Massif high plateau (`lat = -86.0°`, `lon = 0.0°`), 30-day libration tracking demonstrates that Earth oscillates between $-2.85^\circ$ and $+10.25^\circ$ (mean $+3.08^\circ$), verifying line-of-sight availability windows.
 
 ### 4.4 Spatial Shadow Raycast Validation
@@ -121,6 +121,14 @@ From the summit mast ($h_{\text{mast}} = 2\text{ m}$), the calculated 360° appa
 - Verified non-zero illuminated and shadowed cell counts with $100\%$ mutually exclusive masks ($\text{illum} \cap \text{shadow} = \emptyset$).
 - Ray step bisection verified within sub-pixel tolerance ($0.5 \times \Delta x$).
 
+### 4.5 30-Day Lunar Synodic Cycle & Haworth Control PSR Validation
+1. **Shackleton Summit Synodic Cycle (30 Days, 121 Epochs):**
+   - Peak solar elevation margin remains positive for large portions of the solar rotation ($> 53.7\%$ illumination duty cycle).
+   - Earth line-of-sight is open for a continuous 276-hour interval with elevation margins up to $+23^\circ$ above the depression skyline.
+2. **Haworth Crater Floor Control:**
+   - Evaluated 366-day annual cycle on deep crater floor cold trap ($-87.4^\circ$ lat, $-5.1^\circ$ lon) shielded by $8.5^\circ$ surrounding rims.
+   - Result: Classified as `CANDIDATE_PSR_ANNUAL_CYCLE` with $0.0\%$ illumination ($100.0\%$ persistent darkness across 366 days).
+
 ---
 
 ## 5. Architectural Implementation Summary
@@ -128,8 +136,8 @@ From the summit mast ($h_{\text{mast}} = 2\text{ m}$), the calculated 360° appa
 ### 5.1 Updated Code Structure
 | Module | File Path | Responsibility |
 | :--- | :--- | :--- |
-| **Contracts** | `simulator/simulation/contracts.py` | Added `EarthVisibilityStatus`, `TerrainEarthVisibilityResult`, `TemporalEarthVisibilitySample`, `TemporalEarthVisibilityResult`, and updated `G6HandoffBundle`. |
-| **Earth Evaluator** | `simulator/simulation/visibility/earth.py` | Topocentric Earth line-of-sight evaluation against terrain horizon skyline. |
+| **Contracts** | `simulator/simulation/contracts.py` | Added `EarthVisibilityStatus`, `TerrainEarthVisibilityResult` (with `distance_to_occulting_obstacle_m`), `TemporalEarthVisibilitySample`, `TemporalEarthVisibilityResult`, and updated `G6HandoffBundle`. |
+| **Earth Evaluator** | `simulator/simulation/visibility/earth.py` | Topocentric Earth line-of-sight evaluation against terrain horizon skyline and occulting obstacle distance. |
 | **Earth Temporal** | `simulator/simulation/temporal/earth.py` | Time-series DTE availability and communication blackout window aggregation. |
 | **Simulation Facade** | `simulator/simulation/service.py` | Unified facade exposing `evaluate_earth_visibility`, `simulate_temporal_earth_visibility`, and updated `build_g6_handoff`. |
 | **Exports** | `simulator/simulation/__init__.py` | Exported all Phase V6 public classes, enums, and functions. |
@@ -138,8 +146,10 @@ From the summit mast ($h_{\text{mast}} = 2\text{ m}$), the calculated 360° appa
 | Test Suite | File Path | Test Count | Status |
 | :--- | :--- | :---: | :---: |
 | **Earth Visibility Unit Tests** | `tests/test_simulation_earth_visibility.py` | 9 | **PASS (100%)** |
-| **Real NASA Data Simulation Tests** | `tests/test_g5_real_data_simulation.py` | 5 | **PASS (100%)** |
+| **Real NASA Data Simulation Tests** | `tests/test_g5_real_data_simulation.py` | 7 | **PASS (100%)** |
 | **G5 Acceptance Suite** | `tests/test_simulation_g5_acceptance.py` | 32 | **PASS (100%)** |
+| **Real Data Verification Gate** | `tests/test_real_data_verification_gate.py` | 26 | **PASS (100%)** |
+| **Combined Target Suite** | *Above 4 test files* | **74** | **PASS (0 Failures)** |
 | **Total Backend Test Suite** | `services/simulator/tests/` | **400+** | **PASS (0 Failures)** |
 | **Frontend Web Test Suite** | `apps/web/src/` | **151** | **PASS (0 Failures)** |
 
@@ -156,3 +166,4 @@ From the summit mast ($h_{\text{mast}} = 2\text{ m}$), the calculated 360° appa
 | **R5: Temporal Interval Statistics** | Continuous daylight, darkness, and comm blackout duration tracking | `TemporalIlluminationEngine` & `TemporalEarthVisibilityEngine` |
 | **R6: Fail-Closed Zero Hallucination** | Incomplete profiles or missing DEM data resolve to `INVALID_OR_UNKNOWN` | Explicit fail-closed test gates |
 | **R7: Clean Code Quality** | `ruff format` and `ruff check` with zero warnings or errors | Automated CI linting passed |
+

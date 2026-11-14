@@ -232,6 +232,8 @@ def test_earth_blocked_by_mountain_ridge() -> None:
     assert result.elevation_margin_deg < 0.0  # Earth is below mountain ridge
     assert result.horizon_elevation_deg is not None
     assert result.horizon_elevation_deg > 10.0
+    assert result.distance_to_occulting_obstacle_m is not None
+    assert abs(result.distance_to_occulting_obstacle_m - 1_000.0) < 50.0
 
 
 def test_earth_clearing_mountain_ridge() -> None:
@@ -258,6 +260,7 @@ def test_earth_clearing_mountain_ridge() -> None:
     assert result.is_visible is True
     assert result.elevation_margin_deg is not None
     assert result.elevation_margin_deg > 3.0
+    assert result.distance_to_occulting_obstacle_m is None
 
 
 def test_earth_visibility_in_crater_floor() -> None:

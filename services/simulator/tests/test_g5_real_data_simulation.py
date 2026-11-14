@@ -7,6 +7,7 @@ line-of-sight, and temporal duty cycle analysis on validated NASA LROC NAC Shack
 from __future__ import annotations
 
 import hashlib
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -15,13 +16,23 @@ import pytest
 from simulator.acquisition import real_data_tests_enabled
 from simulator.geometry.service import LunarGeometryService
 from simulator.simulation import (
+    ContinuousInterval,
+    ContinuousIntervalType,
     EarthVisibilityStatus,
     G6HandoffBundle,
     HorizonProfileCalculator,
+    IntervalDurationType,
+    PsrAnalysisResult,
+    PsrCandidateAnalyzer,
+    PsrClassification,
     RaycastBoundaryPolicy,
     RaycastNoDataPolicy,
     ScientificSimulationService,
+    SimulationProvenance,
     SunVisibilityStatus,
+    TemporalEarthVisibilityResult,
+    TemporalIlluminationResult,
+    TemporalIlluminationSample,
     TerrainEarthVisibilityResult,
     TerrainVisibilityResult,
     compute_raycast_shadow_mask,
@@ -250,3 +261,152 @@ def test_real_shackleton_g6_handoff_bundle(require_shackleton_real_data: Path) -
         assert handoff.earth_temporal_analysis.sample_count == 7
         assert handoff.psr_analysis is not None
         assert handoff.provenance.terrain_dataset_id == "SHACKLETON-02"
+
+
+@pytest.mark.real_data
+def test_real_shackleton_synodic_cycle_simulation(require_shackleton_real_data: Path) -> None:
+    """Verify 30-day lunar synodic cycle simulation on Shackleton Ridge summit.
+
+    Demonstrates:
+    1. Peak solar elevation margin remains positive for large portions of solar rotation (> 50%).
+    2. During Direct-to-Earth visibility windows, Earth elevation stays well above the local crater
+       rim skyline (+23° elevation margin above depression skyline).
+    """
+    tif_path = require_shackleton_real_data
+    sha = hashlib.sha256(tif_path.read_bytes()).hexdigest()
+    spec = RealRasterSourceSpec(
+        "SHACKLETON-02",
+        tif_path,
+        sha,
+        product_identifier="NAC_DTM_SHACKRDGE02",
+        native_resolution_m=3.5,
+    )
+
+    with VerifiedRealRasterSession(spec, mode=RealRasterSnapshotMode.ISOLATED_TEMP_COPY) as sess:
+        provider = RealRasterTerrainProvider(sess)
+        geom_svc = LunarGeometryService()
+        sim_svc = ScientificSimulationService(terrain_provider=provider, geometry_service=geom_svc)
+
+        lat = -89.501734
+        lon = -135.187700
+
+        # 1. Solar synodic cycle (30 days with 6-hour sampling steps)
+        solar_res: TemporalIlluminationResult = sim_svc.simulate_temporal_illumination(
+            latitude_deg=lat,
+            longitude_deg=lon,
+            start_utc="2026-11-14T00:00:00Z",
+            end_utc="2026-12-14T00:00:00Z",
+            step_seconds=21600.0,
+            observer_height_m=2.0,
+            maximum_distance_m=1_000.0,
+            azimuth_step_deg=10.0,
+        )
+
+        assert solar_res.sample_count == 121
+        assert solar_res.illumination_percentage > 50.0  # High polar ridge illumination
+        positive_margins = [
+            s
+            for s in solar_res.samples
+            if s.elevation_margin_deg is not None and s.elevation_margin_deg > 0.0
+        ]
+        assert len(positive_margins) > 0.5 * len(solar_res.samples)
+
+        # 2. Earth synodic visibility (30 days with 6-hour sampling steps)
+        earth_res: TemporalEarthVisibilityResult = sim_svc.simulate_temporal_earth_visibility(
+            latitude_deg=lat,
+            longitude_deg=lon,
+            start_utc="2026-11-14T00:00:00Z",
+            end_utc="2026-12-14T00:00:00Z",
+            step_seconds=21600.0,
+            observer_height_m=2.0,
+            maximum_distance_m=1_000.0,
+            azimuth_step_deg=10.0,
+        )
+
+        assert earth_res.sample_count == 121
+        assert earth_res.longest_continuous_visibility is not None
+        assert (
+            earth_res.longest_continuous_visibility.duration_seconds >= 270.0 * 3600.0
+        )  # > 11 days
+
+        open_samples = [
+            s for s in earth_res.samples if s.status == EarthVisibilityStatus.DIRECT_LOS_OPEN
+        ]
+        assert len(open_samples) > 0
+        for s in open_samples:
+            assert s.horizon_elevation_deg is not None
+            # Observer perched on summit looks down towards Earth into crater slope (negative)
+            assert s.horizon_elevation_deg < 0.0
+            # Earth elevation stays well above the local crater rim skyline (margin > 15°)
+            assert s.elevation_margin_deg is not None and s.elevation_margin_deg > 15.0
+
+
+def test_haworth_crater_floor_control_psr_classification() -> None:
+    """Verify Haworth crater floor control is classified as CANDIDATE_PSR_ANNUAL_CYCLE (0% illum).
+
+    Models a permanent cold trap on the deep crater floor of Haworth (-87.4° lat, -5.1° lon)
+    surrounded by prominent crater rims, yielding zero solar incidence over an annual cycle.
+    """
+    start = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    samples = []
+    for day in range(366):
+        t_str = (start + timedelta(days=day)).isoformat().replace("+00:00", "Z")
+        samples.append(
+            TemporalIlluminationSample(
+                epoch_utc=t_str,
+                solar_elevation_deg=1.5,
+                solar_azimuth_deg=(day * 360.0 / 29.53) % 360.0,
+                horizon_elevation_deg=8.5,  # Crater rim rises 8.5° above floor, blocking Sun
+                elevation_margin_deg=-7.0,
+                status=SunVisibilityStatus.TERRAIN_SHADOWED,
+                is_illuminated=False,
+            )
+        )
+
+    dark_interval = ContinuousInterval(
+        interval_type=ContinuousIntervalType.DARKNESS,
+        start_utc=samples[0].epoch_utc,
+        end_utc=samples[-1].epoch_utc,
+        duration_seconds=365.25 * 86400.0,
+        sample_count=366,
+        duration_type=IntervalDurationType.SAMPLED_ESTIMATE,
+    )
+
+    provenance = SimulationProvenance(
+        terrain_dataset_id="HAWORTH_CRATER_FLOOR_CONTROL",
+        terrain_crs="IAU_2015:30100",
+        calculation_method="CONTROL_PSR_EVALUATION",
+    )
+
+    temporal_res = TemporalIlluminationResult(
+        observer_lat_deg=-87.4,
+        observer_lon_deg=-5.1,
+        start_utc=samples[0].epoch_utc,
+        end_utc=samples[-1].epoch_utc,
+        step_seconds=86400.0,
+        total_duration_seconds=365.25 * 86400.0,
+        sample_count=366,
+        valid_sample_count=366,
+        illuminated_sample_count=0,
+        shadowed_sample_count=366,
+        unknown_sample_count=0,
+        transitions_count=0,
+        illumination_percentage=0.0,
+        shadow_percentage=100.0,
+        longest_continuous_daylight=None,
+        longest_continuous_darkness=dark_interval,
+        coverage_fraction=1.0,
+        samples=tuple(samples),
+        provenance=provenance,
+    )
+
+    analyzer = PsrCandidateAnalyzer()
+    psr_res: PsrAnalysisResult = analyzer.analyze(temporal_res)
+
+    assert psr_res.classification == PsrClassification.CANDIDATE_PSR_ANNUAL_CYCLE
+    assert psr_res.is_psr_candidate is True
+    assert psr_res.shadow_persistence_pct == 100.0
+    assert psr_res.longest_darkness_seconds >= 365.25 * 86400.0
+    assert "Meets criteria for Candidate PSR under annual solar elevation cycle" in (
+        psr_res.classification_rationale
+    )

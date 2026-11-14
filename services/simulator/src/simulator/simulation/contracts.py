@@ -244,6 +244,7 @@ class TerrainEarthVisibilityResult(StrictSimulationModel):
     uncertainty_state: UncertaintyEvaluationState = UncertaintyEvaluationState.UNMODELLED
     status: EarthVisibilityStatus
     is_visible: bool
+    distance_to_occulting_obstacle_m: float | None = None
     earth_direction_moon_me: tuple[float, float, float]
     subearth_latitude_deg: float
     subearth_longitude_deg: float
