@@ -5,7 +5,7 @@ import { GET as getM4, POST as postM4 } from "@/app/api/missions/analyze/route";
 import { GET as getM5 } from "@/app/api/missions/simulate/route";
 import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION, LANDING_CANDIDATES, DEFAULT_CONSTRAINTS, TRAVERSE_ROUTES } from "./data";
 import { ExplorerProvider, useExplorer } from "./context";
-import { decodeBenchmark, formatCoordinate, routeForCandidate, stepEpochUtc } from "./safety";
+import { decodeBenchmark, formatCoordinate, routeForCandidate, parsePreviewEpochUtc, stepEpochUtc } from "./safety";
 import { useCandidateBenchmark } from "./useCandidateBenchmark";
 import { validateMissionRequest } from "./mission-contract";
 
@@ -39,7 +39,7 @@ describe("candidate-specific public benchmark boundary", () => {
 });
 
 it.each(["2026-03-08T06:30:00Z", "2026-11-01T05:30:00Z"])("steps exact UTC elapsed time across DST at %s", epoch => {
-  for (const hours of [-24,-6,6,24]) expect(Date.parse(stepEpochUtc(epoch,hours))-Date.parse(epoch)).toBe(hours*3600000);
+  for (const hours of [-24,-6,6,24]) expect(Date.parse(stepEpochUtc(epoch,hours)!)-Date.parse(epoch)).toBe(hours*3600000);
 });
 it("formats hemispheres once and rejects missing route attribution", () => {
   expect(formatCoordinate(-89.54,true)).toBe("89.54°S");
@@ -101,4 +101,21 @@ it("accepts the Python canonical request and response, rejects incompatible fiel
   const response = await postM4(new NextRequest("http://localhost/api",{method:"POST",body:JSON.stringify(requestFixture)}));
   expect(response.status).toBe(503);
   expect((await response.json()).capability_status).toBe("UNAVAILABLE");
+});
+
+
+it.each([
+  "2026-02-29T00:00:00Z", "2026-03-08T02:30:00", "2026-11-01T01:30:00-04:00",
+  "2026-01-01T24:00:00Z", "2026-01-01T00:00:60Z", "2026-01-01T00:00:00.1234Z",
+  "0000-01-01T00:00:00Z", "2026-01-01T00:00:00Z\n"
+])("rejects noncanonical or invalid preview time %j", value => {
+  expect(parsePreviewEpochUtc(value)).toBeNull();
+  expect(stepEpochUtc(value, 6)).toBeNull();
+});
+
+it("preserves leap days, milliseconds, calendar rollover and preview bounds", () => {
+  expect(parsePreviewEpochUtc("2028-02-29T00:00:00.1Z")).toBe("2028-02-29T00:00:00.100Z");
+  expect(stepEpochUtc("2026-12-31T18:00:00Z", 6)).toBe("2027-01-01T00:00:00.000Z");
+  expect(stepEpochUtc("0001-01-01T00:00:00Z", -6)).toBeNull();
+  expect(stepEpochUtc("9999-12-31T18:00:00Z", 6)).toBeNull();
 });

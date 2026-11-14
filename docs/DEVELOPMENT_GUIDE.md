@@ -165,3 +165,18 @@ The Globe, 2D Projection, and procedural Terrain Cutout remain illustrative.
 NASA-backed summaries and real visual products require candidate-bound
 backend evidence and the relevant data-governance approvals. The browser
 verification exercises terrain source labels and the no-data transition.
+
+### Preview UTC and check visibility availability
+
+Open **UTC preview settings** to enter an explicit UTC timestamp ending in
+`Z`. The preview accepts calendar dates from years 0001 through 9999 with
+optional milliseconds. Stepping and playback advance elapsed UTC within
+that range. They do not send a scientific request or change the G6 fixture
+timestamp. The Inspector identifies Sun and Earth visibility availability
+separately from benchmark values.
+
+The public simulation route currently returns `capability_unavailable`.
+Candidate timelines and active interval controls await a backend-owned
+candidate visibility contract and an approved evidence mode. The Explorer
+browser regression covers invalid UTC, year rollover, playback, navigation,
+and the absence of scientific POSTs from preview interactions.

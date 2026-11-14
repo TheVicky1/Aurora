@@ -1,9 +1,18 @@
 import type { TraverseRouteData } from "./types";
 
-export function stepEpochUtc(epoch: string, hours: number): string {
-  const instant = Date.parse(epoch);
-  if (!Number.isFinite(instant) || !Number.isFinite(hours)) throw new Error("Invalid UTC epoch step");
-  return new Date(instant + hours * 3_600_000).toISOString();
+export function parsePreviewEpochUtc(input: string): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z$/.exec(input);
+  if (!match || match[0] !== input || match[1].startsWith("0000-")) return null;
+  const canonical = `${match[1]}.${(match[2] ?? "").padEnd(3, "0")}Z`;
+  const milliseconds = Date.parse(canonical);
+  return Number.isFinite(milliseconds) && new Date(milliseconds).toISOString() === canonical ? canonical : null;
+}
+
+export function stepEpochUtc(epoch: string, hours: number): string | null {
+  const canonical = parsePreviewEpochUtc(epoch);
+  if (!canonical || !Number.isFinite(hours)) return null;
+  const next = new Date(Date.parse(canonical) + hours * 3_600_000);
+  return Number.isFinite(next.getTime()) ? parsePreviewEpochUtc(next.toISOString()) : null;
 }
 
 export function formatCoordinate(value: number, latitude: boolean): string {
