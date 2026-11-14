@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/bounded-json";
 import {
   assertG6EvaluationRequest,
   decodeG6Capabilities,
@@ -15,33 +16,6 @@ export type G6ErrorKind = "cancelled" | "timeout" | "network" | "candidate-unava
 export class G6RequestError extends Error {
   constructor(readonly kind: G6ErrorKind) {
     super(kind);
-  }
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  if (response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
-      !response.body || Number(response.headers.get("content-length")) > maxResponseBytes) {
-    void response.body?.cancel().catch(() => {});
-    throw new G6RequestError("invalid-response");
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0;
-  let json = "";
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxResponseBytes) throw new G6RequestError("invalid-response");
-      json += decoder.decode(value, { stream: true });
-    }
-    return JSON.parse(json + decoder.decode());
-  } catch {
-    void reader.cancel().catch(() => {});
-    throw new G6RequestError("invalid-response");
-  } finally {
-    reader.releaseLock();
   }
 }
 
@@ -71,7 +45,11 @@ async function requestJson(
       if (response.status === 503) throw new G6RequestError("service-unavailable");
       throw new G6RequestError("http-error");
     }
-    return await readJson(response);
+    try {
+      return await readBoundedJson(response, maxResponseBytes);
+    } catch {
+      throw new G6RequestError("invalid-response");
+    }
   } catch (error) {
     if (signal.aborted) throw new G6RequestError("cancelled");
     if (deadline.aborted) throw new G6RequestError("timeout");

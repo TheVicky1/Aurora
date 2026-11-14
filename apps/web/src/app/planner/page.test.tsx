@@ -21,15 +21,15 @@ describe("MissionConfigurationPage", () => {
   it("shows API-backed capability limits and truthful typed unavailability after submit", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.endsWith("/capabilities")) {
-        return new Response(JSON.stringify(capabilities), { status: 200 });
+        return Response.json(capabilities);
       }
-      return new Response(JSON.stringify({
+      return Response.json({
         detail: {
           code: "capability_unavailable",
           message: "Simulation requires verified dependencies.",
           request_coordinate: { latitude_deg: -89.5, longitude_deg: 45, elevation_datum_m: null, height_m: 0, frame: "MOON_ME" }
         }
-      }), { status: 503 });
+      }, { status: 503 });
     }));
 
     const user = userEvent.setup();
@@ -43,7 +43,7 @@ describe("MissionConfigurationPage", () => {
   });
 
   it("does not submit an out-of-range coordinate", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify(capabilities), { status: 200 }));
+    const fetchMock = vi.fn(async () => Response.json(capabilities));
     vi.stubGlobal("fetch", fetchMock);
 
     const user = userEvent.setup();

@@ -83,8 +83,25 @@ def main():
     )
     assert request(backend, "/api/v1/simulation/scenarios/validate", {})[0] == 422
     assert request(web, "/api/missions/simulate", scenario)[0] == 503
+    for internal in (
+        "/api/v1/missions/analyze",
+        "/api/v1/simulation/scenarios/simulate",
+        "/api/v1/assessments/g7/plan",
+    ):
+        assert request(web, internal, {})[0] == 404
+    assert request(web, "/api/v1/health")[0] == 200
+    assert request(web, "/api/v1/capabilities")[1]["terrain_horizon"] is False
+    g6 = json.loads(
+        (ROOT / "apps/web/src/lib/explorer/fixtures/synthetic-g6-http.json").read_text()
+    )
+    alpha = g6["cases"]["SYNTHETIC-G6-ALPHA"]
+    status, response = request(web, "/api/v1/assessments/g6/candidates/evaluate", alpha["request"])
+    assert status == 200 and response == alpha["response"]
+    planner = json.loads((ROOT / "packages/shared-contracts/fixtures/simulation-request.valid.json").read_text())
+    status, response = request(web, "/api/v1/simulations", planner)
+    assert status == 503 and response["detail"]["code"] == "capability_unavailable"
     print(
-        "PASS: 13 real local HTTP checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
+        "PASS: 20 real local HTTP checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
     )
 
 
