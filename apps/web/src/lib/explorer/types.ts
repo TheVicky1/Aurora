@@ -546,3 +546,62 @@ export interface ScenarioComparisonResult {
   comparisonMatrix: Record<string, unknown>;
   disclaimer: string;
 }
+
+// ---------------------------------------------------------------------------
+// Gate M7: Multi-Candidate Pareto Trade Study Types
+// ---------------------------------------------------------------------------
+export type StakeholderPosture =
+  | "BALANCED_BASELINE"
+  | "SAFETY_CONSERVATIVE"
+  | "SCIENCE_MAXIMIZED"
+  | "MOBILITY_FOCUSED"
+  | "CUSTOM";
+
+export interface CandidateTradeEvaluation {
+  candidate_id: string;
+  candidate_name: string;
+  coordinates: {
+    latitude_deg: number;
+    longitude_deg: number;
+    elevation_m?: number | null;
+  };
+  landing_safety_score: number;
+  mobility_efficiency_score: number;
+  energy_survival_score: number;
+  science_return_score: number;
+  pareto_rank: number;
+  is_pareto_optimal: boolean;
+  composite_utility_score: number;
+  dominated_by_candidate_ids: string[];
+  dominates_candidate_ids: string[];
+  key_advantages: string[];
+  key_risks: string[];
+}
+
+export interface TradeStudyMatrixRow {
+  candidate_id: string;
+  candidate_name: string;
+  delta_safety_vs_baseline: number;
+  delta_mobility_vs_baseline: number;
+  delta_survival_vs_baseline: number;
+  delta_science_vs_baseline: number;
+  composite_utility_delta: number;
+  marginal_trade_off_ratio?: number | null;
+}
+
+export interface TradeStudyResult {
+  trade_study_id: string;
+  baseline_candidate_id: string;
+  active_posture: StakeholderPosture;
+  criterion_weights: Record<string, number>;
+  candidates: CandidateTradeEvaluation[];
+  pareto_frontier_candidate_ids: string[];
+  recommended_candidate_id: string;
+  trade_matrix: TradeStudyMatrixRow[];
+  posture_sensitivity: Record<string, string>;
+  provenance_digest: string;
+  redistribution_tier: string;
+  public_export_allowed: boolean;
+  origin_class: string;
+  disclaimer: string;
+}

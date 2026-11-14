@@ -2,6 +2,7 @@
 
 import { G6Comparison } from "./G6Comparison";
 import { G6Assessment } from "./G6Assessment";
+import { M7TradeStudy } from "./M7TradeStudy";
 import styles from "./workspace.module.css";
 
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +26,8 @@ export function CandidateComparisonModal({
     selectCandidate
   } = useExplorer();
 
-  const [showG6, setShowG6] = useState(false);
+  const [activeTab, setActiveTab] = useState<"benchmark" | "g6" | "m7">("benchmark");
+  const showG6 = activeTab === "g6";
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -33,6 +35,13 @@ export function CandidateComparisonModal({
     else dialog?.close();
     return () => { dialog?.close(); };
   }, [isOpen]);
+
+  const dialogTitle =
+    activeTab === "g6"
+      ? "G6 candidate comparison"
+      : activeTab === "m7"
+      ? "Gate M7 Pareto Trade Study & Decision Package"
+      : "Benchmark Candidate Preview (not Python G6)";
 
   return (
     <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="comparison-dialog-title" onCancel={onClose}
@@ -56,11 +65,18 @@ export function CandidateComparisonModal({
             </div>
             <div>
               <h2 id="comparison-dialog-title" className="text-sm font-bold tracking-wider text-white uppercase">
-                {showG6 ? "G6 candidate comparison" : "Benchmark Candidate Preview (not Python G6)"}
+                {dialogTitle}
               </h2>
-              {!showG6 && <div className="text-[10px] text-cyan-400">
-                Comparing {comparisonCandidates.length} Selected Sites Across Topography, Illumination & Provenance
-              </div>}
+              {activeTab === "benchmark" && (
+                <div className="text-[10px] text-cyan-400">
+                  Comparing {comparisonCandidates.length} Selected Sites Across Topography, Illumination & Provenance
+                </div>
+              )}
+              {activeTab === "m7" && (
+                <div className="text-[10px] text-emerald-400">
+                  Goldberg Fast Non-Dominated Sorting · Multi-Criteria Stakeholder Trade Study
+                </div>
+              )}
             </div>
           </div>
 
@@ -75,13 +91,26 @@ export function CandidateComparisonModal({
         </div>
 
         <nav className={styles.terrainTabs} aria-label="Comparison evidence source">
-          <button type="button" aria-pressed={!showG6} onClick={() => setShowG6(false)}>Benchmark preview</button>
-          <button type="button" aria-pressed={showG6} onClick={() => setShowG6(true)}>G6 comparison</button>
+          <button type="button" aria-pressed={activeTab === "benchmark"} onClick={() => setActiveTab("benchmark")}>Benchmark preview</button>
+          <button type="button" aria-pressed={activeTab === "g6"} onClick={() => setActiveTab("g6")}>G6 comparison</button>
+          <button type="button" aria-pressed={activeTab === "m7"} onClick={() => setActiveTab("m7")}>Gate M7 Pareto Trade Study</button>
         </nav>
-        <div className={styles.comparisonScroll} hidden={!showG6}>
+
+        {activeTab === "m7" && (
+          <div className="flex-1 overflow-auto p-6">
+            <M7TradeStudy
+              onInspectCandidate={(cid) => {
+                selectCandidate(cid);
+                onClose();
+              }}
+            />
+          </div>
+        )}
+
+        <div className={styles.comparisonScroll} hidden={activeTab !== "g6"}>
           <G6Comparison enabled={isOpen && showG6} onInspect={onClose} />
         </div>
-        {!showG6 && <>
+        {activeTab === "benchmark" && <>
         {isG6Selected && <G6Assessment summary />}
 
       {/* Candidate Selector Bar */}

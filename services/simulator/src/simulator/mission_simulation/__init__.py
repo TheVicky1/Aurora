@@ -32,9 +32,21 @@ from simulator.mission_simulation.resources import ResourceBudgetEvaluator
 from simulator.mission_simulation.sensitivity import SensitivityAnalysisEngine
 from simulator.mission_simulation.service import MissionSimulationService
 from simulator.mission_simulation.timeline import MissionTimelineSimulator
+from simulator.mission_simulation.trade_study import (
+    CandidateTradeEvaluation,
+    CandidateTradeInput,
+    StakeholderPosture,
+    TradeCriterion,
+    TradeStudyExporter,
+    TradeStudyMatrixRow,
+    TradeStudyResult,
+    TradeStudyService,
+)
 from simulator.mission_simulation.validator import ScenarioValidationError, ScenarioValidator
 
 __all__ = [
+    "CandidateTradeEvaluation",
+    "CandidateTradeInput",
     "ConstraintEvaluationDetail",
     "ConstraintStatus",
     "EventStatus",
@@ -65,6 +77,12 @@ __all__ = [
     "SimulationExecutionProvenance",
     "SolarGenerationConfig",
     "SolarGenerationModelType",
+    "StakeholderPosture",
     "TimelineConfiguration",
     "TimelineEvent",
+    "TradeCriterion",
+    "TradeStudyExporter",
+    "TradeStudyMatrixRow",
+    "TradeStudyResult",
+    "TradeStudyService",
 ]
