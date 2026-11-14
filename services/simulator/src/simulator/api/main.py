@@ -22,6 +22,7 @@ from simulator.api.g6 import (
 )
 from simulator.api.mobility import router as mobility_router
 from simulator.api.sanitizer import install_sanitizing_logger
+from simulator.api.trade_study import trade_study_router
 from simulator.contracts import (
     CapabilityResponse,
     CapabilityUnavailableDetail,
@@ -476,3 +477,8 @@ def export_scenario_markdown_endpoint(payload: MissionExportRequest) -> Response
 # G7: Surface Mobility & Traverse Planning Endpoints
 # ---------------------------------------------------------------------------
 app.include_router(mobility_router)
+
+# ---------------------------------------------------------------------------
+# Gate M7: Multi-Candidate Pareto Trade Study Endpoints
+# ---------------------------------------------------------------------------
+app.include_router(trade_study_router)
