@@ -50,6 +50,38 @@ try {
   check("journey opens evidence overview", await inspector().getByText("Assessment Summary").isVisible());
   check("benchmark coverage is explicitly unverified", await inspector().getByText("Unverified", { exact: true }).isVisible());
   await mission().getByRole("button", { name: "Mission", exact: true }).click();
+  await button("2D Projection").click();
+  const markers = page.locator("[data-preview-score]");
+  const scores = () => markers.evaluateAll(elements => elements.map(element => element.getAttribute("data-preview-score")));
+  const original = await scores();
+  check("2D projection lists four benchmark scores", original.length === 4);
+  await button("Set requirements").click();
+  const limit = mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true });
+  await limit.fill("20");
+  assert.deepEqual(await scores(), original, "Draft edits must preserve applied scores");
+  await button("Apply requirements").click();
+  await page.waitForFunction(() => document.querySelector("#inspector-panel")?.textContent.includes("slope ≤ 20°"));
+  const updated = await scores();
+  check("applying a looser slope changes all previously eligible map scores",
+    original.every((score, index) => score === "withheld" ? updated[index] === "withheld" : Number(updated[index]) > Number(score)));
+  for (const marker of await markers.all()) {
+    await marker.click();
+    const value = await marker.getAttribute("data-preview-score");
+    const scoreTile = inspector().getByText("Suitability Score", { exact: true }).locator("..");
+    check("map and Inspector agree for selected candidate",
+      (await scoreTile.innerText()).includes(value === "withheld" ? "WITHHELD" : value));
+  }
+  await inspector().getByRole("button", { name: "Scoring", exact: true }).click();
+  check("breakdown percentages and points use their original scale", await inspector().evaluate(panel => {
+    const scores = [...panel.innerText.matchAll(/Raw Score: (\d+)%/g)];
+    const points = [...panel.innerText.matchAll(/\+(\d+\.\d+) pts/g)];
+    return scores.length === 4 && points.length === 4 &&
+      scores.every(match => Number(match[1]) <= 100) && points.every(match => Number(match[1]) <= 35);
+  }));
+  await button("Reset requirements").click();
+  await button("Globe").click();
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll("canvas").length === 1);
   const scientificPosts = [];
   page.on("request", request => {
     if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/")) scientificPosts.push(request.url());

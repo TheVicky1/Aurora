@@ -30,7 +30,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const explorer = useExplorer();
-  const { state, selectedCandidate, selectCandidate, setViewMode } = explorer;
+  const { state, selectedCandidate, evaluatedCandidates, selectCandidate, setViewMode } = explorer;
   const evidence = selectTerrainEvidence(explorer);
   const terrainSource = evidence.source === "benchmark" ? "Benchmark terrain preview"
     : evidence.source === "synthetic" ? (evidence.result.assessment.terrain_statistics?.valid_terrain_cells
@@ -345,7 +345,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
             <div className={styles.projectionRim}>
               <span className={styles.projectionLabel}>South Pole</span>
               {/* Candidate Sites in 2D */}
-              {LANDING_CANDIDATES.map((cand) => (
+              {evaluatedCandidates.map((cand) => (
                 <button
                   key={cand.id}
                   onClick={() => selectCandidate(cand.id)}
@@ -355,7 +355,8 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
                     left: `${50 + (cand.polarStereoXM / projectionExtentM) * 50}%`
                   }}
                   aria-pressed={cand.id === selectedCandidate?.id}
-                  title={cand.name}
+                  data-preview-score={cand.suitabilityScore === null ? "withheld" : (cand.suitabilityScore * 100).toFixed(1)}
+                  title={`${cand.name} · benchmark ${cand.suitabilityScore === null ? "score withheld" : `${(cand.suitabilityScore * 100).toFixed(1)}/100`}`}
                 >
                   <span className="sr-only">{cand.name}</span>
                 </button>
@@ -366,7 +367,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
           <div className={styles.projectionFooter} role="group" aria-label="Projection extent and instructions">
             <span>±200 km from pole</span>
             <span>South polar stereographic</span>
-            <span>Select a site to inspect</span>
+            <span>Select a benchmark site to inspect</span>
           </div>
         </div>
       )}
