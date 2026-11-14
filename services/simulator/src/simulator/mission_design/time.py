@@ -4,6 +4,7 @@ No production arithmetic approximation converts UTC into TDB. Tests may inject
 an explicitly synthetic oracle; unavailable pinned kernels fail closed.
 """
 
+import math
 from typing import Protocol
 
 from simulator.geometry.time.converter import TimeConverter
@@ -52,9 +53,10 @@ def analysis_epochs(config: MissionConfiguration) -> tuple[float, ...]:
         ) from exc
     if start >= end:
         raise ValueError("Analysis interval does not overlap trajectory")
-    count = int((end - start) / config.analysis_step_sec)
-    if count > 100_000:
+    sample_intervals = (end - start) / config.analysis_step_sec
+    if not math.isfinite(sample_intervals) or sample_intervals > 100_000:
         raise ValueError("Analysis exceeds 100000 samples; increase analysis_step_sec")
+    count = int(sample_intervals)
     epochs = [start + index * config.analysis_step_sec for index in range(count + 1)]
     if end - epochs[-1] > 1e-6:
         epochs.append(end)

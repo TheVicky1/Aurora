@@ -25,7 +25,11 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
   if (request.headers.get("sec-fetch-site") === "cross-site") return json({ detail: "Request origin not allowed." }, 403);
   if (new URL(request.url).search) return json({ detail: "Query parameters are unsupported." }, 400);
 
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(7000)]);
+  const isG6 = path.startsWith("assessments/g6/");
+  const deadline = AbortSignal.timeout(7000);
+  const signal = AbortSignal.any([request.signal, deadline]);
+  const g6Failure = (code: "g6-endpoint-missing" | "invalid-response" | "timeout") =>
+    json({ detail: { code } }, 503);
   let body: unknown;
   let g6: G6EvaluationRequest | undefined;
   if (method === "POST") {
@@ -58,14 +62,32 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
       body: method === "POST" ? JSON.stringify(body) : undefined
     });
     if (!upstream.ok) {
+      if (upstream.status === 404 && isG6) {
+        if (g6) {
+          const failure = await readBoundedJson(upstream, 4096, signal).catch(() => null);
+          if (failure && typeof failure === "object" && "detail" in failure &&
+              failure.detail && typeof failure.detail === "object" && "code" in failure.detail &&
+              failure.detail.code === "candidate_not_available") {
+            return json({ detail: "Candidate unavailable." }, 404);
+          }
+        } else {
+          void upstream.body?.cancel().catch(() => {});
+        }
+        return g6Failure(deadline.aborted ? "timeout" : "g6-endpoint-missing");
+      }
       void upstream.body?.cancel().catch(() => {});
-      if (upstream.status === 404 && g6) return json({ detail: "Candidate unavailable." }, 404);
       if (upstream.status === 422 && method === "POST") return json({ detail: "Invalid request body." }, 422);
       return unavailable();
     }
+    if (isG6) {
+      try {
+        const payload = await readBoundedJson(upstream, 128 * 1024, signal);
+        return json(g6 ? decodeG6EvaluationResponse(payload, g6) : decodeG6Capabilities(payload));
+      } catch {
+        return g6Failure(deadline.aborted ? "timeout" : "invalid-response");
+      }
+    }
     const payload = await readBoundedJson(upstream, 128 * 1024, signal);
-    if (g6) return json(decodeG6EvaluationResponse(payload, g6));
-    if (path.endsWith("g6/capabilities")) return json(decodeG6Capabilities(payload));
     if (path === "capabilities") {
       const value = assertCapabilities<{ coordinate_validation: boolean; utc_validation: boolean }>(payload);
       return json({ coordinate_validation: value.coordinate_validation, utc_validation: value.utc_validation,
@@ -76,7 +98,7 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
     }
     return unavailable();
   } catch {
-    return unavailable();
+    return isG6 && deadline.aborted ? g6Failure("timeout") : unavailable();
   }
 }
 

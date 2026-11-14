@@ -96,6 +96,7 @@ export function Header({
         if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocused(false);
       }}>
         <input
+          id="explorer-site-search"
           aria-label="Search lunar regions and landing candidates"
           type="search"
           value={internalQuery}

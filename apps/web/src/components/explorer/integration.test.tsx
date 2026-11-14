@@ -112,11 +112,11 @@ it("keeps the benchmark and G6 assessment distinct when they share a candidate I
   render(<ExplorerProvider><G6CandidatePicker /><RightInspector /></ExplorerProvider>);
   const inspector = screen.getByRole("complementary", { name: "Site Inspector Panel" });
   const launch = await within(inspector).findByRole("button", { name: "Open G6 synthetic assessment" });
-  expect(within(inspector).getByText(/Reference benchmark ·/)).toBeTruthy();
+  expect(within(inspector).getByText(/Reference benchmark\./)).toBeTruthy();
   fireEvent.click(launch);
   expect(within(inspector).getByRole("button", { name: "Run G6 assessment" })).toBeTruthy();
   expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe(candidate.request.candidate_id);
-  expect(within(inspector).queryByText(/Reference benchmark ·/)).toBeNull();
+  expect(within(inspector).queryByText(/Reference benchmark\./)).toBeNull();
 });
 
 it("shares drafts, preserves category changes, and scopes requirements reset", async () => {
@@ -128,7 +128,7 @@ it("shares drafts, preserves category changes, and scopes requirements reset", a
   const choose = within(mission).getByRole("combobox", { name: "G6 synthetic verification candidate" });
   await within(choose).findByRole("option", { name: "SYNTHETIC-G6-ALPHA" });
   fireEvent.change(choose, { target: { value: "SYNTHETIC-G6-ALPHA" } });
-  fireEvent.click(within(mission).getByRole("button", { name: "CONSTRAINTS" }));
+  fireEvent.click(within(mission).getByRole("button", { name: "Constraints" }));
   const coverage = "Minimum valid terrain coverage (%)";
   fireEvent.change(within(mission).getByRole("textbox", { name: coverage }), { target: { value: "85" } });
   fireEvent.click(within(guided).getByRole("button", { name: /^Step 3:/ }));
@@ -137,7 +137,7 @@ it("shares drafts, preserves category changes, and scopes requirements reset", a
   expect(run.disabled).toBe(true);
   fireEvent.click(within(guided).getByRole("button", { name: "Apply requirements" }));
   expect(run.disabled).toBe(false);
-  fireEvent.click(within(mission).getByRole("button", { name: "MISSION" }));
+  fireEvent.click(within(mission).getByRole("button", { name: "Mission" }));
   fireEvent.change(within(mission).getByRole("combobox", { name: "Mission category" }), { target: { value: "science_scout" } });
   const roughness = "Mean roughness threshold (m)";
   expect(within(guided).getByRole<HTMLInputElement>("textbox", { name: roughness }).value).toBe("0.35");

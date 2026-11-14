@@ -10,6 +10,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import urllib.request
 import zipfile
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -377,7 +379,8 @@ def test_cli_entrypoint_no_runtime_warning_and_urllib_wiring(
         encoding="utf-8",
     )
     receipt_out = tmp_path / "data" / "manifests" / "cli_receipt.json"
-    # Note: min_free_headroom check passes on local disk because payload is <20 KiB.
+    gigabyte = 1024**3
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=gigabyte))
     rc = staging_cli_main(
         [
             "--data-root",

@@ -336,3 +336,27 @@
 .root [class~="top-20"][class~="left-1/2"] { max-width:70%; }
 @media (min-width:640px) { .root [class~="sm:inline"] { display:inline; } .root [class~="sm:grid-cols-3"] { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:600px) { .root [class~="px-6"] { padding-inline:16px; } .root [class~="p-6"] { padding:16px; } .root [class~="text-[10px]"] { font-size:11px; } }
+
+.journey {
+  position: absolute;
+  top: 71px;
+  left: 304px;
+  right: 344px;
+  z-index: 24;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.journey button { border-radius: 999px; }
+.journey button:last-child { color: var(--explorer-accent); }
+.viewport { top: 113px; }
+@media (max-width: 1100px) {
+  .journey { top: 108px; left: 12px; right: 12px; z-index: 31; }
+  .viewport { top: 153px; }
+}
+@media (max-width: 600px) {
+  .journey { top: 144px; z-index: 28; gap: 4px; }
+  .journey button { padding-inline: 7px; font-size: 11px; }
+  .viewport { top: 198px; }
+}

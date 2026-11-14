@@ -71,7 +71,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                 Guided Lunar Mission Planning
               </h2>
               <div className="text-[10px] text-cyan-400">
-                Step {step} of 5 · Structured Science & Engineering Workflow
+                Step {step} of 5 · Mission setup
               </div>
             </div>
           </div>
@@ -122,7 +122,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
             <div className="space-y-4">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Step 1: Select Mission Profile
+                  Choose a mission profile
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
                   Choose the operational class for your lunar mission. Recommended constraints are optional; selecting a category preserves your current settings.
@@ -169,7 +169,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
             <div className="space-y-4">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Step 2: Choose Lunar Region of Interest
+                  Choose a lunar region
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
                   Select an area on the lunar surface. Records are illustrative benchmarks. No region DEM or SPICE ephemeris is loaded by selecting a region. Mission category selection preserves your constraints.
@@ -218,7 +218,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
 
           {step === 3 && (
             <div className="space-y-4">
-              <h3 className="text-base font-bold text-white">Step 3: Mission requirements</h3>
+              <h3 className="text-base font-bold text-white">Set mission requirements</h3>
               <MissionRequirements />
             </div>
           )}
@@ -228,7 +228,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
             <div className="space-y-4">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Step 4: Candidate assessment
+                  Review landing sites
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
                   Select a G6 fixture to evaluate the applied requirements, or select a regional benchmark to preview its evidence.
@@ -292,7 +292,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
             <div className="space-y-4">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Step 5: Surface Mobility & Traverses (Gate G7)
+                  Preview rover capabilities
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
                   Preview a rover profile and its preset specifications.

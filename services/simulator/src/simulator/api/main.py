@@ -164,19 +164,24 @@ _SHACKLETON_TIF_PATH = (
 )
 
 
+_MAX_MISSION_TERRAIN_CELLS = 4_000_000
+
+
 def _load_real_shackleton_dtm_if_applicable(
     target_x_m: float, target_y_m: float
 ) -> tuple[np.ndarray | None, float, float, float, str]:
     """Check if target point falls within staged real NASA Shackleton DTM bounds."""
     if not _SHACKLETON_TIF_PATH.exists() or _SHACKLETON_TIF_PATH.stat().st_size == 0:
-        return None, 20.0, 0.0, 0.0, "DEM_LOLA_SOUTH_POLE_20M"
+        return None, 20.0, 0.0, 0.0, "NONE_UNPROVIDED"
     try:
         import rasterio
 
         with rasterio.open(_SHACKLETON_TIF_PATH) as ds:
             b = ds.bounds
-            if b.left <= target_x_m <= b.right and b.bottom <= target_y_m <= b.top:
-                raw_data = np.array(ds.read(1), dtype=np.float64)
+            if b.left <= target_x_m < b.right and b.bottom < target_y_m <= b.top:
+                if ds.width * ds.height > _MAX_MISSION_TERRAIN_CELLS:
+                    return None, 20.0, 0.0, 0.0, "NONE_UNPROVIDED"
+                raw_data = ds.read(1, masked=True, out_dtype="float64").filled(np.nan)
                 grid = np.ascontiguousarray(np.flipud(raw_data))
                 return (
                     grid,
@@ -187,7 +192,7 @@ def _load_real_shackleton_dtm_if_applicable(
                 )
     except Exception:
         pass
-    return None, 20.0, 0.0, 0.0, "DEM_LOLA_SOUTH_POLE_20M"
+    return None, 20.0, 0.0, 0.0, "NONE_UNPROVIDED"
 
 
 @app.get("/api/v1/missions/capabilities")
@@ -295,19 +300,7 @@ def approach_corridor_endpoint(config: MissionConfiguration) -> ApproachCorridor
 @app.post("/api/v1/missions/operational-windows", response_model=OperationalWindowsResult)
 def operational_windows_endpoint(config: MissionConfiguration) -> OperationalWindowsResult:
     """Synthesize candidate M4.5 operational windows meeting configured constraints."""
-    service = MissionDesignService()
-    try:
-        corridor = service.corridor_engine.analyze_mission_corridor(config)
-        target_vis = service.visibility_engine.evaluate_target_visibility(config)
-        comm_results = [
-            service.comm_engine.evaluate_endpoint_visibility(config, ep)
-            for ep in config.communication_endpoints
-        ]
-        return service.windows_engine.evaluate_operational_windows(
-            config, corridor, target_vis, comm_results
-        )
-    except ValueError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+    return analyze_mission_endpoint(config).operational_windows
 
 
 # ---------------------------------------------------------------------------
@@ -361,7 +354,7 @@ def simulate_scenario_endpoint(scenario: MissionScenario) -> MissionSimulationRe
 
             with rasterio.open(_SHACKLETON_TIF_PATH) as ds:
                 b = ds.bounds
-                if b.left <= lx <= b.right and b.bottom <= ly <= b.top:
+                if b.left <= lx < b.right and b.bottom < ly <= b.top:
                     pts_x = [lx] + [
                         forward_polar_stereographic(
                             o.target_location.latitude_deg, o.target_location.longitude_deg
@@ -381,10 +374,14 @@ def simulate_scenario_endpoint(scenario: MissionScenario) -> MissionSimulationRe
                     c_max = min(ds.width - 1, int(round((max_x - b.left) / res_m)) + 20)
                     r_min = max(0, int(round((b.top - max_y) / res_m)) - 20)
                     r_max = min(ds.height - 1, int(round((b.top - min_y) / res_m)) + 20)
-                    win_w = max(10, c_max - c_min + 1)
-                    win_h = max(10, r_max - r_min + 1)
+                    win_w = c_max - c_min + 1
+                    win_h = r_max - r_min + 1
+                    if win_w * win_h > _MAX_MISSION_TERRAIN_CELLS:
+                        raise ValueError("Scenario exceeds the terrain sampling budget.")
                     window = rasterio.windows.Window(c_min, r_min, win_w, win_h)
-                    patch = np.array(ds.read(1, window=window), dtype=np.float64)
+                    patch = ds.read(1, window=window, masked=True, out_dtype="float64").filled(
+                        np.nan
+                    )
                     transform = rasterio.windows.transform(window, ds.transform)
                     return service.simulate_scenario(
                         scenario,

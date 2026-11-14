@@ -28,7 +28,7 @@ describe("candidate-specific public benchmark boundary", () => {
   it("rejects the former fabricated trajectory contract", async () => {
     const body = { target_candidate_id: id, target_coordinates: {}, trajectory: {} };
     expect(validateMissionRequest(body)).toBe(false);
-    expect((await postM4(new NextRequest("http://localhost/api",{method:"POST",body:JSON.stringify(body)}))).status).toBe(422);
+    expect(postM4().status).toBe(503);
   });
   it("decodes only semantic matching approved benchmark content", () => {
     expect(decodeBenchmark(structuredClone(envelope), BENCHMARK_MISSION_ANALYSIS[id])).toEqual(envelope.result);
@@ -99,7 +99,7 @@ it("accepts the Python canonical request and response, rejects incompatible fiel
   expect(validateMissionRequest({...requestFixture, constraints:[{constraint_id:"BAD",constraint_type:"MAX_APPROACH_SLOPE_DEG",threshold_value:15,unit:"deg",is_mandatory:true}]})).toBe(false);
   expect(validateMissionRequest({...requestFixture,analysis_start_utc:"not-a-time"})).toBe(false);
   expect(validateMissionResponse({...responseFixture,provenance:{}})).toBe(false);
-  const response = await postM4(new NextRequest("http://localhost/api",{method:"POST",body:JSON.stringify(requestFixture)}));
+  const response = postM4();
   expect(response.status).toBe(503);
   expect((await response.json()).capability_status).toBe("UNAVAILABLE");
 });

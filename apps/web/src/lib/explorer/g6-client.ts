@@ -11,7 +11,7 @@ const maxResponseBytes = 128 * 1024;
 const timeoutMs = 8000;
 
 export type G6ErrorKind = "cancelled" | "timeout" | "network" | "candidate-unavailable" |
-  "service-unavailable" | "invalid-input" | "invalid-response" | "http-error";
+  "service-unavailable" | "g6-endpoint-missing" | "invalid-input" | "invalid-response" | "http-error";
 
 export class G6RequestError extends Error {
   constructor(readonly kind: G6ErrorKind) {
@@ -25,28 +25,39 @@ async function requestJson(
   body?: G6EvaluationRequest
 ): Promise<unknown> {
   const deadline = AbortSignal.timeout(timeoutMs);
+  const requestSignal = AbortSignal.any([signal, deadline]);
   try {
     const response = await fetch(root + path, {
       method: body ? "POST" : "GET",
       headers: body ? { Accept: "application/json", "Content-Type": "application/json" } : { Accept: "application/json" },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.any([signal, deadline]),
+      signal: requestSignal,
       mode: "same-origin",
       credentials: "same-origin",
       redirect: "error",
       cache: "no-store"
     });
     if (!response.ok) {
+      if (response.status === 503) {
+        const failure = await readBoundedJson(response, 4096, requestSignal).catch(() => null);
+        if (failure && typeof failure === "object" && "detail" in failure &&
+            failure.detail && typeof failure.detail === "object" && "code" in failure.detail) {
+          const code = failure.detail.code;
+          if (code === "g6-endpoint-missing" || code === "invalid-response" || code === "timeout") {
+            throw new G6RequestError(code);
+          }
+        }
+        throw new G6RequestError("service-unavailable");
+      }
       void response.body?.cancel().catch(() => {});
       if (response.status === 404) {
         throw new G6RequestError(body ? "candidate-unavailable" : "service-unavailable");
       }
       if (response.status === 422 && body) throw new G6RequestError("invalid-input");
-      if (response.status === 503) throw new G6RequestError("service-unavailable");
       throw new G6RequestError("http-error");
     }
     try {
-      return await readBoundedJson(response, maxResponseBytes);
+      return await readBoundedJson(response, maxResponseBytes, requestSignal);
     } catch {
       throw new G6RequestError("invalid-response");
     }

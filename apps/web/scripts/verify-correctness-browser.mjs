@@ -38,6 +38,17 @@ try {
   await page.goto(`${origin}/explorer`);
   await page.waitForFunction(() => document.querySelectorAll("canvas").length === 1);
   check("initial one canvas", await page.locator("canvas").count() === 1);
+  await page.getByText("NASA LROC color imagery · visual reference", { exact: true }).waitFor();
+  await button("Find a site").click();
+  check("journey focuses site search", await page.getByRole("searchbox").evaluate(element => element === document.activeElement));
+  await button("Set requirements").click();
+  await mission().getByRole("button", { name: "Constraints", exact: true, pressed: true }).waitFor();
+  check("journey opens requirements", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).isVisible());
+  await button("Review evidence").click();
+  await inspector().getByRole("button", { name: "Overview", exact: true, pressed: true }).waitFor();
+  check("journey opens evidence overview", await inspector().getByText("Assessment Summary").isVisible());
+  check("benchmark coverage is explicitly unverified", await inspector().getByText("Unverified", { exact: true }).isVisible());
+  await mission().getByRole("button", { name: "Mission", exact: true }).click();
   const scientificPosts = [];
   page.on("request", request => {
     if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/")) scientificPosts.push(request.url());
@@ -89,12 +100,12 @@ try {
     check(`${tab} tab active`, await inspector().getByRole("button", { name: tab, exact: true }).getAttribute("aria-pressed") === "true");
     check(`${tab} content rendered`, await inspector().getByText(text, { exact: false }).isVisible());
   }
-  await button("CONSTRAINTS").click();
+  await button("Constraints").click();
   await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).fill("5");
   await mission().getByRole("button", { name: "Apply requirements", exact: true }).click();
-  await button("MISSION").click();
+  await button("Mission").click();
   await mission().getByRole("combobox", { name: "Mission category", exact: true }).selectOption({ index: 1 });
-  await button("CONSTRAINTS").click();
+  await button("Constraints").click();
   check("category preserves custom constraints", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() === "5");
   await button("Overview").click();
   check("Inspector fails tightened constraints", (await inspector().innerText()).includes("UNSUITABLE"));
@@ -110,7 +121,7 @@ try {
   await page.getByRole("button", { name: "Apply selected category’s recommended constraints", exact: true }).click();
   await page.keyboard.press("Escape");
   check("explicit template applies recommendations", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() !== "5");
-  await button("ROVER").click();
+  await button("Rover").click();
   const rover = mission().getByRole("combobox", { name: "Rover profile preview", exact: true });
   await rover.selectOption({ index: 1 }); const roverValue = await rover.inputValue();
   await page.getByTitle("Collapse Panel").click(); await button("Open mission controls").click();
@@ -176,7 +187,7 @@ try {
       await page.screenshot({ path: path.join(output, `${width}x${height}-${label}.png`) });
     }
     if (width <= 1100) {
-      await button("Mission controls").click(); await button("ROVER").click();
+      await button("Mission controls").click(); await button("Rover").click();
       await mission().getByRole("combobox", { name: "Rover profile preview", exact: true }).selectOption({ index: 1 });
       const mobileRover = await mission().getByRole("combobox", { name: "Rover profile preview", exact: true }).inputValue();
       await page.screenshot({ path: path.join(output, `${width}x${height}-mission.png`) });

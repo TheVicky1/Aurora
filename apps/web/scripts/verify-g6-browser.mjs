@@ -45,7 +45,7 @@ async function run(scope, id, slope, outcome, change) {
 
 try {
   await page.goto(new URL("/explorer", origin).href);
-  await inspector.getByText(/Reference benchmark ·/).waitFor();
+  await inspector.getByText(/Reference benchmark\./).waitFor();
   await inspector.getByRole("button", { name: "Open G6 synthetic assessment" }).click();
   await run(inspector, shackleton, 10, "SUITABLE");
   await picker(mission).selectOption(alpha);
@@ -56,7 +56,7 @@ try {
 
   const source = page.getByRole("note", { name: "Terrain source and view" });
   for (const [view, label] of [
-    ["Globe", "Illustrative lunar globe"],
+    ["Globe", "NASA LROC color imagery · visual reference"],
     ["Terrain Cutout", "ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER"],
     ["2D Projection", "Illustrative 2D projection"]
   ]) {
@@ -70,7 +70,7 @@ try {
   await terrain.getByText("Unavailable in this response", { exact: true }).waitFor();
   await inspector.getByRole("button", { name: "Assessment", exact: true }).click();
 
-  await mission.getByRole("button", { name: "CONSTRAINTS", exact: true }).click();
+  await mission.getByRole("button", { name: "Constraints", exact: true }).click();
   const edit = (label, value) => mission.getByRole("textbox", { name: label, exact: true }).fill(value);
   const apply = () => mission.getByRole("button", { name: "Apply requirements", exact: true }).click();
   const reset = () => mission.getByRole("button", { name: "Reset requirements", exact: true }).click();
@@ -103,7 +103,8 @@ try {
   await guided.getByText("UNSUITABLE", { exact: true }).waitFor();
   await picker(guided).selectOption(noData);
   await run(guided, noData, 10, "INSUFFICIENT_DATA");
-  await guided.getByText("Hard constraints: Undetermined", { exact: true }).waitFor();
+  await guided.getByText("Suitability score: Withheld", { exact: true }).waitFor();
+  await guided.getByText("Constraint evidence", { exact: true }).click();
   await guided.getByText("Observed Unknown", { exact: false }).first().waitFor();
   await guided.getByRole("button", { name: "Run G6 assessment" }).focus();
   for (let step = 0; step < 12; step++) {
@@ -147,6 +148,31 @@ try {
   await inspector.getByRole("button", { name: "Deselect site" }).click();
   await inspector.getByText("Select a candidate to check route availability.", { exact: true }).waitFor();
 
+  const capabilitiesUrl = new URL("/api/v1/assessments/g6/capabilities", origin).href;
+  await page.route(capabilitiesUrl, route => route.fulfill({
+    status: 503, json: { detail: { code: "g6-endpoint-missing" } }
+  }));
+  await page.goto(new URL("/explorer", origin).href);
+  await mission.getByText("The simulator is running, but this version does not provide G6.").waitFor();
+  assert(await picker(mission).isDisabled());
+  await page.getByRole("button", { name: "Set requirements", exact: true }).click();
+  const draftSlope = mission.getByRole("textbox", { name: "Maximum footprint slope (°)" });
+  await draftSlope.fill("3");
+  await page.unroute(capabilitiesUrl);
+  await mission.getByRole("button", { name: "Check G6 availability again" }).click();
+  await picker(mission).getByRole("option", { name: alpha, exact: true }).waitFor({ state: "attached" });
+  assert.equal(await draftSlope.inputValue(), "3");
+  await picker(mission).selectOption(alpha);
+  assert(await inspector.getByRole("button", { name: "Run G6 assessment" }).isDisabled());
+  await mission.getByRole("button", { name: "Apply requirements", exact: true }).click();
+  await mission.getByRole("button", { name: "Continue to assessment", exact: true }).click();
+  await run(inspector, alpha, 3, "UNSUITABLE");
+  const decision = inspector.locator('[data-outcome="UNSUITABLE"]');
+  await decision.getByText("Maximum Footprint Slope", { exact: true }).waitFor();
+  await decision.getByText(/Observed 4.9 deg · Limit 3 deg/).waitFor();
+  await decision.getByText("Suitability score: Withheld", { exact: true }).waitFor();
+
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(new URL("/explorer", origin).href);
   await page.getByRole("searchbox").fill(alpha);
@@ -155,7 +181,7 @@ try {
   assert(await inspector.evaluate(panel => panel.scrollWidth <= panel.clientWidth), "Mobile G6 Inspector overflowed");
   await run(inspector, alpha, 10, "SUITABLE");
   assert.deepEqual(errors, []);
-  process.stdout.write("G6 browser workflow passed: 11 individual and 3 comparison FastAPI assessments, all six editable thresholds, all fixture outcomes, shared views, keyboard and mobile search.\n");
+  process.stdout.write("G6 browser workflow passed: 12 individual and 3 comparison FastAPI assessments, all six editable thresholds, all fixture outcomes, shared views, outage recovery with draft preservation, keyboard and mobile search.\n");
 } finally {
   await browser.close();
 }

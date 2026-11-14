@@ -198,7 +198,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     constraintResults: [
       {
         constraintId: "MAX_SLOPE",
-        name: "Footprint Mean Slope",
+        name: "Maximum footprint slope",
         thresholdValue: 10.0,
         observedValue: 5.8,
         unit: "deg",
@@ -317,7 +317,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     constraintResults: [
       {
         constraintId: "MAX_SLOPE",
-        name: "Footprint Mean Slope",
+        name: "Maximum footprint slope",
         thresholdValue: 10.0,
         observedValue: 4.1,
         unit: "deg",
@@ -436,7 +436,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     constraintResults: [
       {
         constraintId: "MAX_SLOPE",
-        name: "Footprint Mean Slope",
+        name: "Maximum footprint slope",
         thresholdValue: 10.0,
         observedValue: 18.4,
         unit: "deg",
@@ -530,7 +530,7 @@ export const LANDING_CANDIDATES: LandingCandidate[] = [
     constraintResults: [
       {
         constraintId: "MAX_SLOPE",
-        name: "Footprint Mean Slope",
+        name: "Maximum footprint slope",
         thresholdValue: 10.0,
         observedValue: 6.8,
         unit: "deg",

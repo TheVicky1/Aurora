@@ -234,6 +234,27 @@ pnpm web:dev
 > [!TIP]
 > Open your browser at `http://localhost:3000`. The Next.js development server automatically proxies same-origin `/api/v1/*` calls to the local simulator at `http://127.0.0.1:8000`.
 
+#### 4. Verify Explorer readiness
+
+On macOS or Linux, `bash scripts/start_explorer.sh` starts the web app and
+simulator together on dedicated loopback ports 3100 and 8100. After G6
+passes preflight, open the Explorer URL printed in the terminal. Ctrl+C
+stops the pair. Install workspace dependencies first.
+
+Run `python scripts/verify_correctness_http.py --preflight-only --web http://127.0.0.1:3000 --backend http://127.0.0.1:8000`
+from the repository root. It checks both services, confirms the G6 capability
+catalog, and evaluates a deterministic synthetic fixture through Next.js.
+
+If health passes and G6 returns 404, check which checkout the simulator
+process was started from. When using different simulator ports, set
+`SIMULATOR_INTERNAL_ORIGIN` on the Next.js server before starting it. Refresh
+Explorer's synthetic assessment availability after a successful preflight.
+
+The globe's color map comes from [NASA SVS's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/),
+credited to NASA/GSFC and the Lunar Reconnaissance Orbiter Camera team. The
+color map provides visual context. Terrain, landing, and simulation results
+carry separate evidence and capability labels.
+
 ---
 
 <div align="center">

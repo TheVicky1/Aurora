@@ -1,6 +1,7 @@
 "use client";
 
 import type { G6ErrorKind } from "@/lib/explorer/g6-client";
+import { G6ResultSummary } from "./G6ResultSummary";
 import { TerrainEvidence } from "./TerrainEvidence";
 import { g6ConstraintRows } from "@/lib/explorer/g6-domain";
 import { useExplorer } from "@/lib/explorer/context";
@@ -11,9 +12,10 @@ export const errorMessages: Record<G6ErrorKind, string> = {
   timeout: "The G6 request timed out.",
   network: "Could not reach the G6 service.",
   "candidate-unavailable": "This candidate is unavailable for G6 assessment.",
-  "service-unavailable": "The G6 service is unavailable.",
+  "service-unavailable": "The simulator could not be reached for G6. Check availability again in a moment.",
+  "g6-endpoint-missing": "The simulator is running, but this version does not provide G6.",
   "invalid-input": "G6 rejected the assessment inputs. Review the applied constraints.",
-  "invalid-response": "The G6 response failed validation.",
+  "invalid-response": "The simulator returned an incompatible G6 response.",
   "http-error": "The G6 service returned an unexpected response."
 };
 
@@ -33,8 +35,9 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
   return (
     <section className={styles.g6Section} aria-label="G6 candidate selection">
       <label>
-        <span>G6 synthetic verification candidate</span>
+        <span>Synthetic assessment</span>
         <select
+          aria-label="G6 synthetic verification candidate"
           value={isG6Selected && ids.includes(selected) ? selected : ""}
           disabled={ids.length === 0}
           onChange={event => {
@@ -44,7 +47,7 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
             if (id) onSelect?.();
           }}
         >
-          <option value="">Select a fixture</option>
+          <option value="">Choose a test site</option>
           {ids.map(id => <option key={id} value={id}>{id}</option>)}
         </select>
       </label>
@@ -70,14 +73,24 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
   const evaluated = evaluation.status === "computed" ? evaluation.submitted : null;
   const displayed = evaluated ?? request;
   const provenance = result?.provenance;
-  const coverage = (value: number) => `${(value * 100).toFixed(1)}%`;
 
   return (
     <section className={styles.g6Section} aria-label="G6 synthetic assessment">
-      <h3>G6 synthetic verification</h3>
-      <p>Server-owned fixtures use fixed evidence. Explorer epoch, footprint, observer height, Earth visibility and rover controls are outside this assessment.</p>
-      {state.selectedCandidateId && <p>Candidate <strong>{state.selectedCandidateId}</strong></p>}
-      {!request && <p role="status">Assessment unavailable. Check G6 availability and select an advertised fixture.</p>}
+      <h3>Synthetic site assessment</h3>
+      <details>
+        <summary>What this assessment uses</summary>
+        <p>Fixed evidence from a server-owned fixture. The map epoch, footprint, observer height, Earth visibility and rover controls do not affect this result.</p>
+      </details>
+      {state.selectedCandidateId && <p>Candidate <strong>{result?.candidate_name ?? state.selectedCandidateId}</strong></p>}
+      {!request && (
+        <div>
+          <p role="status">{g6.discovery.status === "loading" ? "Checking G6 availability…"
+            : g6.discovery.status === "error" ? errorMessages[g6.discovery.error]
+              : "Choose an available test site to run an assessment."}</p>
+          {!summary && g6.discovery.status === "error" &&
+            <button type="button" onClick={g6.refreshCapabilities}>Retry G6 availability</button>}
+        </div>
+      )}
       {displayed && (
         <>
           <details>
@@ -95,7 +108,7 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
       )}
       {request && !summary && (
         <>
-          {configuration.dirty && <p role="status">Apply or discard edits in Mission requirements before running G6.</p>}
+          {configuration.dirty && <p role="status">Apply or discard edits before running G6. Any displayed result uses the requirements shown above.</p>}
           {!g6.validRequest && <p role="alert">Review the applied constraints before running G6.</p>}
           <button type="button" disabled={!g6.validRequest || configuration.dirty || evaluation.status === "loading"} onClick={g6.run}>
             {evaluation.status === "error" || evaluation.status === "cancelled" ? "Retry G6 assessment" : "Run G6 assessment"}
@@ -109,18 +122,15 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
         {evaluation.status === "loading" && "Evaluating synthetic fixture…"}
         {evaluation.status === "cancelled" && "Assessment cancelled."}
         {evaluation.status === "idle" && request && "Awaiting evaluation."}
-        {result && <strong>{result.outcome.replaceAll("_", " ")}</strong>}
+        {result && <G6ResultSummary assessment={result} />}
       </div>
       {evaluation.status === "error" && <p role="alert">{errorMessages[evaluation.error]}</p>}
       {showTerrain && <details><summary>Terrain evidence</summary><TerrainEvidence /></details>}
       {result && computed && provenance && (
         <div className={styles.g6Evidence}>
-          <p>{result.explanation_summary}</p>
-          <p>Hard constraints: {result.hard_constraints_passed ? "Passed" :
-            result.outcome === "INSUFFICIENT_DATA" ? "Undetermined" : "Failed"}</p>
-          <p>Suitability score: {result.suitability_score === null ? "Withheld" : `${result.suitability_score} / 100`}</p>
-          <p>Terrain coverage: {coverage(result.spatial_coverage_fraction)} · Temporal coverage: {coverage(result.temporal_coverage_fraction)}</p>
-          {result.illumination_statistics?.is_spatial_footprint_resolved === false && <p>Spatial illumination across the footprint is unresolved.</p>}
+          <details>
+            <summary>Constraint evidence</summary>
+            <p>{result.explanation_summary}</p>
           <ul aria-label="Constraint evidence">
             {g6ConstraintRows(result).map(row => (
               <li key={row.id}>
@@ -130,6 +140,7 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
               </li>
             ))}
           </ul>
+          </details>
           <details>
             <summary>Scientific validity and provenance</summary>
             <dl>

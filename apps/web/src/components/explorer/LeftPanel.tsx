@@ -4,31 +4,38 @@ import { MissionRequirements, MissionTemplate } from "./MissionRequirements";
 import { G6CandidatePicker } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
-import { useState, type JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
 
 import { useExplorer } from "@/lib/explorer/context";
 import { LAYER_METADATA_CATALOG, LUNAR_REGIONS, ROVER_PROFILES } from "@/lib/explorer/data";
 import { formatCoordinate } from "@/lib/explorer/safety";
 import type { MissionType, ScientificLayerId } from "@/lib/explorer/types";
 
-export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
+export function LeftPanel({ onOpenGuidedWizard, onSelectFixture, onReviewAssessment, requirementsNavigation = 0 }: {
   onOpenGuidedWizard: () => void;
   onSelectFixture?: () => void;
+  requirementsNavigation?: number;
+  onReviewAssessment?: (trigger: HTMLButtonElement) => void;
 }): JSX.Element {
   const {
     state,
-    evaluatedCandidates,
     activeRegion,
     selectRegion,
     setMissionType,
     selectRoverProfile,
-    toggleLeftPanel,
-    setMode
+    toggleLeftPanel
   } = useExplorer();
 
   const [activeTab, setActiveTab] = useState<"mission" | "constraints" | "rover" | "layers">(
     "mission"
   );
+
+  useEffect(() => {
+    if (requirementsNavigation) {
+      setActiveTab("constraints");
+      document.getElementById("explorer-requirements-tab")?.focus();
+    }
+  }, [requirementsNavigation]);
 
   if (!state.leftPanelOpen) {
     return (
@@ -45,60 +52,11 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
 
   return (
     <aside id="mission-panel" aria-label="Mission controls" className={styles.missionPanel}>
-      {/* Panel Header (Matching Video Reference) */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-cyan-900/50 bg-slate-900/70">
-        <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <div>
-            <div className="text-xs font-mono font-bold tracking-wider text-slate-100 uppercase">
-              Mission control
-            </div>
-            <div className="text-[10px] font-mono text-emerald-400/90 tracking-tight">
-              REFERENCE WORKSPACE · G3–G7
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {/* Mode Selector Pill */}
-          <button
-            onClick={() => setMode(state.mode === "explore" ? "guided" : "explore")}
-            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded border border-cyan-700/60 bg-cyan-950/60 hover:bg-cyan-900 text-cyan-300 transition-colors"
-            title="Switch between Direct Explore Mode and Step-by-Step Guided Mode"
-          >
-            {state.mode === "guided" ? "GUIDED ON" : "EXPLORE MODE"}
-          </button>
-
-          {/* Minimize Button */}
-          <button
-            onClick={toggleLeftPanel}
-            className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors text-xs"
-            title="Collapse Panel"
-          >
-            ◀
-          </button>
-        </div>
+      <div className={styles.missionHeading}>
+        <h2>Plan a mission</h2>
+        <button type="button" onClick={toggleLeftPanel} title="Collapse Panel" aria-label="Collapse Panel">◀</button>
       </div>
-      <G6CandidatePicker onSelect={onSelectFixture} />
-
-      {/* Overview Stat Cards (Matching Video Reference Dashboard cards) */}
-      <div className="p-3 border-b border-cyan-900/40 grid grid-cols-3 gap-2 bg-slate-900/40">
-        <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
-          <div className="text-[10px] font-mono text-slate-400">PREVIEW SITES</div>
-          <div className="text-base font-mono font-bold text-cyan-400">{evaluatedCandidates.length}</div>
-        </div>
-        <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
-          <div className="text-[10px] font-mono text-slate-400">PREVIEW PASSED</div>
-          <div className="text-base font-mono font-bold text-emerald-400">{evaluatedCandidates.filter(c => c.outcome === "SUITABLE").length}</div>
-        </div>
-        <div className="p-2 rounded bg-slate-900/80 border border-slate-800 text-center">
-          <div className="text-[10px] font-mono text-slate-400">ROUTE LEGS</div>
-          <div className="text-base font-mono font-bold text-purple-400" aria-label="Route legs unavailable" title="Unavailable: no explicit candidate-owned route">N/A</div>
-        </div>
-      </div>
-
-      {/* Navigation Sub-Tabs */}
-      <div className="flex border-b border-cyan-900/40 bg-slate-950/90 text-xs font-mono">
+      <nav className={styles.missionTabs} aria-label="Mission settings">
         <button
           aria-pressed={activeTab === "mission"}
           onClick={() => setActiveTab("mission")}
@@ -108,9 +66,10 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
               : "border-transparent text-slate-400 hover:text-slate-200"
           }`}
         >
-          MISSION
+          Mission
         </button>
         <button
+          id="explorer-requirements-tab"
           aria-pressed={activeTab === "constraints"}
           onClick={() => setActiveTab("constraints")}
           className={`flex-1 py-2 text-center border-b-2 transition-all ${
@@ -119,7 +78,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
               : "border-transparent text-slate-400 hover:text-slate-200"
           }`}
         >
-          CONSTRAINTS
+          Constraints
         </button>
         <button
           aria-pressed={activeTab === "rover"}
@@ -130,7 +89,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
               : "border-transparent text-slate-400 hover:text-slate-200"
           }`}
         >
-          ROVER
+          Rover
         </button>
         <button
           aria-pressed={activeTab === "layers"}
@@ -141,10 +100,11 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
               : "border-transparent text-slate-400 hover:text-slate-200"
           }`}
         >
-          LAYERS
+          Layers
         </button>
-      </div>
+      </nav>
 
+      <G6CandidatePicker onSelect={onSelectFixture} />
       {/* Tab Contents Scrollable Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-mono text-slate-300 custom-scrollbar">
         {/* TAB 1: MISSION CONFIGURATION */}
@@ -160,9 +120,9 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
                 onChange={(e) => setMissionType(e.target.value as MissionType)}
                 className="w-full bg-slate-900 border border-cyan-800/80 rounded px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-400"
               >
-                <option value="crewed_outpost">Crewed Polar Outpost (Artemis Basecamp)</option>
-                <option value="robotic_volatiles">Robotic Volatiles Prospector (VIPER Class)</option>
-                <option value="permanent_base">Permanent Lunar Infrastructure Base</option>
+                <option value="crewed_outpost">Crewed polar outpost</option>
+                <option value="robotic_volatiles">Robotic prospecting</option>
+                <option value="permanent_base">Permanent lunar base</option>
                 <option value="science_scout">Agile Science Resource Scout</option>
               </select>
             </div>
@@ -228,7 +188,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
           </div>
         )}
 
-        {activeTab === "constraints" && <MissionRequirements />}
+        {activeTab === "constraints" && <MissionRequirements onReview={onReviewAssessment} />}
 
         {/* TAB 3: ROVER CONFIGURATION (G7) */}
         {activeTab === "rover" && (
@@ -324,7 +284,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
       <div className="p-3 border-t border-cyan-900/40 bg-slate-900/80 text-[10px] font-mono text-slate-400 flex justify-between items-center">
         <span>CRS: IAU SOUTH POLE STEREO</span>
         <button
-          onClick={() => { setMode("guided"); onOpenGuidedWizard(); }}
+          onClick={onOpenGuidedWizard}
           className="text-cyan-400 hover:text-cyan-200 underline"
         >
           Open Guided Setup

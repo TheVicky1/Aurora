@@ -34,8 +34,8 @@ export function MissionTemplate() {
   );
 }
 
-export function MissionRequirements() {
-  const { requirements } = useExplorer();
+export function MissionRequirements({ onReview }: { onReview?: (trigger: HTMLButtonElement) => void } = {}) {
+  const { requirements, isG6Selected, g6 } = useExplorer();
   const prefix = useId();
   const form = useRef<HTMLFormElement>(null);
 
@@ -77,6 +77,9 @@ export function MissionRequirements() {
         <button type="submit">Apply requirements</button>
         <button type="button" disabled={!requirements.dirty} onClick={requirements.discard}>Discard edits</button>
         <button type="button" onClick={requirements.reset}>Reset requirements</button>
+        {onReview && isG6Selected && g6.request && !requirements.dirty && (
+          <button type="button" onClick={event => onReview(event.currentTarget)}>Continue to assessment</button>
+        )}
       </div>
       <details>
         <summary>Unavailable for G6</summary>
