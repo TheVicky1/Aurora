@@ -8,6 +8,7 @@ Permanently Shadowed Region (PSR) candidate classifications.
 from simulator.simulation.contracts import (
     ContinuousInterval,
     ContinuousIntervalType,
+    EarthVisibilityStatus,
     G6HandoffBundle,
     HorizonSample,
     IntervalDurationType,
@@ -24,8 +25,11 @@ from simulator.simulation.contracts import (
     SimulationTerrainError,
     SpatialShadowMapResult,
     SunVisibilityStatus,
+    TemporalEarthVisibilityResult,
+    TemporalEarthVisibilitySample,
     TemporalIlluminationResult,
     TemporalIlluminationSample,
+    TerrainEarthVisibilityResult,
     TerrainHorizonProfile,
     TerrainVisibilityResult,
     UncertaintyEvaluationState,
@@ -38,12 +42,14 @@ from simulator.simulation.horizon import (
 from simulator.simulation.psr import PsrCandidateAnalyzer
 from simulator.simulation.service import ScientificSimulationService
 from simulator.simulation.shadow import SpatialShadowEngine, compute_raycast_shadow_mask
-from simulator.simulation.temporal import TemporalIlluminationEngine
-from simulator.simulation.visibility import SunVisibilityEvaluator
+from simulator.simulation.temporal import TemporalEarthVisibilityEngine, TemporalIlluminationEngine
+from simulator.simulation.visibility import EarthVisibilityEvaluator, SunVisibilityEvaluator
 
 __all__ = [
     "ContinuousInterval",
     "ContinuousIntervalType",
+    "EarthVisibilityEvaluator",
+    "EarthVisibilityStatus",
     "G6HandoffBundle",
     "HorizonProfileCache",
     "HorizonProfileCalculator",
@@ -66,9 +72,13 @@ __all__ = [
     "SpatialShadowMapResult",
     "SunVisibilityEvaluator",
     "SunVisibilityStatus",
+    "TemporalEarthVisibilityEngine",
+    "TemporalEarthVisibilityResult",
+    "TemporalEarthVisibilitySample",
     "TemporalIlluminationEngine",
     "TemporalIlluminationResult",
     "TemporalIlluminationSample",
+    "TerrainEarthVisibilityResult",
     "TerrainHorizonProfile",
     "TerrainVisibilityResult",
     "UncertaintyEvaluationState",

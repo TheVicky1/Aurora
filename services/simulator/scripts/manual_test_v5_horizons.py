@@ -197,9 +197,7 @@ def run_physical_sanity_checks(geom_svc: LunarGeometryService) -> None:
     sun_at_zenith = geom_svc.get_solar_geometry(sub.latitude_deg, sub.longitude_deg, epoch)
     print("\n[Check 1: Subsolar Zenith Condition]")
     print(f"  Subsolar: Lat = {sub.latitude_deg:.4f} deg, Lon = {sub.longitude_deg:.4f} deg")
-    print(
-        f"  Elevation at Subsolar: {sun_at_zenith.solar_elevation_deg:.4f} deg (expected 90 deg)"
-    )
+    print(f"  Elevation at Subsolar: {sun_at_zenith.solar_elevation_deg:.4f} deg (expected 90 deg)")
     print(f"  Zenith Angle: {sun_at_zenith.solar_zenith_deg:.4f} deg (expected 0.0 deg)")
     print(
         f"  Azimuth Defined Flag: {sun_at_zenith.azimuth_defined} (expected False at exact zenith)"
