@@ -287,3 +287,26 @@
 .layerPresets form [aria-invalid="true"] {
   border-color: #fda4af;
 }
+
+.comparisonScroll {
+  overflow: auto;
+  min-height: 0;
+}
+
+.g6Section .comparisonChoice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.comparisonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 0.65rem;
+}
+
+.comparisonCard {
+  padding: 0.75rem;
+  border: 1px solid var(--explorer-border);
+  border-radius: 6px;
+}

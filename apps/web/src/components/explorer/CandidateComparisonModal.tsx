@@ -1,9 +1,10 @@
 "use client";
 
+import { G6Comparison } from "./G6Comparison";
 import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useExplorer } from "@/lib/explorer/context";
 import { LANDING_CANDIDATES } from "@/lib/explorer/data";
 
@@ -24,6 +25,7 @@ export function CandidateComparisonModal({
     selectCandidate
   } = useExplorer();
 
+  const [showG6, setShowG6] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -54,11 +56,11 @@ export function CandidateComparisonModal({
             </div>
             <div>
               <h2 id="comparison-dialog-title" className="text-sm font-bold tracking-wider text-white uppercase">
-                Benchmark Candidate Preview (not Python G6)
+                {showG6 ? "G6 candidate comparison" : "Benchmark Candidate Preview (not Python G6)"}
               </h2>
-              <div className="text-[10px] text-cyan-400">
+              {!showG6 && <div className="text-[10px] text-cyan-400">
                 Comparing {comparisonCandidates.length} Selected Sites Across Topography, Illumination & Provenance
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -72,6 +74,14 @@ export function CandidateComparisonModal({
           </button>
         </div>
 
+        <nav className={styles.terrainTabs} aria-label="Comparison evidence source">
+          <button type="button" aria-pressed={!showG6} onClick={() => setShowG6(false)}>Benchmark preview</button>
+          <button type="button" aria-pressed={showG6} onClick={() => setShowG6(true)}>G6 comparison</button>
+        </nav>
+        <div className={styles.comparisonScroll} hidden={!showG6}>
+          <G6Comparison enabled={isOpen && showG6} onInspect={onClose} />
+        </div>
+        {!showG6 && <>
         {isG6Selected && <G6Assessment summary />}
 
       {/* Candidate Selector Bar */}
@@ -268,6 +278,8 @@ export function CandidateComparisonModal({
             </div>
           )}
         </div>
+
+        </>}
 
         {/* Modal Bottom Actions */}
         <div className="flex items-center justify-end border-t border-cyan-950/80 bg-slate-900/60 px-6 py-3">

@@ -180,3 +180,16 @@ Candidate timelines and active interval controls await a backend-owned
 candidate visibility contract and an approved evidence mode. The Explorer
 browser regression covers invalid UTC, year rollover, playback, navigation,
 and the absence of scientific POSTs from preview interactions.
+
+### Compare G6 candidates
+
+Open **Compare**, choose **G6 comparison**, and select two to seven advertised
+fixtures. Apply or discard any mission requirement edits before running the
+batch. Every candidate receives the same six applied thresholds. Explorer
+runs at most two evaluations concurrently and preserves individual failures
+and insufficient-data results.
+
+The comparison ranks eligible fixtures by backend score only when every
+request completes and their evidence and scoring provenance match. Equal
+scores share a position. The current API uses fixed synthetic evidence.
+Earth visibility, mission intervals, and DEM resolution remain unavailable.
