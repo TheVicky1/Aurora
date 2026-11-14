@@ -1,5 +1,6 @@
 "use client";
 
+import { MobilityAvailability } from "./MobilityAvailability";
 import { MissionRequirements, MissionTemplate } from "./MissionRequirements";
 import { G6Assessment, G6CandidatePicker } from "./G6Assessment";
 import styles from "./workspace.module.css";
@@ -294,7 +295,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                   Step 5: Surface Mobility & Traverses (Gate G7)
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
-                  Select a rover mobility platform. The energy model evaluates battery state of charge (SoC), dissipative braking down slopes, and multi-leg mission schedules.
+                  Preview a rover profile and its preset specifications.
                 </p>
               </div>
 
@@ -303,6 +304,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                   <button
                     key={rover.id}
                     type="button"
+                    aria-pressed={state.roverProfile.id === rover.id}
                     onClick={() => selectRoverProfile(rover.id)}
                     className={`p-3 rounded-xl border text-left transition ${
                       state.roverProfile.id === rover.id
@@ -326,7 +328,7 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                 ))}
               </div>
 
-              <p role="status">Benchmark route unavailable for the selected candidate: explicit route attribution is missing. Rover preferences do not recompute benchmark metrics.</p>
+              <MobilityAvailability />
             </div>
           )}
         </div>

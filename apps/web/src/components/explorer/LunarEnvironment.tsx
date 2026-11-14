@@ -6,7 +6,7 @@ import styles from "./workspace.module.css";
 
 import { selectTerrainEvidence } from "@/lib/explorer/terrain-evidence";
 import { useExplorer } from "@/lib/explorer/context";
-import { LANDING_CANDIDATES, TRAVERSE_ROUTES } from "@/lib/explorer/data";
+import { LANDING_CANDIDATES } from "@/lib/explorer/data";
 
 /**
  * Convert lunar spherical coordinates (lat, lon) to Cartesian 3D (X, Y, Z).
@@ -195,42 +195,6 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       pinGroup.userData = { candidateId: candidate.id };
       moonGroup.add(pinGroup);
     });
-
-    // 9. Add Traverse Route Tube if routes layer active
-    const primaryRoute = TRAVERSE_ROUTES[0];
-    if (primaryRoute) {
-      const curvePoints: THREE.Vector3[] = [];
-      // Project waypoints across lunar surface
-      primaryRoute.waypoints.forEach((wp, idx) => {
-        // Approximate polar stereo offsets to local sphere
-        const latOffset = -89.54 + (wp.row - 10) * 0.005;
-        const lonOffset = 129.78 + (wp.col - 10) * 0.05;
-        curvePoints.push(latLonToSphere(latOffset, lonOffset, moonRadius * 1.015));
-
-        // Waypoint pin
-        const wpPin = new THREE.Mesh(
-          new THREE.ConeGeometry(0.12, 0.35, 16),
-          new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x38bdf8 : 0xa855f7 })
-        );
-        const wpPos = latLonToSphere(latOffset, lonOffset, moonRadius * 1.02);
-        wpPin.position.copy(wpPos);
-        wpPin.lookAt(wpPos.clone().multiplyScalar(2));
-        wpPin.rotateX(Math.PI / 2);
-        moonGroup.add(wpPin);
-      });
-
-      if (curvePoints.length >= 2) {
-        const curve = new THREE.CatmullRomCurve3(curvePoints);
-        const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.04, 8, false);
-        const tubeMat = new THREE.MeshBasicMaterial({
-          color: 0x06b6d4,
-          transparent: true,
-          opacity: 0.85
-        });
-        const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
-        moonGroup.add(tubeMesh);
-      }
-    }
 
     // 10. 3D Regional Extruded Terrain Cutout Mesh (Matching video reference!)
     const terrainGeo = new THREE.PlaneGeometry(12, 12, 64, 64);
@@ -534,6 +498,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
           {state.viewMode === "3d_terrain" ? "ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER"
             : state.viewMode === "2d_map" ? "Illustrative 2D projection" : "Illustrative lunar globe"}
         </div>
+        <div className="text-xs">Rover route geometry unavailable</div>
         <div className="text-xs">{terrainSource}{evidence.source !== "none" && ` · ${evidence.candidateId}`}</div>
         {evidence.source !== "none" && (
           <button type="button" className={styles.terrainLink} onClick={event => onOpenTerrain(event.currentTarget)}>

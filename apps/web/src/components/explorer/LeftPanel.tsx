@@ -238,7 +238,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
                 Rover profile preview
               </label>
               <select
-                aria-label="Active rover platform"
+                aria-label="Rover profile preview"
                 value={state.roverProfile.id}
                 onChange={(e) => selectRoverProfile(e.target.value)}
                 className="w-full bg-slate-900 border border-cyan-800/80 rounded px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-400"
@@ -282,10 +282,7 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture }: {
               </div>
             </div>
 
-            <div className="text-[10px] text-slate-400 bg-slate-900/60 p-2.5 rounded border border-slate-800 leading-relaxed font-sans">
-              ℹ️ Gate G7 Energy Mechanics: Downhill descent power dissipation is modeled through
-              conservative mechanical braking ($P_{`{`}mech{`}`} \ge 0.0$ W) without free battery regeneration.
-            </div>
+            <p>Profile preview only. G7 route planning is unavailable.</p>
           </div>
         )}
 

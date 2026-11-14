@@ -142,6 +142,11 @@ try {
   assert.equal(await matrix.getByRole("list", { name: "Synthetic score ordering" }).getByText(noData, { exact: false }).count(), 0);
   await page.keyboard.press("Escape");
 
+  await inspector.getByRole("button", { name: "Traverse", exact: true }).click();
+  await inspector.getByText(/Route unavailable: no explicit candidate association/).waitFor();
+  await inspector.getByRole("button", { name: "Deselect site" }).click();
+  await inspector.getByText("Select a candidate to check route availability.", { exact: true }).waitFor();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(new URL("/explorer", origin).href);
   await page.getByRole("searchbox").fill(alpha);

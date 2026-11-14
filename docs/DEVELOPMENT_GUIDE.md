@@ -193,3 +193,17 @@ The comparison ranks eligible fixtures by backend score only when every
 request completes and their evidence and scoring provenance match. Equal
 scores share a position. The current API uses fixed synthetic evidence.
 Earth visibility, mission intervals, and DEM resolution remain unavailable.
+
+### Rover mobility availability
+
+The Rover tab and Guided Mode preview registered rover specifications. The
+Inspector's Traverse view checks explicit candidate ownership and withholds
+unattributed or ambiguous benchmark records. The viewport has no route
+overlay while a validated candidate-owned geometry is unavailable.
+`GET /api/explorer/mobility` remains a benchmark catalog.
+
+G7 planning requires a backend-owned HTTP contract for candidate, rover,
+endpoints and terrain identity, with bounded route geometry, feasibility and
+coverage. General simulator flags do not enable G7. The Chrome regression
+checks consistent unavailable states and verifies that preview interactions
+send no scientific POST.
