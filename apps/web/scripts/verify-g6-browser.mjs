@@ -121,6 +121,27 @@ try {
   await compare.getByText("INSUFFICIENT DATA", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
 
+  await page.getByRole("button", { name: /^Compare/ }).click();
+  await compare.getByRole("button", { name: "G6 comparison", exact: true }).click();
+  const matrix = compare.getByRole("region", { name: "G6 synthetic comparison" });
+  for (const id of [alpha, shackleton, noData]) {
+    await matrix.getByRole("checkbox", { name: id, exact: true }).check();
+  }
+  const comparisonRequests = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/g6/candidates/evaluate")) {
+      comparisonRequests.push(request.postDataJSON());
+    }
+  });
+  await matrix.getByRole("button", { name: "Run G6 comparison" }).click();
+  await matrix.getByRole("list", { name: "Synthetic score ordering" }).waitFor();
+  assert.equal(comparisonRequests.length, 3);
+  assert.deepEqual(comparisonRequests.map(request => request.candidate_id).sort(), [alpha, shackleton, noData].sort());
+  for (const request of comparisonRequests) assert.deepEqual(request.requirements, comparisonRequests[0].requirements);
+  await matrix.getByRole("article", { name: noData }).getByText("INSUFFICIENT DATA", { exact: true }).waitFor();
+  assert.equal(await matrix.getByRole("list", { name: "Synthetic score ordering" }).getByText(noData, { exact: false }).count(), 0);
+  await page.keyboard.press("Escape");
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(new URL("/explorer", origin).href);
   await page.getByRole("searchbox").fill(alpha);
@@ -129,7 +150,7 @@ try {
   assert(await inspector.evaluate(panel => panel.scrollWidth <= panel.clientWidth), "Mobile G6 Inspector overflowed");
   await run(inspector, alpha, 10, "SUITABLE");
   assert.deepEqual(errors, []);
-  process.stdout.write("G6 browser workflow passed: 11 FastAPI assessments, all six editable thresholds, all fixture outcomes, shared views, keyboard and mobile search.\n");
+  process.stdout.write("G6 browser workflow passed: 11 individual and 3 comparison FastAPI assessments, all six editable thresholds, all fixture outcomes, shared views, keyboard and mobile search.\n");
 } finally {
   await browser.close();
 }

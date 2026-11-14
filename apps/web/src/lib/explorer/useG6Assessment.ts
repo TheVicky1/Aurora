@@ -89,5 +89,5 @@ export function useG6Assessment(candidateId: string | null, applied: MissionCons
     setSnapshot({ key, value: { status: "cancelled" } });
   }
 
-  return { discovery, capabilities, request, validRequest, evaluation, refreshCapabilities, run, cancel };
+  return { discovery, capabilities, revision, request, validRequest, evaluation, refreshCapabilities, run, cancel };
 }

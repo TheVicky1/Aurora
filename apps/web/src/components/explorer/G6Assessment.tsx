@@ -6,7 +6,7 @@ import { g6ConstraintRows } from "@/lib/explorer/g6-domain";
 import { useExplorer } from "@/lib/explorer/context";
 import styles from "./workspace.module.css";
 
-const errorMessages: Record<G6ErrorKind, string> = {
+export const errorMessages: Record<G6ErrorKind, string> = {
   cancelled: "Assessment cancelled.",
   timeout: "The G6 request timed out.",
   network: "Could not reach the G6 service.",
