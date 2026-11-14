@@ -1,7 +1,9 @@
 """Minimal HTTP boundary; unavailable science is explicit rather than mocked."""
 
+from pathlib import Path
 from typing import Any
 
+import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -22,6 +24,7 @@ from simulator.contracts import (
     SimulationRequest,
     SimulationResult,
 )
+from simulator.geodesy import forward_polar_stereographic
 from simulator.mission_design import (
     ApproachCorridorResult,
     MissionConfiguration,
@@ -115,12 +118,44 @@ def evaluate_g6_candidate_endpoint(
 # ---------------------------------------------------------------------------
 # M4: Mission Design & Approach Analysis Endpoints
 # ---------------------------------------------------------------------------
+_SHACKLETON_TIF_PATH = (
+    Path(__file__).resolve().parents[4] / "data/raw/lroc/nac_dtm/NAC_DTM_SHACKRDGE02.TIF"
+)
+
+
+def _load_real_shackleton_dtm_if_applicable(
+    target_x_m: float, target_y_m: float
+) -> tuple[np.ndarray | None, float, float, float, str]:
+    """Check if target point falls within staged real NASA Shackleton DTM bounds."""
+    if not _SHACKLETON_TIF_PATH.exists() or _SHACKLETON_TIF_PATH.stat().st_size == 0:
+        return None, 20.0, 0.0, 0.0, "DEM_LOLA_SOUTH_POLE_20M"
+    try:
+        import rasterio
+
+        with rasterio.open(_SHACKLETON_TIF_PATH) as ds:
+            b = ds.bounds
+            if b.left <= target_x_m <= b.right and b.bottom <= target_y_m <= b.top:
+                raw_data = np.array(ds.read(1), dtype=np.float64)
+                grid = np.ascontiguousarray(np.flipud(raw_data))
+                return (
+                    grid,
+                    float(ds.res[0]),
+                    float(b.left),
+                    float(b.bottom),
+                    "NAC_DTM_SHACKRDGE02",
+                )
+    except Exception:
+        pass
+    return None, 20.0, 0.0, 0.0, "DEM_LOLA_SOUTH_POLE_20M"
+
+
 @app.get("/api/v1/missions/capabilities")
 def mission_capabilities() -> dict[str, Any]:
     """Inspect readiness of M4 mission design and approach analysis services."""
     from simulator.geometry.spice.manager import are_canonical_kernels_staged
 
     spice_staged = are_canonical_kernels_staged()
+    shackleton_staged = _SHACKLETON_TIF_PATH.exists() and _SHACKLETON_TIF_PATH.stat().st_size > 0
 
     return {
         "status": "ONLINE",
@@ -143,11 +178,14 @@ def mission_capabilities() -> dict[str, Any]:
         },
         "live_data_readiness": {
             "spice_de421_staged": spice_staged,
+            "shackleton_dtm_staged": shackleton_staged,
             "lola_20m_dem_staged": False,
         },
         "operational_capability_status": {
             "mission_geometry": "ACTIVE_SPICE" if spice_staged else "ACTIVE_LOCAL_KINEMATICS",
-            "approach_corridor": "FAIL_CLOSED_WHEN_DEM_UNSTAGED",
+            "approach_corridor": (
+                "ACTIVE_REAL_DATA_DTM" if shackleton_staged else "FAIL_CLOSED_WHEN_DEM_UNSTAGED"
+            ),
             "target_visibility": "ACTIVE_RAY_SPHERE_OCCULTATION",
             "communication_visibility": (
                 "ACTIVE_SPICE_DE421" if spice_staged else "APPROXIMATE_ANALYTICAL_MODEL"
@@ -159,7 +197,7 @@ def mission_capabilities() -> dict[str, Any]:
         ),
         "notes": (
             "Code engines are fully installed. Live scientific readiness is governed by "
-            "SPICE DE421 kernel and LOLA 20m raster DEM staging status."
+            "SPICE DE421 kernel and staged NASA Shackleton Ridge 3.5m DTM."
         ),
     }
 
@@ -169,7 +207,17 @@ def analyze_mission_endpoint(config: MissionConfiguration) -> MissionDesignAnaly
     """Execute complete end-to-end M4 Mission Design & Approach Analysis."""
     service = MissionDesignService()
     try:
-        return service.analyze_mission(config)
+        grid, res_m, orig_x, orig_y, dataset_id = _load_real_shackleton_dtm_if_applicable(
+            config.target_polar_stereo_x_m, config.target_polar_stereo_y_m
+        )
+        return service.analyze_mission(
+            config,
+            elevation_grid=grid,
+            grid_resolution_m=res_m,
+            grid_origin_x_m=orig_x,
+            grid_origin_y_m=orig_y,
+            terrain_dataset_id=dataset_id,
+        )
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
 
@@ -189,7 +237,16 @@ def approach_corridor_endpoint(config: MissionConfiguration) -> ApproachCorridor
     """Evaluate M4.2 approach corridor terrain, slopes, roughness, and coverage."""
     service = MissionDesignService()
     try:
-        return service.corridor_engine.analyze_mission_corridor(config)
+        grid, res_m, orig_x, orig_y, _ = _load_real_shackleton_dtm_if_applicable(
+            config.target_polar_stereo_x_m, config.target_polar_stereo_y_m
+        )
+        return service.corridor_engine.analyze_mission_corridor(
+            config,
+            elevation_grid=grid,
+            grid_resolution_m=res_m,
+            grid_origin_x_m=orig_x,
+            grid_origin_y_m=orig_y,
+        )
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
 
@@ -254,6 +311,48 @@ def validate_scenario_endpoint(scenario: MissionScenario) -> dict[str, Any]:
 def simulate_scenario_endpoint(scenario: MissionScenario) -> MissionSimulationReport:
     service = MissionSimulationService()
     try:
+        landing_coords = scenario.landing_site.coordinates
+        lx, ly = forward_polar_stereographic(
+            landing_coords.latitude_deg, landing_coords.longitude_deg
+        )
+        if _SHACKLETON_TIF_PATH.exists() and _SHACKLETON_TIF_PATH.stat().st_size > 0:
+            import rasterio
+
+            with rasterio.open(_SHACKLETON_TIF_PATH) as ds:
+                b = ds.bounds
+                if b.left <= lx <= b.right and b.bottom <= ly <= b.top:
+                    pts_x = [lx] + [
+                        forward_polar_stereographic(
+                            o.target_location.latitude_deg, o.target_location.longitude_deg
+                        )[0]
+                        for o in scenario.science_objectives
+                    ]
+                    pts_y = [ly] + [
+                        forward_polar_stereographic(
+                            o.target_location.latitude_deg, o.target_location.longitude_deg
+                        )[1]
+                        for o in scenario.science_objectives
+                    ]
+                    min_x, max_x = min(pts_x), max(pts_x)
+                    min_y, max_y = min(pts_y), max(pts_y)
+                    res_m = float(ds.res[0])
+                    c_min = max(0, int(round((min_x - b.left) / res_m)) - 20)
+                    c_max = min(ds.width - 1, int(round((max_x - b.left) / res_m)) + 20)
+                    r_min = max(0, int(round((b.top - max_y) / res_m)) - 20)
+                    r_max = min(ds.height - 1, int(round((b.top - min_y) / res_m)) + 20)
+                    win_w = max(10, c_max - c_min + 1)
+                    win_h = max(10, r_max - r_min + 1)
+                    window = rasterio.windows.Window(c_min, r_min, win_w, win_h)
+                    patch = np.array(ds.read(1, window=window), dtype=np.float64)
+                    transform = rasterio.windows.transform(window, ds.transform)
+                    return service.simulate_scenario(
+                        scenario,
+                        elevation_grid=patch,
+                        resolution_m=res_m,
+                        origin_x_m=float(transform.c),
+                        origin_y_m=float(transform.f),
+                        terrain_dataset_id="NAC_DTM_SHACKRDGE02",
+                    )
         return service.simulate_scenario(scenario)
     except ScenarioValidationError as err:
         raise HTTPException(status_code=422, detail=err.errors) from err

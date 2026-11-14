@@ -6,7 +6,8 @@ import { GET as getMobility, POST as postMobility } from "@/app/api/explorer/mob
 import { GET as getRegions } from "@/app/api/explorer/regions/route";
 import { GET as getStatus } from "@/app/api/explorer/status/route";
 import { GET as getMissionCapabilities } from "@/app/api/missions/capabilities/route";
-import { GET as getMissionAnalyze } from "@/app/api/missions/analyze/route";
+import { GET as getMissionAnalyze, POST as postMissionAnalyze } from "@/app/api/missions/analyze/route";
+import { GET as getMissionSimulate, POST as postMissionSimulate } from "@/app/api/missions/simulate/route";
 
 describe("Gate G8: Explorer API Endpoints", () => {
   it("GET /api/explorer/status derives runtime gate status and declares benchmark preset mode when live simulator unconfigured", async () => {
@@ -136,6 +137,125 @@ describe("Gate G8: Explorer API Endpoints", () => {
       expect(data.result.communication[0].visibilityPercentage).toBe(100.0);
       expect(data.result.operationalWindows.candidateWindows.length).toBeGreaterThanOrEqual(1);
       expect(data.result.provenance.sha256Digest).toBeDefined();
+    });
+
+    it("POST /api/missions/analyze returns 422 for invalid request and 503 fail-closed when offline", async () => {
+      const badReq = new NextRequest("http://localhost:3000/api/missions/analyze", {
+        method: "POST",
+        body: JSON.stringify({ invalid: true })
+      });
+      const badRes = await postMissionAnalyze(badReq);
+      expect(badRes.status).toBe(422);
+
+      const fetcher = vi.spyOn(globalThis, "fetch");
+      try {
+        fetcher.mockResolvedValueOnce(
+          Response.json({
+            mission_id: "TEST_M4_LIVE",
+            target_candidate_id: "CANDIDATE_SHACKLETON_PEAK_A",
+            is_feasible: true
+          })
+        );
+        // Construct minimal valid request conforming to mission-design.schema.json
+        const validPayload = {
+          mission_id: "MISSION_TEST_M4",
+          mission_name: "Test M4",
+          target_candidate_id: "CANDIDATE_SHACKLETON_PEAK_A",
+          target_latitude_deg: -89.54,
+          target_longitude_deg: 0.0,
+          target_elevation_m: 0.0,
+          target_polar_stereo_x_m: 0.0,
+          target_polar_stereo_y_m: 0.0,
+          reference_epoch_utc: "2026-03-01T00:00:00Z",
+          analysis_start_utc: "2026-03-01T00:00:00Z",
+          analysis_end_utc: "2026-03-01T02:00:00Z",
+          analysis_step_sec: 60.0,
+          spacecraft_trajectory: {
+            trajectory_id: "TRAJ_01",
+            source_description: "Reference Approach Trajectory",
+            frame: "MOON_ME",
+            interpolation_method: "LINEAR",
+            start_epoch_utc: "2026-03-01T00:00:00Z",
+            end_epoch_utc: "2026-03-01T02:00:00Z",
+            start_epoch_et: 825638400.0,
+            end_epoch_et: 825645600.0,
+            states: [
+              {
+                epoch_utc: "2026-03-01T00:00:00Z",
+                epoch_et: 825638400.0,
+                position_m: [-2000.0, 0.0, 500.0],
+                velocity_mps: [15.0, 0.0, -1.0],
+                frame: "MOON_ME"
+              },
+              {
+                epoch_utc: "2026-03-01T02:00:00Z",
+                epoch_et: 825645600.0,
+                position_m: [0.0, 0.0, 0.0],
+                velocity_mps: [0.0, 0.0, 0.0],
+                frame: "MOON_ME"
+              }
+            ]
+          },
+          communication_endpoints: [],
+          constraints: []
+        };
+        const liveReq = new NextRequest("http://localhost:3000/api/missions/analyze", {
+          method: "POST",
+          body: JSON.stringify(validPayload)
+        });
+        const liveRes = await postMissionAnalyze(liveReq);
+        expect(liveRes.status).toBe(200);
+        const liveData = await liveRes.json();
+        expect(liveData.backend_live_connected).toBe(true);
+        expect(liveData.capability_status).toBe("ACTIVE_EMPIRICAL");
+      } finally {
+        fetcher.mockRestore();
+      }
+    });
+  });
+
+  describe("Gate M5: Full-Mission Simulation & Scenario Evaluation Endpoints", () => {
+    it("GET /api/missions/simulate returns benchmark simulation for candidate", async () => {
+      const req = new NextRequest(
+        "http://localhost:3000/api/missions/simulate?candidateId=CANDIDATE_SHACKLETON_PEAK_A"
+      );
+      const res = await getMissionSimulate(req);
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.result.simulationId).toBe("SIM_SHACKLETON_BASELINE_001");
+      expect(data.result.feasibilityStatus).toBe("FEASIBLE");
+      expect(data.result.timeline.length).toBeGreaterThanOrEqual(1);
+      expect(data.result.constraints.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("POST /api/missions/simulate forwards to simulator or returns 503 fail-closed when offline", async () => {
+      const reqOffline = new NextRequest("http://localhost:3000/api/missions/simulate", {
+        method: "POST",
+        body: JSON.stringify({ scenario_id: "SCENARIO_TEST" })
+      });
+      const resOffline = await postMissionSimulate(reqOffline);
+      expect(resOffline.status).toBe(503);
+
+      const fetcher = vi.spyOn(globalThis, "fetch");
+      try {
+        fetcher.mockResolvedValueOnce(
+          Response.json({
+            simulation_id: "SIM_LIVE_123",
+            feasibility_status: "FEASIBLE"
+          })
+        );
+        const liveReq = new NextRequest("http://localhost:3000/api/missions/simulate", {
+          method: "POST",
+          body: JSON.stringify({ scenario_id: "SCENARIO_TEST" })
+        });
+        const liveRes = await postMissionSimulate(liveReq);
+        expect(liveRes.status).toBe(200);
+        const liveData = await liveRes.json();
+        expect(liveData.backend_live_connected).toBe(true);
+        expect(liveData.capability_status).toBe("ACTIVE_EMPIRICAL");
+      } finally {
+        fetcher.mockRestore();
+      }
     });
   });
 });

@@ -30,4 +30,3 @@ export function GET() {
     timestamp_utc: new Date().toISOString()
   });
 }
-
