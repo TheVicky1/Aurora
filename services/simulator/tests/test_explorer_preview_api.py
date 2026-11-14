@@ -27,6 +27,12 @@ def test_preview_keeps_terrain_visibility_and_traverse_bound_to_candidate() -> N
         assert haworth["traverse"]["status"] == "INFEASIBLE_OBSTACLE"
         assert haworth["traverse"]["path"] == []
 
+        alpha = client.get(base + "SYNTHETIC-G6-ALPHA").json()
+        steep = client.get(base + "SYNTHETIC-G6-STEEP").json()
+        assert len(alpha["terrain"]) == len(steep["terrain"]) == 20
+        assert 0 < alpha["terrain"][0][-1] < steep["terrain"][0][-1]
+        assert alpha["traverse"] is None
+
         no_data = client.get(base + "SYNTHETIC-G6-NODATA").json()
         assert no_data["terrain"] is None
         assert no_data["traverse"] is None

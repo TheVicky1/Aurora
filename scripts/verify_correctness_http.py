@@ -60,10 +60,13 @@ def main():
             assert "SYNTHETIC-G6-ALPHA" in body["supported_candidate_ids"], f"{origin} fixture catalog"
         status, body = request(web, "/api/v1/assessments/g6/candidates/evaluate", alpha["request"])
         assert status == 200 and body == alpha["response"], "Next.js → FastAPI G6 fixture parity"
+        status, preview = request(web, "/api/explorer/preview/SYNTHETIC-G6-ALPHA")
+        assert status == 200, f"Alpha terrain preview returned HTTP {status}"
+        assert preview["candidate_id"] == "SYNTHETIC-G6-ALPHA" and len(preview["terrain"]) == 20, "Alpha terrain grid"
     except (AssertionError, OSError, ValueError, KeyError, TypeError) as error:
         cli.exit(1, f"Preflight failed: {error}. Check the loaded revision, listening ports, and SIMULATOR_INTERNAL_ORIGIN.\n")
     if args.preflight_only:
-        print("PASS: both services reachable, G6 capability available, deterministic assessment verified.")
+        print("PASS: both services reachable, G6 capability available, deterministic assessment and Alpha terrain preview verified.")
         return
 
     fixture = json.loads(

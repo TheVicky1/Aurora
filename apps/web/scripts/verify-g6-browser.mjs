@@ -63,6 +63,10 @@ try {
     await page.getByRole("button", { name: view, exact: true }).click();
     await source.getByText(label, { exact: true }).waitFor();
     await source.getByText(/Synthetic terrain evidence/).waitFor();
+    if (view === "Terrain Cutout") {
+      await page.getByRole("img", { name: "Synthetic terrain elevation cutout" }).waitFor();
+      await page.getByText(/Illustrative slope surface/).waitFor();
+    }
   }
   await source.getByRole("button", { name: "Open Terrain Inspector" }).click();
   const terrain = inspector.getByRole("region", { name: "Candidate terrain evidence" });

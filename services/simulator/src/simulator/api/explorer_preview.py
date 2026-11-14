@@ -1,5 +1,6 @@
 """Bounded Explorer previews using server-owned synthetic evidence."""
 
+import math
 from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException
@@ -28,7 +29,7 @@ _SITE_WAYPOINTS = {
 def explorer_preview(candidate_id: str) -> dict:
     evidence = _SYNTHETIC_EVIDENCE.get(candidate_id)
     if evidence is None:
-        raise HTTPException(status_code=404, detail="Preview unavailable for this site.")
+        raise HTTPException(status_code=404, detail={"code": "fixture_not_found"})
 
     illumination = evidence.illumination_statistics
     terrain = None
@@ -63,6 +64,13 @@ def explorer_preview(candidate_id: str) -> dict:
             "duration_s": route.total_duration_sec,
             "energy_wh": route.total_energy_consumed_wh,
         }
+
+    if candidate_id in {"SYNTHETIC-G6-ALPHA", "SYNTHETIC-G6-STEEP"}:
+        # G6 stores summary statistics rather than a raster. Make a separate
+        # illustration of the reported maximum slope, not assessment input.
+        assert evidence.terrain_statistics is not None
+        slope = math.tan(math.radians(evidence.terrain_statistics.max_slope_deg))
+        terrain = [[round((col - 9.5) * 60 * slope, 2) for col in range(20)] for _ in range(20)]
 
     return {
         "candidate_id": candidate_id,

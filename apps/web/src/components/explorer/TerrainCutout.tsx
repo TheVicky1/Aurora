@@ -7,15 +7,17 @@ export function TerrainCutout({ candidateId, onOpenTerrain }: {
   candidateId: string | null;
   onOpenTerrain: (trigger: HTMLButtonElement) => void;
 }) {
-  const { data, retry } = useExplorerPreview(candidateId);
+  const { data, error, retry } = useExplorerPreview(candidateId);
   const grid = data?.terrain;
   if (!candidateId || !grid) {
     const message = !candidateId ? "Choose a site to view its terrain."
       : data === undefined ? "Loading terrain preview…"
-        : data === null ? "The terrain preview could not be loaded."
+        : error === "preview_route_missing" ? "Restart the local simulator to load this version’s terrain preview."
+          : error === "fixture_not_found" ? "This site has no registered terrain preview."
+            : data === null ? "The terrain preview could not be loaded."
           : "This fixture has no elevation grid.";
     return <div className={styles.globeFallback}><p role="status">{message}</p>
-      {data === null && <button type="button" onClick={retry}>Retry terrain preview</button>}
+      {data === null && error !== "fixture_not_found" && <button type="button" onClick={retry}>Retry terrain preview</button>}
     </div>;
   }
 
@@ -33,7 +35,7 @@ export function TerrainCutout({ candidateId, onOpenTerrain }: {
             fill={`rgb(${tone} ${tone} ${tone})`} stroke="#303030" strokeWidth="0.35" />;
         }))}
       </svg>
-      <figcaption>Synthetic elevation grid · 60 m display sampling · {low.toFixed(1)} to {high.toFixed(1)} m</figcaption>
+      <figcaption>{candidateId.startsWith("SYNTHETIC-G6-") ? "Illustrative slope surface" : "Synthetic elevation grid"} · 60 m display sampling · {low.toFixed(1)} to {high.toFixed(1)} m{candidateId.startsWith("SYNTHETIC-G6-") && " · Relative heights, separate from assessment evidence"}</figcaption>
       <button type="button" onClick={event => onOpenTerrain(event.currentTarget)}>Open Terrain Inspector</button>
     </figure>
   );

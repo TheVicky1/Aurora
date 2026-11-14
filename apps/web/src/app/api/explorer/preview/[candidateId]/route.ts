@@ -18,8 +18,14 @@ export async function GET(request: Request, context: { params: Promise<{ candida
       headers: { Accept: "application/json" }, redirect: "error", cache: "no-store", signal
     });
     if (!response.ok) {
+      if (response.status === 404) {
+        const missing = await readBoundedJson(response, 4096, signal).catch(() => null);
+        if (JSON.stringify(missing) === '{"detail":{"code":"fixture_not_found"}}') {
+          return Response.json({ error: "Fixture preview not found.", code: "fixture_not_found" }, { status: 404, headers });
+        }
+        return Response.json({ error: "Simulator preview route unavailable.", code: "preview_route_missing" }, { status: 503, headers });
+      }
       void response.body?.cancel().catch(() => {});
-      if (response.status === 404) return Response.json({ error: "Preview unavailable." }, { status: 404, headers });
       throw new Error("Preview failed");
     }
     return Response.json(decodeExplorerPreview(await readBoundedJson(response, 64 * 1024, signal), candidateId), { headers });
