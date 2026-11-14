@@ -1,10 +1,13 @@
 """Integration tests for the fail-closed synthetic-only G6 HTTP boundary."""
 
+from dataclasses import replace
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from simulator.api.g6 import (
+    _SYNTHETIC_EVIDENCE,
     G6CandidateAssessmentRequest,
     G6CandidateAssessmentResponse,
     G6DataSourceMode,
@@ -239,3 +242,44 @@ def test_g6_evaluates_canonical_malapert_plateau_yields_high_suitability() -> No
     assert body["assessment"]["hard_constraints_passed"] is True
     assert body["assessment"]["suitability_score"] is not None
     assert body["assessment"]["suitability_score"] > 0.80
+
+
+def test_g6_spatial_coverage_threshold_gates_scoring_without_changing_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    candidate_id = "SYNTHETIC-G6-ALPHA"
+    evidence = _SYNTHETIC_EVIDENCE[candidate_id]
+    assert evidence.terrain_statistics is not None
+    terrain = evidence.terrain_statistics.model_copy(
+        update={
+            "valid_terrain_cells": 95,
+            "missing_terrain_cells": 5,
+            "terrain_coverage_fraction": 0.95,
+        }
+    )
+    monkeypatch.setitem(
+        _SYNTHETIC_EVIDENCE, candidate_id, replace(evidence, terrain_statistics=terrain)
+    )
+    for threshold in (0.95, 0.96):
+        payload = _request()
+        requirements = payload["requirements"]
+        assert isinstance(requirements, dict)
+        requirements["min_terrain_coverage_fraction"] = threshold
+        response = client.post("/api/v1/assessments/g6/candidates/evaluate", json=payload)
+        assert response.status_code == 200
+        assessment = response.json()["assessment"]
+        assert assessment["spatial_coverage_fraction"] == 0.95
+        assert assessment["terrain_statistics"]["valid_terrain_cells"] == 95
+        coverage = next(
+            row
+            for row in assessment["constraint_evaluations"]
+            if row["constraint_id"] == "C_MIN_TERRAIN_COVERAGE"
+        )
+        assert coverage["threshold_value"] == threshold
+        if threshold == 0.95:
+            assert coverage["status"] == "PASSED"
+            assert assessment["suitability_score"] is not None
+        else:
+            assert coverage["status"] == "UNKNOWN"
+            assert assessment["outcome"] == "INSUFFICIENT_DATA"
+            assert assessment["suitability_score"] is None
