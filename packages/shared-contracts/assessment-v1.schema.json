@@ -1,0 +1,1249 @@
+{
+  "$defs": {
+    "AssessmentOutcome": {
+      "description": "Approved scientific assessment outcome representing the decision state.",
+      "enum": [
+        "SUITABLE",
+        "CONDITIONALLY_SUITABLE",
+        "UNSUITABLE",
+        "INSUFFICIENT_DATA",
+        "NOT_EVALUATED"
+      ],
+      "title": "AssessmentOutcome",
+      "type": "string"
+    },
+    "AssessmentProvenance": {
+      "additionalProperties": false,
+      "description": "Traceable scientific provenance for all G6 landing-site assessments.",
+      "properties": {
+        "assessment_engine_version": {
+          "default": "AURORA-G6-ENGINE-V1.0.0",
+          "title": "Assessment Engine Version",
+          "type": "string"
+        },
+        "calculation_method": {
+          "default": "TWO_STAGE_CONSTRAINED_WEIGHTED_ASSESSMENT",
+          "title": "Calculation Method",
+          "type": "string"
+        },
+        "candidate_fingerprint": {
+          "default": "",
+          "description": "Deterministic SHA-256 scientific fingerprint.",
+          "title": "Candidate Fingerprint",
+          "type": "string"
+        },
+        "candidate_id": {
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "candidate_record_version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Candidate Record Version",
+          "type": "integer"
+        },
+        "candidate_scientific_version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Candidate Scientific Version",
+          "type": "integer"
+        },
+        "candidate_version": {
+          "minimum": 1,
+          "title": "Candidate Version",
+          "type": "integer"
+        },
+        "evaluation_timestamp_utc": {
+          "title": "Evaluation Timestamp Utc",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Metadata",
+          "type": "object"
+        },
+        "mission_profile_fingerprint": {
+          "default": "",
+          "description": "Deterministic SHA-256 fingerprint of mission parameters.",
+          "title": "Mission Profile Fingerprint",
+          "type": "string"
+        },
+        "mission_profile_id": {
+          "title": "Mission Profile Id",
+          "type": "string"
+        },
+        "mission_profile_version": {
+          "minimum": 1,
+          "title": "Mission Profile Version",
+          "type": "integer"
+        },
+        "scoring_model_version": {
+          "default": "AURORA-G6-SCORING-V1.0.0",
+          "title": "Scoring Model Version",
+          "type": "string"
+        },
+        "simulation_reference_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Simulation Reference Id"
+        },
+        "terrain_crs": {
+          "title": "Terrain Crs",
+          "type": "string"
+        },
+        "terrain_dataset_id": {
+          "title": "Terrain Dataset Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "candidate_id",
+        "candidate_version",
+        "mission_profile_id",
+        "mission_profile_version",
+        "terrain_dataset_id",
+        "terrain_crs",
+        "evaluation_timestamp_utc"
+      ],
+      "title": "AssessmentProvenance",
+      "type": "object"
+    },
+    "AssessmentUncertaintyState": {
+      "description": "Uncertainty representation state for an assessment.",
+      "enum": [
+        "UNMODELLED",
+        "PARAMETRIC_TOLERANCE",
+        "MEASURED_PROPAGATION"
+      ],
+      "title": "AssessmentUncertaintyState",
+      "type": "string"
+    },
+    "CandidateAssessmentRequirements": {
+      "additionalProperties": false,
+      "description": "The currently supported, dimensioned G6 mission thresholds.\n\nEarth visibility, observer height, footprint geometry changes, and time windows are\ndeliberately absent.  The initial synthetic evidence set does not establish those\nquantities, so accepting them would falsely imply they influenced the result.",
+      "properties": {
+        "max_continuous_darkness_seconds": {
+          "default": 86400.0,
+          "minimum": 0.0,
+          "title": "Max Continuous Darkness Seconds",
+          "type": "number"
+        },
+        "max_roughness_m": {
+          "default": 0.75,
+          "exclusiveMinimum": 0.0,
+          "title": "Max Roughness M",
+          "type": "number"
+        },
+        "max_slope_deg": {
+          "default": 12.0,
+          "exclusiveMinimum": 0.0,
+          "maximum": 90.0,
+          "title": "Max Slope Deg",
+          "type": "number"
+        },
+        "min_illumination_coverage_fraction": {
+          "default": 0.9,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Illumination Coverage Fraction",
+          "type": "number"
+        },
+        "min_illumination_fraction": {
+          "default": 0.6,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Illumination Fraction",
+          "type": "number"
+        },
+        "min_terrain_coverage_fraction": {
+          "default": 0.9,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Terrain Coverage Fraction",
+          "type": "number"
+        }
+      },
+      "title": "CandidateAssessmentRequirements",
+      "type": "object"
+    },
+    "CandidateAssessmentResult": {
+      "additionalProperties": false,
+      "description": "Consolidated quantitative mission suitability assessment for one candidate site.",
+      "properties": {
+        "candidate_id": {
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "candidate_name": {
+          "title": "Candidate Name",
+          "type": "string"
+        },
+        "conditions_and_caveats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions And Caveats",
+          "type": "array"
+        },
+        "constraint_evaluations": {
+          "items": {
+            "$ref": "#/$defs/ConstraintEvaluationResult"
+          },
+          "title": "Constraint Evaluations",
+          "type": "array"
+        },
+        "criterion_scores": {
+          "items": {
+            "$ref": "#/$defs/CriterionScore"
+          },
+          "title": "Criterion Scores",
+          "type": "array"
+        },
+        "explanation_summary": {
+          "title": "Explanation Summary",
+          "type": "string"
+        },
+        "failed_constraints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failed Constraints",
+          "type": "array"
+        },
+        "hard_constraints_passed": {
+          "title": "Hard Constraints Passed",
+          "type": "boolean"
+        },
+        "illumination_statistics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FootprintIlluminationStatistics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "is_evaluable": {
+          "title": "Is Evaluable",
+          "type": "boolean"
+        },
+        "outcome": {
+          "$ref": "#/$defs/AssessmentOutcome"
+        },
+        "profile_id": {
+          "title": "Profile Id",
+          "type": "string"
+        },
+        "profile_name": {
+          "title": "Profile Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/AssessmentProvenance"
+        },
+        "spatial_coverage_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Spatial Coverage Fraction",
+          "type": "number"
+        },
+        "suitability_score": {
+          "anyOf": [
+            {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Suitability Score"
+        },
+        "temporal_coverage_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Temporal Coverage Fraction",
+          "type": "number"
+        },
+        "terrain_statistics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FootprintTerrainStatistics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "uncertainty_state": {
+          "$ref": "#/$defs/AssessmentUncertaintyState",
+          "default": "UNMODELLED"
+        }
+      },
+      "required": [
+        "candidate_id",
+        "candidate_name",
+        "profile_id",
+        "profile_name",
+        "outcome",
+        "is_evaluable",
+        "hard_constraints_passed",
+        "spatial_coverage_fraction",
+        "temporal_coverage_fraction",
+        "explanation_summary",
+        "provenance"
+      ],
+      "title": "CandidateAssessmentResult",
+      "type": "object"
+    },
+    "CandidateSite": {
+      "additionalProperties": false,
+      "description": "A designated lunar surface location under evaluation for mission suitability.",
+      "properties": {
+        "candidate_id": {
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "coordinate_frame": {
+          "default": "MOON_ME",
+          "title": "Coordinate Frame",
+          "type": "string"
+        },
+        "created_at_utc": {
+          "title": "Created At Utc",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "footprint": {
+          "$ref": "#/$defs/LandingFootprint"
+        },
+        "is_archived": {
+          "default": false,
+          "title": "Is Archived",
+          "type": "boolean"
+        },
+        "latitude_deg": {
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "title": "Latitude Deg",
+          "type": "number"
+        },
+        "longitude_deg": {
+          "maximum": 360.0,
+          "minimum": -180.0,
+          "title": "Longitude Deg",
+          "type": "number"
+        },
+        "metadata": {
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "record_version": {
+          "default": 1,
+          "description": "Record revision incremented on every metadata or scientific update.",
+          "minimum": 1,
+          "title": "Record Version",
+          "type": "integer"
+        },
+        "scientific_fingerprint": {
+          "default": "",
+          "description": "Deterministic hash of physical coordinates, footprint, and datasets.",
+          "title": "Scientific Fingerprint",
+          "type": "string"
+        },
+        "scientific_version": {
+          "default": 1,
+          "description": "Version incremented only when assessment-relevant inputs change.",
+          "minimum": 1,
+          "title": "Scientific Version",
+          "type": "integer"
+        },
+        "simulation_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Simulation Reference"
+        },
+        "terrain_dataset_id": {
+          "title": "Terrain Dataset Id",
+          "type": "string"
+        },
+        "updated_at_utc": {
+          "title": "Updated At Utc",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "description": "Alias for scientific_version for backward compatibility.",
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidate_id",
+        "name",
+        "latitude_deg",
+        "longitude_deg",
+        "footprint",
+        "terrain_dataset_id"
+      ],
+      "title": "CandidateSite",
+      "type": "object"
+    },
+    "ConstraintEvaluationResult": {
+      "additionalProperties": false,
+      "description": "Evaluation result for one mission requirement against observed evidence.",
+      "properties": {
+        "constraint_id": {
+          "title": "Constraint Id",
+          "type": "string"
+        },
+        "margin": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Margin"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "observed_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed Value"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/ConstraintSeverity"
+        },
+        "status": {
+          "$ref": "#/$defs/ConstraintEvaluationStatus"
+        },
+        "threshold_value": {
+          "title": "Threshold Value",
+          "type": "number"
+        },
+        "units": {
+          "title": "Units",
+          "type": "string"
+        }
+      },
+      "required": [
+        "constraint_id",
+        "name",
+        "severity",
+        "status",
+        "threshold_value",
+        "units",
+        "rationale"
+      ],
+      "title": "ConstraintEvaluationResult",
+      "type": "object"
+    },
+    "ConstraintEvaluationStatus": {
+      "description": "Evaluation status of an individual mission constraint.",
+      "enum": [
+        "PASSED",
+        "FAILED",
+        "UNKNOWN"
+      ],
+      "title": "ConstraintEvaluationStatus",
+      "type": "string"
+    },
+    "ConstraintSeverity": {
+      "description": "Severity level of a mission constraint.",
+      "enum": [
+        "MANDATORY",
+        "PREFERENCE_WARNING"
+      ],
+      "title": "ConstraintSeverity",
+      "type": "string"
+    },
+    "CriterionScore": {
+      "additionalProperties": false,
+      "description": "Normalized score and weight contribution for an individual assessment criterion.",
+      "properties": {
+        "criterion_id": {
+          "$ref": "#/$defs/ScoringCriterionId"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "normalized_score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Normalized Score",
+          "type": "number"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        },
+        "raw_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Value"
+        },
+        "weight": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Weight",
+          "type": "number"
+        },
+        "weighted_contribution": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Weighted Contribution",
+          "type": "number"
+        }
+      },
+      "required": [
+        "criterion_id",
+        "name",
+        "normalized_score",
+        "weight",
+        "weighted_contribution",
+        "rationale"
+      ],
+      "title": "CriterionScore",
+      "type": "object"
+    },
+    "FootprintIlluminationStatistics": {
+      "additionalProperties": false,
+      "description": "Quantitative illumination statistics aggregated across an entire landing footprint.",
+      "properties": {
+        "fraction_meeting_illum_threshold": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fraction Meeting Illum Threshold",
+          "type": "number"
+        },
+        "intermittent_cell_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Intermittent Cell Fraction",
+          "type": "number"
+        },
+        "is_spatial_footprint_resolved": {
+          "default": true,
+          "title": "Is Spatial Footprint Resolved",
+          "type": "boolean"
+        },
+        "max_continuous_darkness_seconds": {
+          "minimum": 0.0,
+          "title": "Max Continuous Darkness Seconds",
+          "type": "number"
+        },
+        "mean_illumination_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Mean Illumination Fraction",
+          "type": "number"
+        },
+        "min_illumination_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Illumination Fraction",
+          "type": "number"
+        },
+        "persistent_shadow_cell_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Persistent Shadow Cell Fraction",
+          "type": "number"
+        },
+        "psr_candidate_present": {
+          "default": false,
+          "title": "Psr Candidate Present",
+          "type": "boolean"
+        },
+        "psr_classification": {
+          "default": "NOT_EVALUATED",
+          "title": "Psr Classification",
+          "type": "string"
+        },
+        "spatial_correspondence_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Spatial Correspondence Notes",
+          "type": "array"
+        },
+        "spatial_footprint_coverage_fraction": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Spatial Footprint Coverage Fraction",
+          "type": "number"
+        },
+        "temporal_coverage_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Temporal Coverage Fraction",
+          "type": "number"
+        },
+        "total_temporal_samples": {
+          "minimum": 0,
+          "title": "Total Temporal Samples",
+          "type": "integer"
+        },
+        "valid_temporal_samples": {
+          "minimum": 0,
+          "title": "Valid Temporal Samples",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mean_illumination_fraction",
+        "min_illumination_fraction",
+        "max_continuous_darkness_seconds",
+        "fraction_meeting_illum_threshold",
+        "persistent_shadow_cell_fraction",
+        "intermittent_cell_fraction",
+        "total_temporal_samples",
+        "valid_temporal_samples",
+        "temporal_coverage_fraction"
+      ],
+      "title": "FootprintIlluminationStatistics",
+      "type": "object"
+    },
+    "FootprintShape": {
+      "description": "Geometric shape of a candidate landing footprint.",
+      "enum": [
+        "CIRCULAR",
+        "RECTANGULAR"
+      ],
+      "title": "FootprintShape",
+      "type": "string"
+    },
+    "FootprintTerrainStatistics": {
+      "additionalProperties": false,
+      "description": "Quantitative terrain statistics aggregated across an entire landing footprint.",
+      "properties": {
+        "fraction_below_slope_threshold": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fraction Below Slope Threshold",
+          "type": "number"
+        },
+        "mad_roughness_m": {
+          "default": 0.0,
+          "description": "Median-referenced Mean Absolute Deviation (MAD): mean(|Z - Z_median|)",
+          "minimum": 0.0,
+          "title": "Mad Roughness M",
+          "type": "number"
+        },
+        "max_roughness_m": {
+          "minimum": 0.0,
+          "title": "Max Roughness M",
+          "type": "number"
+        },
+        "max_slope_deg": {
+          "maximum": 90.0,
+          "minimum": 0.0,
+          "title": "Max Slope Deg",
+          "type": "number"
+        },
+        "mean_roughness_m": {
+          "description": "Median-referenced RMS elevation dispersion: sqrt(mean((Z - Z_median)^2))",
+          "minimum": 0.0,
+          "title": "Mean Roughness M",
+          "type": "number"
+        },
+        "mean_slope_deg": {
+          "maximum": 90.0,
+          "minimum": 0.0,
+          "title": "Mean Slope Deg",
+          "type": "number"
+        },
+        "missing_terrain_cells": {
+          "minimum": 0,
+          "title": "Missing Terrain Cells",
+          "type": "integer"
+        },
+        "p50_slope_deg": {
+          "maximum": 90.0,
+          "minimum": 0.0,
+          "title": "P50 Slope Deg",
+          "type": "number"
+        },
+        "p95_slope_deg": {
+          "maximum": 90.0,
+          "minimum": 0.0,
+          "title": "P95 Slope Deg",
+          "type": "number"
+        },
+        "terrain_coverage_fraction": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Terrain Coverage Fraction",
+          "type": "number"
+        },
+        "total_footprint_cells": {
+          "exclusiveMinimum": 0,
+          "title": "Total Footprint Cells",
+          "type": "integer"
+        },
+        "valid_terrain_cells": {
+          "minimum": 0,
+          "title": "Valid Terrain Cells",
+          "type": "integer"
+        },
+        "vertical_uncertainty_m": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vertical Uncertainty M"
+        }
+      },
+      "required": [
+        "mean_slope_deg",
+        "max_slope_deg",
+        "p95_slope_deg",
+        "p50_slope_deg",
+        "fraction_below_slope_threshold",
+        "mean_roughness_m",
+        "max_roughness_m",
+        "total_footprint_cells",
+        "valid_terrain_cells",
+        "missing_terrain_cells",
+        "terrain_coverage_fraction"
+      ],
+      "title": "FootprintTerrainStatistics",
+      "type": "object"
+    },
+    "G6CandidateAssessmentRequest": {
+      "additionalProperties": false,
+      "description": "Server-owned candidate selection plus supported mission requirements.",
+      "properties": {
+        "candidate_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "requirements": {
+          "$ref": "#/$defs/CandidateAssessmentRequirements"
+        }
+      },
+      "required": [
+        "candidate_id"
+      ],
+      "title": "G6CandidateAssessmentRequest",
+      "type": "object"
+    },
+    "G6CandidateAssessmentResponse": {
+      "additionalProperties": false,
+      "description": "Typed response that carries evidence scope alongside the G6 result.",
+      "properties": {
+        "assessment": {
+          "$ref": "#/$defs/CandidateAssessmentResult"
+        },
+        "candidate_id": {
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "data_source_mode": {
+          "$ref": "#/$defs/G6DataSourceMode"
+        },
+        "execution_status": {
+          "$ref": "#/$defs/G6ExecutionStatus"
+        },
+        "scientific_validity": {
+          "$ref": "#/$defs/G6ScientificValidity"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "execution_status",
+        "scientific_validity",
+        "data_source_mode",
+        "candidate_id",
+        "assessment",
+        "warnings"
+      ],
+      "title": "G6CandidateAssessmentResponse",
+      "type": "object"
+    },
+    "G6CapabilitiesResponse": {
+      "additionalProperties": false,
+      "description": "Typed capability declaration for clients deciding which controls to enable.",
+      "properties": {
+        "real_data_execution": {
+          "title": "Real Data Execution",
+          "type": "boolean"
+        },
+        "service": {
+          "title": "Service",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/G6ScientificValidity"
+        },
+        "supported_candidate_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supported Candidate Ids",
+          "type": "array"
+        },
+        "supported_requirements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supported Requirements",
+          "type": "array"
+        },
+        "unsupported_requirements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unsupported Requirements",
+          "type": "array"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "service",
+        "version",
+        "supported_candidate_ids",
+        "supported_requirements",
+        "unsupported_requirements",
+        "real_data_execution",
+        "warnings"
+      ],
+      "title": "G6CapabilitiesResponse",
+      "type": "object"
+    },
+    "G6DataSourceMode": {
+      "description": "Canonical source mode for the initial G6 HTTP response.",
+      "enum": [
+        "SERVER_OWNED_SYNTHETIC_FIXTURE"
+      ],
+      "title": "G6DataSourceMode",
+      "type": "string"
+    },
+    "G6ExecutionStatus": {
+      "description": "Execution state exposed by the initial G6 HTTP contract.",
+      "enum": [
+        "COMPUTED_SYNTHETIC_VERIFICATION"
+      ],
+      "title": "G6ExecutionStatus",
+      "type": "string"
+    },
+    "G6ScientificValidity": {
+      "description": "Scope of the evidence behind a returned assessment.",
+      "enum": [
+        "SYNTHETIC_VERIFICATION_ONLY"
+      ],
+      "title": "G6ScientificValidity",
+      "type": "string"
+    },
+    "LandingFootprint": {
+      "additionalProperties": false,
+      "description": "Spatial landing footprint encompassing the candidate landing area.",
+      "properties": {
+        "center_latitude_deg": {
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "title": "Center Latitude Deg",
+          "type": "number"
+        },
+        "center_longitude_deg": {
+          "maximum": 360.0,
+          "minimum": -180.0,
+          "title": "Center Longitude Deg",
+          "type": "number"
+        },
+        "crs": {
+          "default": "IAU_2015:30100",
+          "title": "Crs",
+          "type": "string"
+        },
+        "footprint_id": {
+          "title": "Footprint Id",
+          "type": "string"
+        },
+        "length_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length M"
+        },
+        "orientation_azimuth_deg": {
+          "default": 0.0,
+          "exclusiveMaximum": 360.0,
+          "minimum": 0.0,
+          "title": "Orientation Azimuth Deg",
+          "type": "number"
+        },
+        "radius_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Radius M"
+        },
+        "resolution_m": {
+          "default": 20.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Resolution M",
+          "type": "number"
+        },
+        "shape": {
+          "$ref": "#/$defs/FootprintShape",
+          "default": "CIRCULAR"
+        },
+        "width_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width M"
+        }
+      },
+      "required": [
+        "footprint_id",
+        "center_latitude_deg",
+        "center_longitude_deg"
+      ],
+      "title": "LandingFootprint",
+      "type": "object"
+    },
+    "MissionConstraint": {
+      "additionalProperties": false,
+      "description": "Quantitative threshold requirement applied to candidate site characteristics.",
+      "properties": {
+        "constraint_id": {
+          "title": "Constraint Id",
+          "type": "string"
+        },
+        "criterion": {
+          "$ref": "#/$defs/ScoringCriterionId"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "is_upper_bound": {
+          "default": true,
+          "title": "Is Upper Bound",
+          "type": "boolean"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/ConstraintSeverity",
+          "default": "MANDATORY"
+        },
+        "threshold_value": {
+          "title": "Threshold Value",
+          "type": "number"
+        },
+        "units": {
+          "title": "Units",
+          "type": "string"
+        }
+      },
+      "required": [
+        "constraint_id",
+        "name",
+        "criterion",
+        "threshold_value",
+        "units"
+      ],
+      "title": "MissionConstraint",
+      "type": "object"
+    },
+    "MissionProfile": {
+      "additionalProperties": false,
+      "description": "Structured mission requirements profile against which lunar candidate sites are evaluated.",
+      "properties": {
+        "custom_constraints": {
+          "items": {
+            "$ref": "#/$defs/MissionConstraint"
+          },
+          "title": "Custom Constraints",
+          "type": "array"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "is_immutable": {
+          "default": true,
+          "title": "Is Immutable",
+          "type": "boolean"
+        },
+        "max_continuous_darkness_seconds": {
+          "default": 86400.0,
+          "minimum": 0.0,
+          "title": "Max Continuous Darkness Seconds",
+          "type": "number"
+        },
+        "max_roughness_m": {
+          "default": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Max Roughness M",
+          "type": "number"
+        },
+        "max_slope_deg": {
+          "default": 10.0,
+          "exclusiveMinimum": 0.0,
+          "maximum": 90.0,
+          "title": "Max Slope Deg",
+          "type": "number"
+        },
+        "max_vertical_uncertainty_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vertical uncertainty threshold used for continuous data confidence penalties.",
+          "title": "Max Vertical Uncertainty M"
+        },
+        "min_illumination_coverage_fraction": {
+          "default": 0.85,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Illumination Coverage Fraction",
+          "type": "number"
+        },
+        "min_illumination_fraction": {
+          "default": 0.6,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Illumination Fraction",
+          "type": "number"
+        },
+        "min_terrain_coverage_fraction": {
+          "default": 0.85,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Terrain Coverage Fraction",
+          "type": "number"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "profile_id": {
+          "title": "Profile Id",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "weights": {
+          "$ref": "#/$defs/ScoringWeights"
+        }
+      },
+      "required": [
+        "profile_id",
+        "name"
+      ],
+      "title": "MissionProfile",
+      "type": "object"
+    },
+    "ScoringCriterionId": {
+      "description": "Supported scientific scoring criteria identifiers.",
+      "enum": [
+        "SLOPE",
+        "ROUGHNESS",
+        "ILLUMINATION",
+        "SHADOW_DURATION",
+        "DATA_CONFIDENCE"
+      ],
+      "title": "ScoringCriterionId",
+      "type": "string"
+    },
+    "ScoringWeights": {
+      "additionalProperties": false,
+      "description": "Normalized criteria weights for suitability scoring. Sum of weights must equal 1.0.",
+      "properties": {
+        "data_confidence_weight": {
+          "default": 0.15,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Data Confidence Weight",
+          "type": "number"
+        },
+        "illumination_weight": {
+          "default": 0.25,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Illumination Weight",
+          "type": "number"
+        },
+        "roughness_weight": {
+          "default": 0.2,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Roughness Weight",
+          "type": "number"
+        },
+        "shadow_duration_weight": {
+          "default": 0.15,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Shadow Duration Weight",
+          "type": "number"
+        },
+        "slope_weight": {
+          "default": 0.25,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Slope Weight",
+          "type": "number"
+        }
+      },
+      "title": "ScoringWeights",
+      "type": "object"
+    }
+  },
+  "$id": "https://aurora.invalid/schemas/assessment-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Canonical G6 assessment models and synthetic verification HTTP payloads.",
+  "properties": {
+    "candidate_assessment": {
+      "$ref": "#/$defs/CandidateAssessmentResult"
+    },
+    "candidate_site": {
+      "$ref": "#/$defs/CandidateSite"
+    },
+    "g6_capabilities": {
+      "$ref": "#/$defs/G6CapabilitiesResponse"
+    },
+    "g6_request": {
+      "$ref": "#/$defs/G6CandidateAssessmentRequest"
+    },
+    "g6_response": {
+      "$ref": "#/$defs/G6CandidateAssessmentResponse"
+    },
+    "mission_profile": {
+      "$ref": "#/$defs/MissionProfile"
+    }
+  },
+  "required": [
+    "candidate_site",
+    "mission_profile",
+    "candidate_assessment",
+    "g6_request",
+    "g6_response",
+    "g6_capabilities"
+  ],
+  "title": "AssessmentContractCatalog",
+  "type": "object",
+  "x-contract-version": 1
+}

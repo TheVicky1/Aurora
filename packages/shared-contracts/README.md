@@ -21,3 +21,21 @@ at runtime.
 The schema catalog names payload models but is not itself an HTTP payload. Clients
 must submit `start_time_utc` as an offset-aware UTC ISO 8601 value (`Z` or `+00:00`)
 and must not represent unavailable science as a calculated result.
+
+## G6 assessment contracts
+
+`assessment-v1.schema.json` is generated from the assessment domain and G6
+HTTP Pydantic models. The current HTTP contract supports server-owned synthetic
+verification fixtures. Rebuild the schema and TypeScript from the repository root:
+
+```sh
+services/simulator/.venv/bin/python scripts/export_assessment_schema.py
+pnpm --dir apps/web contracts:generate
+```
+
+The HTTP decoder checks the versioned synthetic evidence labels, candidate
+identity across the request and response, the six explicit requested thresholds,
+and the consistency of provenance and outcome. The capabilities response contains
+candidate IDs. Independent candidate and configuration provenance verification
+requires a trusted record from the backend. The cross-language fixture tests
+compare the committed payloads with responses from the FastAPI application.
