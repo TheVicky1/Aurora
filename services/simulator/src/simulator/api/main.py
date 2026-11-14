@@ -13,6 +13,7 @@ from simulator.api.egress import (
     EgressPolicyMiddleware,
     EgressViolationError,
 )
+from simulator.api.explorer_preview import router as explorer_preview_router
 from simulator.api.g6 import (
     G6CandidateAssessmentRequest,
     G6CandidateAssessmentResponse,
@@ -474,6 +475,7 @@ def export_scenario_markdown_endpoint(payload: MissionExportRequest) -> Response
 # G7: Surface Mobility & Traverse Planning Endpoints
 # ---------------------------------------------------------------------------
 app.include_router(mobility_router)
+app.include_router(explorer_preview_router)
 
 # ---------------------------------------------------------------------------
 # Gate M7: Multi-Candidate Pareto Trade Study Endpoints

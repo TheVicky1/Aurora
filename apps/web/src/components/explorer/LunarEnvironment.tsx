@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type JSX } from "react";
 import * as THREE from "three";
+import { TerrainCutout } from "./TerrainCutout";
 import styles from "./workspace.module.css";
 
 import { selectTerrainEvidence } from "@/lib/explorer/terrain-evidence";
@@ -371,13 +372,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       )}
 
       {state.viewMode === "3d_terrain" && (
-        <div className={styles.globeFallback}>
-          <h2>Terrain cutout unavailable</h2>
-          <p>A cutout requires an approved elevation model for the selected site.</p>
-          {evidence.source !== "none" && (
-            <button type="button" onClick={event => onOpenTerrain(event.currentTarget)}>Open Terrain Inspector</button>
-          )}
-        </div>
+        <TerrainCutout key={state.selectedCandidateId} candidateId={state.selectedCandidateId} onOpenTerrain={onOpenTerrain} />
       )}
 
       {/* Viewport Floating HUD Controls (Matching Video Reference) */}
@@ -444,7 +439,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
                 : textureStatus === "unavailable" ? "Lunar imagery unavailable" : "Lunar globe"}
         </div>
         {state.viewMode === "3d_globe" && reliefReady && textureStatus === "ready" && <div className="text-xs">LOLA visual relief</div>}
-        <div className="text-xs">Rover route geometry unavailable</div>
+        <div className="text-xs">Traverse preview in Site Inspector</div>
         <div className="text-xs">{terrainSource}</div>
         {state.viewMode !== "3d_terrain" && evidence.source !== "none" && (
           <button type="button" className={styles.terrainLink} onClick={event => onOpenTerrain(event.currentTarget)}>

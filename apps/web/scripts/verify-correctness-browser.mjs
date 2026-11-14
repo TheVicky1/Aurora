@@ -68,6 +68,7 @@ try {
   await button("Pause preview").click();
   await button("Open visibility information").click();
   await inspector().getByRole("region", { name: "Sun and Earth visibility availability" }).waitFor();
+  await inspector().getByText("Mean Sun visibility", { exact: true }).waitFor();
   check("UTC preview sends no scientific POST", scientificPosts.length === 0);
   await page.getByText("UTC preview settings", { exact: true }).click();
   const canvas = await page.locator("canvas").elementHandle();
@@ -88,13 +89,14 @@ try {
   await inspector().getByText(/No benchmark for this candidate/).waitFor();
   check("M4 missing candidate unavailable", true);
   await button("Inspect Route").click();
-  check("route ownership unavailable", await inspector().getByText(/Route unavailable: no explicit candidate association/).isVisible());
+  await inspector().getByRole("img", { name: "Synthetic traverse grid" }).waitFor();
+  check("traverse returns backend geometry", await inspector().getByText("Route outcome", { exact: true }).isVisible());
   for (const [tab, text] of [
     ["Terrain", "Benchmark Topography (illustrative)"],
     ["Sun & PSR", "Benchmark Solar Availability (not recomputed)"],
     ["Scoring", "Scores displayed reflect exploratory client-side preview"],
     ["Audit", "This candidate record is a reference benchmark preset"],
-    ["Traverse", "Route unavailable: no explicit candidate association"],
+    ["Traverse", "Rover mobility"],
     ["Overview", "ASSESSMENT SUMMARY"]
   ]) {
     await inspector().getByRole("button", { name: tab, exact: true }).click();
@@ -131,12 +133,13 @@ try {
   const terrainSource = page.getByRole("note", { name: "Terrain source and view" });
   for (const mode of ["Globe", "Terrain Cutout", "2D Projection"]) {
     await button(mode).click();
-    check(`${mode} states that route geometry is unavailable`, await terrainSource.getByText("Rover route geometry unavailable", { exact: true }).isVisible());
+    check(`${mode} points to the traverse preview`, await terrainSource.getByText("Traverse preview in Site Inspector", { exact: true }).isVisible());
   }
   await button("Guided workflow").click();
   const mobilityDialog = page.getByRole("dialog", { name: "Guided Lunar Mission Planning" });
   await mobilityDialog.getByRole("button", { name: /^Step 5:/ }).click();
-  check("Guided Mode shares route availability", await mobilityDialog.getByText(/Route unavailable: no explicit candidate association/).isVisible());
+  await mobilityDialog.getByRole("img", { name: "Synthetic traverse grid" }).waitFor();
+  check("Guided Mode shares route availability", await mobilityDialog.getByText("Route outcome", { exact: true }).isVisible());
   await page.keyboard.press("Escape");
   check("rover and viewport previews send no scientific POST", scientificPosts.length === 0);
   for (let index = 0; index < 30; index++) await button(["Globe", "Terrain Cutout", "2D Projection"][index % 3]).click();
@@ -179,6 +182,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     for (const [mode, label] of [["Globe", "globe"], ["Terrain Cutout", "terrain"], ["2D Projection", "projection"]]) {
       await button(mode).click();
+      if (mode === "Terrain Cutout") await page.getByRole("img", { name: "Synthetic terrain elevation cutout" }).waitFor();
       const dimensions = await page.locator("canvas").boundingBox();
       check(`${width} ${mode} canvas visibility`, mode === "Globe" ? Boolean(dimensions && dimensions.width > 100 && dimensions.height > 100) : dimensions === null);
       check(`${width} ${mode} one canvas`, await page.locator("canvas").count() === 1);
