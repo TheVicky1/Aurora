@@ -4,10 +4,15 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from simulator.api.egress import (
+    EgressMissingProvenanceError,
+    EgressPolicyMiddleware,
+    EgressViolationError,
+)
 from simulator.api.g6 import (
     G6CandidateAssessmentRequest,
     G6CandidateAssessmentResponse,
@@ -16,6 +21,7 @@ from simulator.api.g6 import (
     g6_capabilities,
 )
 from simulator.api.mobility import router as mobility_router
+from simulator.api.sanitizer import install_sanitizing_logger
 from simulator.contracts import (
     CapabilityResponse,
     CapabilityUnavailableDetail,
@@ -43,8 +49,42 @@ from simulator.mission_simulation import (
     ScenarioValidator,
     SensitivityAnalysisResult,
 )
+from simulator.mission_simulation.export import MissionDossierExporter
+
+install_sanitizing_logger()
 
 app = FastAPI(title="Aurora Simulator", version="0.1.0")
+app.add_middleware(EgressPolicyMiddleware)
+
+
+@app.exception_handler(EgressViolationError)
+def egress_violation_handler(request: Any, exc: EgressViolationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=403,
+        content=exc.detail,
+        headers={
+            "Cache-Control": "no-store, private",
+            "X-Content-Type-Options": "nosniff",
+            "X-Aurora-Egress-Policy": "M6-REJECTED",
+            "X-Aurora-Provenance-Verified": "false",
+        },
+    )
+
+
+@app.exception_handler(EgressMissingProvenanceError)
+def egress_missing_provenance_handler(
+    request: Any, exc: EgressMissingProvenanceError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=403,
+        content=exc.detail,
+        headers={
+            "Cache-Control": "no-store, private",
+            "X-Content-Type-Options": "nosniff",
+            "X-Aurora-Egress-Policy": "M6-REJECTED",
+            "X-Aurora-Provenance-Verified": "false",
+        },
+    )
 
 
 @app.exception_handler(MissionTimeUnavailable)
@@ -382,6 +422,51 @@ def scenario_sensitivity_endpoint(scenario: MissionScenario) -> SensitivityAnaly
         raise HTTPException(status_code=422, detail=err.errors) from err
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+# ---------------------------------------------------------------------------
+# M6: Mission Dossier & Flight Packet Export Endpoints
+# ---------------------------------------------------------------------------
+class MissionExportRequest(BaseModel):
+    scenario: MissionScenario
+    report: MissionSimulationReport
+
+
+@app.post("/api/v1/simulation/scenarios/export/json")
+def export_scenario_json_endpoint(payload: MissionExportRequest) -> JSONResponse:
+    """Generate verified machine-readable flight packet JSON with SHA-256 digest."""
+    packet = MissionDossierExporter.export_flight_packet_json(payload.scenario, payload.report)
+    scenario_id = payload.scenario.scenario_id
+    filename = f"aurora_flight_package_{scenario_id}.json"
+    return JSONResponse(
+        content=packet,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store, private",
+            "X-Content-Type-Options": "nosniff",
+            "X-Aurora-Provenance-Verified": "true",
+        },
+    )
+
+
+@app.post("/api/v1/simulation/scenarios/export/markdown")
+def export_scenario_markdown_endpoint(payload: MissionExportRequest) -> Response:
+    """Generate verified human-readable Markdown flight dossier."""
+    dossier = MissionDossierExporter.export_flight_dossier_markdown(
+        payload.scenario, payload.report
+    )
+    scenario_id = payload.scenario.scenario_id
+    filename = f"aurora_mission_dossier_{scenario_id}.md"
+    return Response(
+        content=dossier,
+        media_type="text/markdown",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store, private",
+            "X-Content-Type-Options": "nosniff",
+            "X-Aurora-Provenance-Verified": "true",
+        },
+    )
 
 
 # ---------------------------------------------------------------------------

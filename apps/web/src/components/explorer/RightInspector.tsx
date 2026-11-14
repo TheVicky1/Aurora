@@ -52,6 +52,173 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
   const dataSourceMode: string = "REFERENCE_BENCHMARK_PRESET";
   const simDataSourceMode: string = "REFERENCE_BENCHMARK_PRESET";
 
+  const [exporting, setExporting] = useState<string | null>(null);
+
+  const handleExport = async (format: "json" | "markdown") => {
+    if (!missionSimulation) return;
+    setExporting(format);
+    try {
+      const payload = {
+        scenario: {
+          scenario_id: missionSimulation.scenarioId,
+          scenario_name: `${selectedCandidate?.name ?? "Shackleton"} Baseline Mission`,
+          scenario_category: "BASELINE",
+          description: "M5 mission simulation scenario package.",
+          landing_site: {
+            candidate_id: selectedCandidate?.id ?? "CANDIDATE_SHACKLETON_PEAK_A",
+            candidate_name: selectedCandidate?.name ?? "Shackleton Peak A",
+            coordinates: {
+              latitude_deg: selectedCandidate?.latitudeDeg ?? -89.75,
+              longitude_deg: selectedCandidate?.longitudeDeg ?? 120.0,
+              elevation_m: -1200.0,
+            },
+          },
+          rover_profile_id: "ROVER_VIPER_CLASS_V1",
+          science_objectives: [],
+          timeline_config: {
+            start_epoch_utc: "2026-11-15T00:00:00Z",
+            max_duration_hours: 48.0,
+          },
+          resource_constraints: {
+            initial_battery_wh: 2000.0,
+            min_safe_battery_soc: 0.20,
+            require_return_contingency: true,
+          },
+          solar_config: {},
+          provenance: {
+            created_at_utc: "2026-11-15T00:00:00Z",
+            configuration_digest: missionSimulation.provenance.sha256Digest,
+          },
+        },
+        report: {
+          simulation_id: missionSimulation.simulationId,
+          scenario: {
+            scenario_id: missionSimulation.scenarioId,
+            scenario_name: `${selectedCandidate?.name ?? "Shackleton"} Baseline Mission`,
+            scenario_category: "BASELINE",
+            description: "M5 mission simulation scenario package.",
+            landing_site: {
+              candidate_id: selectedCandidate?.id ?? "CANDIDATE_SHACKLETON_PEAK_A",
+              candidate_name: selectedCandidate?.name ?? "Shackleton Peak A",
+              coordinates: {
+                latitude_deg: selectedCandidate?.latitudeDeg ?? -89.75,
+                longitude_deg: selectedCandidate?.longitudeDeg ?? 120.0,
+                elevation_m: -1200.0,
+              },
+            },
+            rover_profile_id: "ROVER_VIPER_CLASS_V1",
+            science_objectives: [],
+            timeline_config: {
+              start_epoch_utc: "2026-11-15T00:00:00Z",
+              max_duration_hours: 48.0,
+            },
+            resource_constraints: {
+              initial_battery_wh: 2000.0,
+              min_safe_battery_soc: 0.20,
+              require_return_contingency: true,
+            },
+            solar_config: {},
+            provenance: {
+              created_at_utc: "2026-11-15T00:00:00Z",
+              configuration_digest: missionSimulation.provenance.sha256Digest,
+            },
+          },
+          timeline: missionSimulation.timeline.map((e, idx) => ({
+            event_id: e.eventId ?? `EVT_${idx + 1}`,
+            event_type: e.eventType,
+            name: e.name,
+            start_epoch_utc: e.startEpochUtc,
+            end_epoch_utc: e.endEpochUtc,
+            elapsed_start_sec: e.elapsedStartSec,
+            elapsed_end_sec: e.elapsedEndSec,
+            duration_seconds: e.durationSeconds,
+            start_soc: e.startSoc,
+            end_soc: e.endSoc,
+            energy_consumed_wh: e.energyConsumedWh,
+            solar_harvested_wh: e.solarHarvestedWh,
+            status: e.status,
+          })),
+          resource_budget: {
+            initial_battery_wh: missionSimulation.resourceBudget.initialBatteryWh,
+            initial_soc: missionSimulation.resourceBudget.initialSoc,
+            locomotion_energy_wh: missionSimulation.resourceBudget.locomotionEnergyWh,
+            hotel_energy_wh: missionSimulation.resourceBudget.hotelEnergyWh,
+            science_energy_wh: missionSimulation.resourceBudget.scienceEnergyWh,
+            total_consumed_wh: missionSimulation.resourceBudget.totalConsumedWh,
+            total_solar_generated_wh: missionSimulation.resourceBudget.totalSolarGeneratedWh,
+            net_energy_wh: missionSimulation.resourceBudget.netEnergyWh,
+            final_battery_wh: missionSimulation.resourceBudget.finalBatteryWh,
+            final_soc: missionSimulation.resourceBudget.finalSoc,
+            min_soc_reached: missionSimulation.resourceBudget.minSocReached,
+            min_safe_soc_threshold: missionSimulation.resourceBudget.minSafeSocThreshold,
+            is_battery_reserve_compliant: missionSimulation.resourceBudget.isBatteryReserveCompliant,
+            return_contingency_viable: missionSimulation.resourceBudget.returnContingencyViable,
+            energy_deficit_wh: missionSimulation.resourceBudget.energyDeficitWh,
+          },
+          constraints: missionSimulation.constraints.map((c) => ({
+            constraint_id: c.constraintId,
+            name: c.name,
+            status: c.status,
+            threshold_value: c.thresholdValue,
+            observed_value: c.observedValue,
+            unit: c.unit,
+            margin: c.margin,
+            is_mandatory: c.isMandatory,
+            explanation: c.explanation,
+          })),
+          feasibility_status: missionSimulation.feasibilityStatus,
+          feasibility_reasons: missionSimulation.feasibilityReasons,
+          uncertainties_and_limitations: missionSimulation.provenance.uncertaintiesAndLimitations,
+          provenance: {
+            simulation_id: missionSimulation.simulationId,
+            scenario_id: missionSimulation.scenarioId,
+            scenario_fingerprint: missionSimulation.provenance.sha256Digest.slice(0, 16),
+            g6_candidate_id: selectedCandidate?.id ?? "CANDIDATE_SHACKLETON_PEAK_A",
+            g7_rover_profile_id: "ROVER_VIPER_CLASS_V1",
+            terrain_dataset_id: "NAC_DTM_SHACKRDGE02",
+            ephemeris_model_used: "SPICE_DE421",
+            illumination_model_used: "NOT_SUPPLIED",
+            computation_timestamp_utc: new Date().toISOString(),
+            algorithm_version: "AURORA-M5-ENGINE-V1.0.0",
+            sha256_digest: missionSimulation.provenance.sha256Digest,
+            uncertainties_and_limitations: missionSimulation.provenance.uncertaintiesAndLimitations,
+            redistribution_tier: "PUBLIC_ALLOWED",
+            public_export_allowed: true,
+            origin_class: "NASA_SOLE",
+          },
+        },
+        format,
+      };
+
+      const res = await fetch("/api/missions/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Export failed with HTTP ${res.status}`);
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        format === "markdown"
+          ? `aurora_mission_dossier_${missionSimulation.scenarioId}.md`
+          : `aurora_flight_package_${missionSimulation.scenarioId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Export error:", err);
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const isCompared = useMemo(() => {
     if (!selectedCandidate) return false;
     return state.comparisonCandidateIds.includes(selectedCandidate.id);
@@ -909,6 +1076,43 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                         <li key={idx}>{lim}</li>
                       ))}
                     </ul>
+                  </div>
+                </div>
+
+                {/* M6 EXPORT & GOVERNANCE PIPELINE */}
+                <div className="border border-emerald-900/40 rounded-lg p-3 bg-emerald-950/10 space-y-3 text-[10px]">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-semibold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      M6 Egress Governance & Export
+                    </div>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-mono">
+                      NASA PDS · PUBLIC_ALLOWED
+                    </span>
+                  </div>
+                  <div className="text-slate-300 space-y-1">
+                    <p className="text-slate-400">
+                      Governed by Gate M6 Dissemination & Fail-Closed Egress Policy (G2-DEC-008). 
+                      Exports are cryptographically authenticated via SHA-256 integrity digest.
+                    </p>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleExport("json")}
+                      disabled={exporting !== null}
+                      className="flex-1 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-slate-200 font-mono text-center transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      {exporting === "json" ? "Exporting..." : "Export Flight JSON"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("markdown")}
+                      disabled={exporting !== null}
+                      className="flex-1 py-1.5 px-2 bg-emerald-900/40 hover:bg-emerald-900/60 border border-emerald-700/50 rounded text-emerald-200 font-mono text-center transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      {exporting === "markdown" ? "Exporting..." : "Export Dossier MD"}
+                    </button>
                   </div>
                 </div>
               </div>

@@ -35,8 +35,16 @@ def main():
     web, backend = args.web, args.backend
     for origin in (web, backend):
         url = urlsplit(origin)
-        if (url.scheme != "http" or url.hostname != "127.0.0.1" or url.username
-                or url.password or url.path or url.query or url.fragment or not url.port):
+        if (
+            url.scheme != "http"
+            or url.hostname != "127.0.0.1"
+            or url.username
+            or url.password
+            or url.path
+            or url.query
+            or url.fragment
+            or not url.port
+        ):
             cli.error("Use a loopback HTTP origin with an explicit port.")
 
     alpha = json.loads(
@@ -118,6 +126,8 @@ def main():
     for internal in (
         "/api/v1/missions/analyze",
         "/api/v1/simulation/scenarios/simulate",
+        "/api/v1/simulation/scenarios/export/json",
+        "/api/v1/simulation/scenarios/export/markdown",
         "/api/v1/assessments/g7/plan",
         "/api/v1/mobility/plan",
         "/api/v1/mobility/evaluate-route",
@@ -125,7 +135,16 @@ def main():
         assert request(web, internal, {})[0] == 404
     assert request(web, "/api/v1/health")[0] == 200
     assert request(web, "/api/v1/capabilities")[1]["terrain_horizon"] is False
-    planner = json.loads((ROOT / "packages/shared-contracts/fixtures/simulation-request.valid.json").read_text())
+    assert (
+        request(web, "/api/missions/capabilities")[1]["m6_public_exposure_enforced"]
+        is True
+    )
+    assert request(web, "/api/missions/export", {})[0] == 422
+    planner = json.loads(
+        (
+            ROOT / "packages/shared-contracts/fixtures/simulation-request.valid.json"
+        ).read_text()
+    )
     status, response = request(web, "/api/v1/simulations", planner)
     assert status == 503 and response["detail"]["code"] == "capability_unavailable"
     assert request(backend, "/api/v1/mobility/capabilities")[0] == 200
@@ -136,7 +155,8 @@ def main():
     status, denial = request(web, "/api/explorer/mobility", {})
     assert status == 503 and denial["error"] == "CAPABILITY_UNAVAILABLE"
     print(
-        "PASS: local HTTP contract checks; benchmark attribution, canonical validation, explicit unavailable; synthetic M5 backend remains UNKNOWN. No scientific acceptance claimed."
+        "PASS: local HTTP checks; M6 egress governance, benchmark attribution, "
+        "canonical validation and explicit unavailability; synthetic M5 remains UNKNOWN."
     )
 
 

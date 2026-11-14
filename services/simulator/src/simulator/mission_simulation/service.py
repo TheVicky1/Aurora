@@ -335,6 +335,26 @@ class MissionSimulationService:
         exec_id = f"SIM_{uuid.uuid4().hex[:12].upper()}"
         timestamp_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+        if "PGDA" in resolved_terrain_id or resolved_terrain_id in {
+            "DEM_LOLA_SOUTH_POLE_20M_RESTRICTED",
+            "PGDA-78",
+            "PGDA-81",
+            "PGDA-90",
+            "PGDA-69",
+            "PGDA-104",
+        }:
+            redist_tier = "CONDITIONAL" if "104" in resolved_terrain_id else "PRIVATE_RESEARCH_ONLY"
+            export_allowed = False
+            origin = "NASA_SOLE"
+        elif resolved_terrain_id == "NAC_DTM_SHACKRDGE02":
+            redist_tier = "PUBLIC_ALLOWED"
+            export_allowed = True
+            origin = "NASA_SOLE"
+        else:
+            redist_tier = "PUBLIC_ALLOWED"
+            export_allowed = True
+            origin = "SYNTHETIC"
+
         provenance = SimulationExecutionProvenance(
             simulation_id=exec_id,
             scenario_id=scenario.scenario_id,
@@ -348,6 +368,9 @@ class MissionSimulationService:
             algorithm_version="AURORA-M5-ENGINE-V1.0.0",
             sha256_digest=digest,
             uncertainties_and_limitations=tuple(limitations),
+            redistribution_tier=redist_tier,
+            public_export_allowed=export_allowed,
+            origin_class=origin,
         )
 
         return MissionSimulationReport(

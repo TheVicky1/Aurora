@@ -8,6 +8,7 @@ import { GET as getStatus } from "@/app/api/explorer/status/route";
 import { GET as getMissionCapabilities } from "@/app/api/missions/capabilities/route";
 import { GET as getMissionAnalyze, POST as postMissionAnalyze } from "@/app/api/missions/analyze/route";
 import { GET as getMissionSimulate, POST as postMissionSimulate } from "@/app/api/missions/simulate/route";
+import { POST as postMissionExport } from "@/app/api/missions/export/route";
 
 describe("Gate G8: Explorer API Endpoints", () => {
   it("GET /api/explorer/status derives runtime gate status and declares benchmark preset mode when live simulator unconfigured", async () => {
@@ -157,6 +158,119 @@ describe("Gate G8: Explorer API Endpoints", () => {
     });
 
 
+    it("GET /api/missions/capabilities exposes M6 public exposure governance status and security headers", async () => {
+      const res = getMissionCapabilities();
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).toBe("no-store, private");
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      const data = await res.json();
+      expect(data.m6_public_exposure_enforced).toBe(true);
+      expect(data.export_pipeline_active).toBe(true);
+      expect(data.redistribution_governance).toBe("M6_FAIL_CLOSED_DISSEMINATION");
+    });
+
+    it("POST /api/missions/export fails validation on missing payload", async () => {
+      const req = new NextRequest("http://localhost:3000/api/missions/export", {
+        method: "POST",
+        body: JSON.stringify({ scenario: {} }),
+      });
+      const res = await postMissionExport(req);
+      expect(res.status).toBe(422);
+      expect(res.headers.get("Cache-Control")).toBe("no-store, private");
+    });
+
+    it("POST /api/missions/export fails closed with 503 when simulator backend offline", async () => {
+      const req = new NextRequest("http://localhost:3000/api/missions/export", {
+        method: "POST",
+        body: JSON.stringify({ scenario: { id: "1" }, report: { id: "2" } }),
+      });
+      const res = await postMissionExport(req);
+      expect(res.status).toBe(503);
+      expect(res.headers.get("Cache-Control")).toBe("no-store, private");
+      const data = await res.json();
+      expect(data.capability_status).toBe("UNAVAILABLE");
+    });
+
+    it("POST /api/missions/export forwards verified JSON and Markdown flight dossiers with security headers", async () => {
+      const fetcher = vi.spyOn(globalThis, "fetch");
+      try {
+        // Test JSON export forwarding
+        fetcher.mockResolvedValueOnce(
+          new Response(JSON.stringify({ format_version: "AURORA-M6-FLIGHT-PACKET-V1.0", integrity: { sha256_digest: "hash123" } }), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+              "Content-Disposition": 'attachment; filename="aurora_flight_package_TEST.json"',
+            },
+          })
+        );
+
+        const reqJson = new NextRequest("http://localhost:3000/api/missions/export", {
+          method: "POST",
+          body: JSON.stringify({ scenario: { id: "1" }, report: { id: "2" }, format: "json" }),
+        });
+        const resJson = await postMissionExport(reqJson);
+        expect(resJson.status).toBe(200);
+        expect(resJson.headers.get("Cache-Control")).toBe("no-store, private");
+        expect(resJson.headers.get("X-Aurora-Provenance-Verified")).toBe("true");
+        const jsonData = await resJson.json();
+        expect(jsonData.format_version).toBe("AURORA-M6-FLIGHT-PACKET-V1.0");
+
+        // Test Markdown export forwarding
+        fetcher.mockResolvedValueOnce(
+          new Response("# Mission Dossier\nSha-256: hash123", {
+            status: 200,
+            headers: {
+              "Content-Type": "text/markdown",
+              "Content-Disposition": 'attachment; filename="aurora_mission_dossier_TEST.md"',
+            },
+          })
+        );
+
+        const reqMd = new NextRequest("http://localhost:3000/api/missions/export", {
+          method: "POST",
+          body: JSON.stringify({ scenario: { id: "1" }, report: { id: "2" }, format: "markdown" }),
+        });
+        const resMd = await postMissionExport(reqMd);
+        expect(resMd.status).toBe(200);
+        expect(resMd.headers.get("Content-Type")).toContain("text/markdown");
+        expect(resMd.headers.get("Cache-Control")).toBe("no-store, private");
+        const mdText = await resMd.text();
+        expect(mdText).toContain("# Mission Dossier");
+      } finally {
+        fetcher.mockRestore();
+      }
+    });
+
+    it("POST /api/missions/export preserves fail-closed 403 on restricted redistribution datasets", async () => {
+      const fetcher = vi.spyOn(globalThis, "fetch");
+      try {
+        fetcher.mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              code: "redistribution_restricted",
+              message: "Public egress denied: Restricted research tier.",
+            }),
+            {
+              status: 403,
+              headers: { "Content-Type": "application/json" },
+            }
+          )
+        );
+
+        const reqRestricted = new NextRequest("http://localhost:3000/api/missions/export", {
+          method: "POST",
+          body: JSON.stringify({ scenario: { id: "1" }, report: { id: "2" } }),
+        });
+        const resRestricted = await postMissionExport(reqRestricted);
+        expect(resRestricted.status).toBe(403);
+        expect(resRestricted.headers.get("Cache-Control")).toBe("no-store, private");
+        const errorData = await resRestricted.json();
+        expect(errorData.code).toBe("redistribution_restricted");
+      } finally {
+        fetcher.mockRestore();
+      }
+    });
   });
   it.each([postMissionAnalyze, postMissionSimulate])("denies public scientific execution before reaching a healthy simulator", async (post) => {
     const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ status: "ONLINE" }));
