@@ -103,3 +103,17 @@ it("renders one backend evaluation across Inspector, Guided Mode and comparison"
   fireEvent.click(screen.getByRole("button", { name: "Tighten test constraints" }));
   expect(within(inspector).queryByText("SUITABLE", { selector: "strong" })).toBeNull();
 });
+
+
+it("keeps the benchmark and G6 assessment distinct when they share a candidate ID", async () => {
+  const candidate = fixture.cases["CANDIDATE_SHACKLETON_PEAK_A"];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(fixture.capabilities)));
+  render(<ExplorerProvider><G6CandidatePicker /><RightInspector /></ExplorerProvider>);
+  const inspector = screen.getByRole("complementary", { name: "Site Inspector Panel" });
+  const launch = await within(inspector).findByRole("button", { name: "Open G6 synthetic assessment" });
+  expect(within(inspector).getByText(/Reference benchmark ·/)).toBeTruthy();
+  fireEvent.click(launch);
+  expect(within(inspector).getByRole("button", { name: "Run G6 assessment" })).toBeTruthy();
+  expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe(candidate.request.candidate_id);
+  expect(within(inspector).queryByText(/Reference benchmark ·/)).toBeNull();
+});

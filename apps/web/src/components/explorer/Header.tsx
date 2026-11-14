@@ -20,6 +20,7 @@ export function Header({
     state,
     evaluatedCandidates,
     g6,
+    selectG6Candidate,
     setMode,
     selectRegion,
     selectCandidate,
@@ -65,7 +66,7 @@ export function Header({
     const fixtures = g6.fixtureIds
       .filter(id => id.toLowerCase().includes(q) || "g6 synthetic verification".includes(q))
       .map(id => ({
-        type: "candidate" as const,
+        type: "fixture" as const,
         id,
         title: id,
         subtitle: state.selectedCandidateId === id && g6.evaluation.status === "computed"
@@ -78,9 +79,11 @@ export function Header({
   const handleSelectSearchResult = (result: (typeof searchResults)[0]) => {
     if (result.type === "region") {
       selectRegion(result.id);
+    } else if (result.type === "fixture") {
+      selectG6Candidate(result.id);
+      onSelectFixture?.();
     } else {
       selectCandidate(result.id);
-      if (g6.fixtureIds.includes(result.id)) onSelectFixture?.();
     }
     setInternalQuery("");
     setSearchFocused(false);
@@ -109,7 +112,7 @@ export function Header({
         {searchFocused && searchResults.length > 0 && (
           <div id="site-search-results" className={styles.searchResults} aria-label="Matching sites">
             {searchResults.map((item) => (
-              <button key={item.id} type="button" onClick={() => handleSelectSearchResult(item)}>
+              <button key={`${item.type}:${item.id}`} type="button" onClick={() => handleSelectSearchResult(item)}>
                 <strong>{item.title}</strong><span>{item.subtitle}</span>
               </button>
             ))}

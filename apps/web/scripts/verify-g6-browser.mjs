@@ -12,6 +12,7 @@ page.on("pageerror", error => errors.push(error.message));
 const inspector = page.locator("#inspector-panel");
 const mission = page.locator("#mission-panel");
 const picker = scope => scope.getByRole("combobox", { name: "G6 synthetic verification candidate" });
+const shackleton = "CANDIDATE_SHACKLETON_PEAK_A";
 const alpha = "SYNTHETIC-G6-ALPHA";
 const steep = "SYNTHETIC-G6-STEEP";
 const noData = "SYNTHETIC-G6-NODATA";
@@ -37,6 +38,9 @@ async function run(scope, id, slope, outcome) {
 
 try {
   await page.goto(new URL("/explorer", origin).href);
+  await inspector.getByText(/Reference benchmark ·/).waitFor();
+  await inspector.getByRole("button", { name: "Open G6 synthetic assessment" }).click();
+  await run(inspector, shackleton, 10, "SUITABLE");
   await picker(mission).selectOption(alpha);
   await run(inspector, alpha, 10, "SUITABLE");
   await inspector.getByText("Terrain coverage: 100.0%", { exact: false }).waitFor();
@@ -84,7 +88,7 @@ try {
   assert(await inspector.evaluate(panel => panel.scrollWidth <= panel.clientWidth), "Mobile G6 Inspector overflowed");
   await run(inspector, alpha, 10, "SUITABLE");
   assert.deepEqual(errors, []);
-  process.stdout.write("G6 browser workflow passed: 5 real assessments, threshold change, all fixture outcomes, shared views, keyboard and mobile search.\n");
+  process.stdout.write("G6 browser workflow passed: 6 FastAPI assessments, threshold change, all fixture outcomes, shared views, keyboard and mobile search.\n");
 } finally {
   await browser.close();
 }

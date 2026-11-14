@@ -92,4 +92,10 @@ describe("G6 synthetic verification HTTP contract", () => {
     expect(() => decodeG6EvaluationResponse(coverage, noData.request)).toThrow(/coverage/);
   });
 
+  it("validates all advertised candidate assessments under the same synthetic evidence contract", () => {
+    for (const { request, response } of Object.values(fixture.cases)) {
+      expect(decodeG6EvaluationResponse(response, request).scientific_validity).toBe("SYNTHETIC_VERIFICATION_ONLY");
+    }
+  });
+
 });

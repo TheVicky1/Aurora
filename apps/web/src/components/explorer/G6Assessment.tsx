@@ -26,7 +26,7 @@ const requirements = {
 } as const;
 
 export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
-  const { g6, state, selectCandidate } = useExplorer();
+  const { g6, state, isG6Selected, selectCandidate, selectG6Candidate } = useExplorer();
   const ids = g6.fixtureIds;
   const selected = state.selectedCandidateId ?? "";
   return (
@@ -34,11 +34,12 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
       <label>
         <span>G6 synthetic verification candidate</span>
         <select
-          value={ids.includes(selected) ? selected : ""}
+          value={isG6Selected && ids.includes(selected) ? selected : ""}
           disabled={ids.length === 0}
           onChange={event => {
             const id = event.target.value;
-            selectCandidate(id || null);
+            if (id) selectG6Candidate(id);
+            else selectCandidate(null);
             if (id) onSelect?.();
           }}
         >

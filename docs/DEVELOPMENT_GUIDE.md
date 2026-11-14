@@ -124,7 +124,8 @@ mission feasibility. None of these scripts acquires scientific data or kernels.
 Start FastAPI and the web app with the same-origin simulator rewrite configured
 as above. Set `SIMULATOR_INTERNAL_ORIGIN` when building and starting a production
 web build that uses a nondefault simulator port. In Explorer, select an advertised G6 fixture through Mission controls,
-search, or Guided Mode's Landing Sites step. Review the applied requirements and
+search, or Guided Mode's Landing Sites step. An advertised ID that also belongs
+to a benchmark site can be opened explicitly from its benchmark Inspector. Review the applied requirements and
 run the assessment. The Inspector and Guided Mode show the same current result.
 The comparison dialog shows that assessment outside its benchmark ranking.
 Only the four applied slope, roughness, illumination, and darkness values and

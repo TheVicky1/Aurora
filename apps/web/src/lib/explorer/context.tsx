@@ -33,6 +33,7 @@ interface ExplorerContextValue {
   state: ExplorerState;
   g6: ReturnType<typeof useG6Assessment> & { fixtureIds: string[] };
   isG6Selected: boolean;
+  selectG6Candidate: (id: string) => void;
   activeRegion: LunarRegion;
   selectedCandidate: LandingCandidate | null;
   candidatesInRegion: LandingCandidate[];
@@ -324,8 +325,7 @@ export function ExplorerProvider({
   const isG6Selected = g6CandidateId !== null && g6CandidateId === selectedCandidateId;
   const g6 = useG6Assessment(isG6Selected ? selectedCandidateId : null, constraints);
 
-  const fixtureIds = useMemo(() => (g6.capabilities?.supported_candidate_ids ?? [])
-    .filter(id => !LANDING_CANDIDATES.some(candidate => candidate.id === id)), [g6.capabilities]);
+  const fixtureIds = useMemo(() => g6.capabilities?.supported_candidate_ids ?? [], [g6.capabilities]);
 
   const activeRegion = useMemo(() => {
     return (
@@ -338,9 +338,9 @@ export function ExplorerProvider({
   }, [constraints]);
 
   const selectedCandidate = useMemo(() => {
-    if (!selectedCandidateId) return null;
+    if (isG6Selected || !selectedCandidateId) return null;
     return allEvaluatedCandidates.find((c) => c.id === selectedCandidateId) ?? null;
-  }, [selectedCandidateId, allEvaluatedCandidates]);
+  }, [selectedCandidateId, allEvaluatedCandidates, isG6Selected]);
 
   const candidatesInRegion = useMemo(() => {
     return allEvaluatedCandidates.filter((c) => c.regionId === selectedRegionId);
@@ -394,19 +394,25 @@ export function ExplorerProvider({
 
   const selectCandidate = useCallback((candidateId: string | null) => {
     const match = LANDING_CANDIDATES.find(candidate => candidate.id === candidateId);
-    const fixture = candidateId !== null && !match && g6.capabilities?.supported_candidate_ids.includes(candidateId);
-    setG6CandidateId(fixture ? candidateId : null);
+    setG6CandidateId(null);
     setSelectedCandidateId(candidateId);
     if (candidateId) {
       setRightInspectorOpen(true);
       if (match) {
         setSelectedRegionId(match.regionId);
         setStatusMessage(`Selected Candidate: ${match.name}`);
-      } else if (fixture) {
-        setStatusMessage("G6 SYNTHETIC VERIFICATION");
+
       }
     }
-  }, [g6.capabilities]);
+  }, []);
+
+  const selectG6Candidate = useCallback((id: string) => {
+    if (!fixtureIds.includes(id)) return;
+    setSelectedCandidateId(id);
+    setG6CandidateId(id);
+    setRightInspectorOpen(true);
+    setStatusMessage("G6 SYNTHETIC VERIFICATION");
+  }, [fixtureIds]);
 
   const toggleCompareCandidate = useCallback((candidateId: string) => {
     setComparisonCandidateIds((prev) =>
@@ -457,6 +463,7 @@ export function ExplorerProvider({
     state,
     g6: { ...g6, fixtureIds },
     isG6Selected,
+    selectG6Candidate,
     activeRegion,
     selectedCandidate,
     candidatesInRegion,
