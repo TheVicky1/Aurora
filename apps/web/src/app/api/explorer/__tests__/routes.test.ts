@@ -9,6 +9,7 @@ import { GET as getMissionCapabilities } from "@/app/api/missions/capabilities/r
 import { GET as getMissionAnalyze, POST as postMissionAnalyze } from "@/app/api/missions/analyze/route";
 import { GET as getMissionSimulate, POST as postMissionSimulate } from "@/app/api/missions/simulate/route";
 import { POST as postMissionExport } from "@/app/api/missions/export/route";
+import { GET as getMissionTradeStudy, POST as postMissionTradeStudy } from "@/app/api/missions/trade-study/route";
 
 describe("Gate G8: Explorer API Endpoints", () => {
   it("GET /api/explorer/status derives runtime gate status and declares benchmark preset mode when live simulator unconfigured", async () => {
@@ -285,4 +286,112 @@ describe("Gate G8: Explorer API Endpoints", () => {
     }
   });
 
+
+  describe("Gate M7: Multi-Candidate Pareto Trade Study Endpoints", () => {
+    it("GET /api/missions/trade-study returns available stakeholder postures with security headers", async () => {
+      const res = await getMissionTradeStudy();
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).toBe("no-store, private");
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(res.headers.get("X-Aurora-Provenance-Verified")).toBe("true");
+      const data = await res.json();
+      expect(data.postures.length).toBeGreaterThanOrEqual(4);
+      expect(data.postures.map((p: { id: string }) => p.id)).toContain("BALANCED_BASELINE");
+      expect(data.postures.map((p: { id: string }) => p.id)).toContain("SAFETY_CONSERVATIVE");
+    });
+
+    it("POST /api/missions/trade-study returns benchmark trade study with Pareto ranking when simulator offline", async () => {
+      const req = new NextRequest("http://localhost:3000/api/missions/trade-study", {
+        method: "POST",
+        body: JSON.stringify({
+          posture: "BALANCED_BASELINE",
+          baseline_candidate_id: "CANDIDATE_SHACKLETON_PEAK_A",
+        }),
+      });
+      const res = await postMissionTradeStudy(req);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).toBe("no-store, private");
+      expect(res.headers.get("X-Aurora-Provenance-Verified")).toBe("true");
+      const data = await res.json();
+      expect(data.active_posture).toBe("BALANCED_BASELINE");
+      expect(data.candidates.length).toBeGreaterThanOrEqual(4);
+      expect(data.pareto_frontier_candidate_ids.length).toBeGreaterThanOrEqual(1);
+      expect(data.recommended_candidate_id).toBeDefined();
+    });
+
+    it("POST /api/missions/trade-study forwards to live simulator when available and returns JSON", async () => {
+      const fetcher = vi.spyOn(globalThis, "fetch");
+      try {
+        fetcher.mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              trade_study_id: "TS-LIVE-M7-001",
+              active_posture: "SAFETY_CONSERVATIVE",
+              baseline_candidate_id: "CANDIDATE_MALAPERT_PLATEAU_C",
+              recommended_candidate_id: "CANDIDATE_MALAPERT_PLATEAU_C",
+              candidates: [],
+              pareto_frontier_candidate_ids: ["CANDIDATE_MALAPERT_PLATEAU_C"],
+              provenance_digest: "sha256-mock-digest",
+            }),
+            {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }
+          )
+        );
+
+        const req = new NextRequest("http://localhost:3000/api/missions/trade-study", {
+          method: "POST",
+          body: JSON.stringify({
+            posture: "SAFETY_CONSERVATIVE",
+            baseline_candidate_id: "CANDIDATE_MALAPERT_PLATEAU_C",
+          }),
+        });
+        const res = await postMissionTradeStudy(req);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("X-Aurora-Provenance-Verified")).toBe("true");
+        const data = await res.json();
+        expect(data.trade_study_id).toBe("TS-LIVE-M7-001");
+        expect(data.recommended_candidate_id).toBe("CANDIDATE_MALAPERT_PLATEAU_C");
+      } finally {
+        fetcher.mockRestore();
+      }
+    });
+
+    it("POST /api/missions/trade-study exports verified Markdown report when format=markdown", async () => {
+      const fetcher = vi.spyOn(globalThis, "fetch");
+      try {
+        fetcher.mockResolvedValueOnce(
+          new Response("# Project Aurora: Lunar Landing Site Trade Study Report\nDigest: sha256-test", {
+            status: 200,
+            headers: { "Content-Type": "text/markdown" },
+          })
+        );
+
+        const req = new NextRequest("http://localhost:3000/api/missions/trade-study", {
+          method: "POST",
+          body: JSON.stringify({
+            posture: "SCIENCE_MAXIMIZED",
+            format: "markdown",
+          }),
+        });
+        const res = await postMissionTradeStudy(req);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("Content-Type")).toContain("text/markdown");
+        const text = await res.text();
+        expect(text).toContain("# Project Aurora: Lunar Landing Site Trade Study Report");
+      } finally {
+        fetcher.mockRestore();
+      }
+    });
+
+    it("POST /api/missions/trade-study returns 400 for invalid JSON", async () => {
+      const req = new NextRequest("http://localhost:3000/api/missions/trade-study", {
+        method: "POST",
+        body: "invalid-json{",
+      });
+      const res = await postMissionTradeStudy(req);
+      expect(res.status).toBe(400);
+    });
+  });
 });
