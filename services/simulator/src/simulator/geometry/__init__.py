@@ -3,6 +3,8 @@
 from simulator.geometry.contracts import (
     AberrationCorrection,
     CoordinateTransformError,
+    EarthGeometryResult,
+    EarthPositionResult,
     EphemerisCoverage,
     EphemerisCoverageError,
     GeometricSolarRegime,
@@ -22,6 +24,7 @@ from simulator.geometry.contracts import (
     SolarTimeSeriesResult,
     SolarTimeSeriesSample,
     SpiceExecutionError,
+    SubearthPointResult,
     SubsolarPointResult,
     SunPositionResult,
     SunTerrainVectorResult,
@@ -42,6 +45,8 @@ from simulator.geometry.time.converter import TimeConverter
 __all__ = [
     "AberrationCorrection",
     "CoordinateTransformError",
+    "EarthGeometryResult",
+    "EarthPositionResult",
     "EphemerisCoverage",
     "EphemerisCoverageError",
     "FRAME_IAU_MOON",
@@ -70,6 +75,7 @@ __all__ = [
     "SolarTimeSeriesResult",
     "SolarTimeSeriesSample",
     "SpiceExecutionError",
+    "SubearthPointResult",
     "SubsolarPointResult",
     "SunPositionResult",
     "SunTerrainVectorResult",

@@ -6,15 +6,20 @@ from collections.abc import Sequence
 
 from simulator.geometry.contracts import (
     AberrationCorrection,
+    EarthGeometryResult,
+    EarthPositionResult,
     EphemerisCoverage,
     KernelManifest,
     SolarEventResult,
     SolarGeometryResult,
     SolarTimeSeriesResult,
+    SubearthPointResult,
     SubsolarPointResult,
     SunPositionResult,
     SunTerrainVectorResult,
 )
+from simulator.geometry.earth import LocalEarthGeometryService
+from simulator.geometry.ephemeris.earth import EarthEphemerisService
 from simulator.geometry.ephemeris.orientation import LunarOrientationResult, LunarOrientationService
 from simulator.geometry.ephemeris.sun import SolarEphemerisService
 from simulator.geometry.frames.registry import FRAME_J2000, FRAME_MOON_ME
@@ -49,6 +54,8 @@ class LunarGeometryService:
         self._orientation_svc = LunarOrientationService(self._manager)
         self._sun_svc = SolarEphemerisService(self._manager)
         self._solar_geom_svc = LocalSolarGeometryService(self._manager)
+        self._earth_svc = EarthEphemerisService(self._manager)
+        self._earth_geom_svc = LocalEarthGeometryService(self._manager)
         self._time_series_svc = SolarTimeSeriesService(self._manager)
         self._events_svc = SolarEventDetector(self._manager)
 
@@ -161,6 +168,62 @@ class LunarGeometryService:
     ) -> list[SolarGeometryResult]:
         """Compute solar geometry for multiple lunar locations at the same epoch."""
         return self._solar_geom_svc.calculate_batch_solar_geometry(
+            coordinates, utc_time, abcorr=abcorr
+        )
+
+    # --- Earth Position & Sub-Earth Libration ---
+
+    def get_earth_position(
+        self,
+        utc_or_et: str | float,
+        *,
+        frame: str = FRAME_MOON_ME,
+        abcorr: AberrationCorrection = "NONE",
+    ) -> EarthPositionResult:
+        """Compute Earth position vector and distance relative to the Moon."""
+        et = self._resolve_et(utc_or_et)
+        return self._earth_svc.get_earth_position(et, frame=frame, abcorr=abcorr)
+
+    def get_subearth_point(
+        self,
+        utc_or_et: str | float,
+        *,
+        frame: str = FRAME_MOON_ME,
+        abcorr: AberrationCorrection = "NONE",
+    ) -> SubearthPointResult:
+        """Compute the lunar sub-Earth point (optical and physical libration coordinates)."""
+        et = self._resolve_et(utc_or_et)
+        return self._earth_svc.get_subearth_point(et, frame=frame, abcorr=abcorr)
+
+    # --- Local Earth Geometry (Direct-to-Earth Communication) ---
+
+    def get_earth_geometry(
+        self,
+        latitude_deg: float,
+        longitude_deg: float,
+        utc_time: str,
+        *,
+        elevation_datum_m: float = 0.0,
+        abcorr: AberrationCorrection = "NONE",
+    ) -> EarthGeometryResult:
+        """Calculate local Earth elevation, azimuth, and zenith at a single lunar location."""
+        return self._earth_geom_svc.calculate_earth_geometry(
+            latitude_deg,
+            longitude_deg,
+            utc_time,
+            elevation_datum_m=elevation_datum_m,
+            abcorr=abcorr,
+        )
+
+    def get_batch_earth_geometry(
+        self,
+        coordinates: Sequence[tuple[float, float, float]],  # (lat, lon, elev)
+        utc_time: str,
+        *,
+        abcorr: AberrationCorrection = "NONE",
+    ) -> list[EarthGeometryResult]:
+        """Compute Earth geometry for multiple lunar locations at the same epoch."""
+        return self._earth_geom_svc.calculate_batch_earth_geometry(
             coordinates, utc_time, abcorr=abcorr
         )
 

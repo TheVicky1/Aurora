@@ -1,0 +1,1684 @@
+{
+  "metadata": {
+    "source": "NASA JPL Solar System Dynamics (SSD) Horizons API",
+    "source_url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+    "generated_at_utc": "2026-11-14T11:45:11Z",
+    "generator_script": "services/simulator/scripts/fetch_jpl_horizons_benchmarks.py",
+    "ephemeris_kernel_baseline": "DE421 / moon_080317.tf / pck00010.tpc",
+    "horizons_center_body": "Moon (301)",
+    "horizons_frame": "MEAN_ME (high precision)",
+    "horizons_quantities": "4 (Apparent Azimuth and Elevation, topocentric)",
+    "angular_tolerance_deg": 0.05,
+    "sub_arcsecond_threshold_deg": 0.001
+  },
+  "benchmarks": [
+    {
+      "site_key": "shackleton_ridge",
+      "site_name": "Shackleton Ridge (Candidate Peak A)",
+      "target": "SUN",
+      "interval_id": "2027_baseline_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2027-01-01T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 133.335656767,
+            "elevation_deg": 0.699613715
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 133.33565256947892,
+            "elevation_deg": 0.6996218651035415,
+            "distance_km": 147010254.41792914
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 133.3414028390922,
+            "elevation_deg": 0.699462925781289
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.197521064952525e-06,
+            "delta_azimuth_arcsec": -0.01511107583382909,
+            "delta_elevation_deg": 8.150103541493259e-06,
+            "delta_elevation_arcsec": 0.02934037274937573,
+            "total_angular_separation_deg": 9.167373886567493e-06,
+            "total_angular_separation_arcsec": 0.03300254599164297
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 130.294814381,
+            "elevation_deg": 0.713657005
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 130.29481019127806,
+            "elevation_deg": 0.7136646449340691,
+            "distance_km": 146990562.51720956
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 130.30055094058184,
+            "elevation_deg": 0.7135046443857436
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.189721948932856e-06,
+            "delta_azimuth_arcsec": -0.015082999016158283,
+            "delta_elevation_deg": 7.639934069159082e-06,
+            "delta_elevation_arcsec": 0.027503762648972696,
+            "total_angular_separation_deg": 8.713187670228776e-06,
+            "total_angular_separation_arcsec": 0.031367475612823596
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 127.253565543,
+            "elevation_deg": 0.728605525
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 127.25356136284735,
+            "elevation_deg": 0.7286126401169011,
+            "distance_km": 146971222.49456573
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 127.2592928029265,
+            "elevation_deg": 0.7284517078663698
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.180152643584734e-06,
+            "delta_azimuth_arcsec": -0.015048549516905041,
+            "delta_elevation_deg": 7.115116901101892e-06,
+            "delta_elevation_arcsec": 0.025614420843966812,
+            "total_angular_separation_deg": 8.252014245387766e-06,
+            "total_angular_separation_arcsec": 0.029707251283395956
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 124.211918609,
+            "elevation_deg": 0.744399405
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 124.21191443832058,
+            "elevation_deg": 0.7444059829699893,
+            "distance_km": 146952279.5634947
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 124.21763679781982,
+            "elevation_deg": 0.7442442490641851
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.170679403614486e-06,
+            "delta_azimuth_arcsec": -0.015014445853012148,
+            "delta_elevation_deg": 6.577969989263188e-06,
+            "delta_elevation_arcsec": 0.023680691961347478,
+            "total_angular_separation_deg": 7.788537723351994e-06,
+            "total_angular_separation_arcsec": 0.02803873580406718
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-02T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 121.169882571,
+            "elevation_deg": 0.760976307
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 121.16987841213215,
+            "elevation_deg": 0.7609823358201593,
+            "distance_km": 146933777.30364382
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 121.17559193622229,
+            "elevation_deg": 0.7608199305428632
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.1588678527659795e-06,
+            "delta_azimuth_arcsec": -0.014971924269957526,
+            "delta_elevation_deg": 6.0288201593206026e-06,
+            "delta_elevation_arcsec": 0.02170375257355417,
+            "total_angular_separation_deg": 7.323919952743228e-06,
+            "total_angular_separation_arcsec": 0.02636611182987562
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "shackleton_ridge",
+      "site_name": "Shackleton Ridge (Candidate Peak A)",
+      "target": "SUN",
+      "interval_id": "2026_artemis_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2026-11-14T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 356.831679267,
+            "elevation_deg": 2.013905583
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 356.83167639811694,
+            "elevation_deg": 2.013896256531573,
+            "distance_km": 147784106.32313412
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 356.83731946131365,
+            "elevation_deg": 2.013922724579095
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.868883086648566e-06,
+            "delta_azimuth_arcsec": -0.010327979111934837,
+            "delta_elevation_deg": -9.326468427328649e-06,
+            "delta_elevation_arcsec": -0.03357528633838314,
+            "total_angular_separation_deg": 9.757219846693147e-06,
+            "total_angular_separation_arcsec": 0.03512599144809533
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 353.783862988,
+            "elevation_deg": 2.011949501
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 353.783860146786,
+            "elevation_deg": 2.011940358546967,
+            "distance_km": 147790813.01467785
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 353.7895109624025,
+            "elevation_deg": 2.0119692529074413
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.841213984083879e-06,
+            "delta_azimuth_arcsec": -0.010228370342701965,
+            "delta_elevation_deg": -9.142453033295084e-06,
+            "delta_elevation_arcsec": -0.0329128309198623,
+            "total_angular_separation_deg": 9.573243675984641e-06,
+            "total_angular_separation_arcsec": 0.03446367723354471
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 350.736392355,
+            "elevation_deg": 2.008637678
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 350.7363895406392,
+            "elevation_deg": 2.008628750170894,
+            "distance_km": 147798092.66853824
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 350.7420483599213,
+            "elevation_deg": 2.0086600194532367
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.81436081195352e-06,
+            "delta_azimuth_arcsec": -0.010131698923032673,
+            "delta_elevation_deg": -8.927829105775942e-06,
+            "delta_elevation_arcsec": -0.03214018478079339,
+            "total_angular_separation_deg": 9.360396825078772e-06,
+            "total_angular_separation_arcsec": 0.03369742857028358
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 347.689281088,
+            "elevation_deg": 2.003983502
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 347.68927829955567,
+            "elevation_deg": 2.00397481737288,
+            "distance_km": 147805909.71357137
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 347.69494536010296,
+            "elevation_deg": 2.004008401926166
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.7884443056791497e-06,
+            "delta_azimuth_arcsec": -0.010038399500444939,
+            "delta_elevation_deg": -8.68462712011464e-06,
+            "delta_elevation_arcsec": -0.03126465763241271,
+            "total_angular_separation_deg": 9.120781865944092e-06,
+            "total_angular_separation_arcsec": 0.03283481471739873
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-15T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 344.64254228,
+            "elevation_deg": 1.998003986
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 344.6425395160011,
+            "elevation_deg": 1.9979955733863994,
+            "distance_km": 147814227.58741933
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 344.64821504164286,
+            "elevation_deg": 1.9980314053903723
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.763998907084897e-06,
+            "delta_azimuth_arcsec": -0.009950396065505629,
+            "delta_elevation_deg": -8.41261360062795e-06,
+            "delta_elevation_arcsec": -0.030285408962260618,
+            "total_angular_separation_deg": 8.854516991765862e-06,
+            "total_angular_separation_arcsec": 0.0318762611703571
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "shackleton_ridge",
+      "site_name": "Shackleton Ridge (Candidate Peak A)",
+      "target": "EARTH",
+      "interval_id": "2027_baseline_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2027-01-01T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 237.441927284,
+            "elevation_deg": -6.494735449
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 237.4419213913894,
+            "elevation_deg": -6.494703248033139,
+            "distance_km": 391537.58975053317
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 237.4421131136599,
+            "elevation_deg": -6.494736726870391
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.892610602131754e-06,
+            "delta_azimuth_arcsec": -0.021213398167674313,
+            "delta_elevation_deg": 3.220096686096241e-05,
+            "delta_elevation_arcsec": 0.11592348069946468,
+            "total_angular_separation_deg": 3.272889963900283e-05,
+            "total_angular_separation_arcsec": 0.11782403870041018
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 237.308563223,
+            "elevation_deg": -6.654307422
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 237.30855733934715,
+            "elevation_deg": -6.654275786474384,
+            "distance_km": 392761.0580616297
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 237.30874862452242,
+            "elevation_deg": -6.654307696809769
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.883652846705445e-06,
+            "delta_azimuth_arcsec": -0.021181150248139602,
+            "delta_elevation_deg": 3.1635525616025006e-05,
+            "delta_elevation_arcsec": 0.11388789221769002,
+            "total_angular_separation_deg": 3.217077889136354e-05,
+            "total_angular_separation_arcsec": 0.11581480400890876
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 237.158492575,
+            "elevation_deg": -6.794660468
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 237.1584867053655,
+            "elevation_deg": -6.79462944561432,
+            "distance_km": 393935.37713517144
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 237.15867757730928,
+            "elevation_deg": -6.7946597211936295
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.869634492228215e-06,
+            "delta_azimuth_arcsec": -0.021130684172021574,
+            "delta_elevation_deg": 3.102238567986859e-05,
+            "delta_elevation_arcsec": 0.11168058844752693,
+            "total_angular_separation_deg": 3.1565151174753265e-05,
+            "total_angular_separation_arcsec": 0.11363454422911175
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 236.992599698,
+            "elevation_deg": -6.915711038
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 236.99259384574543,
+            "elevation_deg": -6.915680674070923,
+            "distance_km": 395058.7404020983
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 236.992784327192,
+            "elevation_deg": -6.915709254076599
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.852254560068104e-06,
+            "delta_azimuth_arcsec": -0.021068116416245175,
+            "delta_elevation_deg": 3.0363929077736884e-05,
+            "delta_elevation_arcsec": 0.10931014467985278,
+            "total_angular_separation_deg": 3.0914729830246154e-05,
+            "total_angular_separation_arcsec": 0.11129302738888615
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-02T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 236.811749762,
+            "elevation_deg": -7.01741767
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 236.81174393048758,
+            "elevation_deg": -7.017388006173253,
+            "distance_km": 396129.7133399445
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 236.81193404305907,
+            "elevation_deg": -7.01741483502563
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.831512424947505e-06,
+            "delta_azimuth_arcsec": -0.020993444729811017,
+            "delta_elevation_deg": 2.9663826746961774e-05,
+            "delta_elevation_arcsec": 0.10678977628906239,
+            "total_angular_separation_deg": 3.0223196070117538e-05,
+            "total_angular_separation_arcsec": 0.10880350585242314
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "shackleton_ridge",
+      "site_name": "Shackleton Ridge (Candidate Peak A)",
+      "target": "EARTH",
+      "interval_id": "2026_artemis_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2026-11-14T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 229.015176986,
+            "elevation_deg": -4.948626322
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 229.0151726812225,
+            "elevation_deg": -4.948639123542858,
+            "distance_km": 405552.5145603801
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 229.01535733626545,
+            "elevation_deg": -4.94860309772404
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.304777490915512e-06,
+            "delta_azimuth_arcsec": -0.015497198967295844,
+            "delta_elevation_deg": -1.2801542857765469e-05,
+            "delta_elevation_arcsec": -0.04608555428795569,
+            "total_angular_separation_deg": 1.3500841263010344e-05,
+            "total_angular_separation_arcsec": 0.048603028546837235
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 228.666410579,
+            "elevation_deg": -4.692819772
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 228.66640632852096,
+            "elevation_deg": -4.692833262541377,
+            "distance_km": 405448.7384819828
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 228.66659079998118,
+            "elevation_deg": -4.692795816867834
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.250479037182231e-06,
+            "delta_azimuth_arcsec": -0.015301724533856031,
+            "delta_elevation_deg": -1.349054137733674e-05,
+            "delta_elevation_arcsec": -0.048565948958412264,
+            "total_angular_separation_deg": 1.4140026545132801e-05,
+            "total_angular_separation_arcsec": 0.05090409556247809
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 228.316088152,
+            "elevation_deg": -4.425966263
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 228.3160839551024,
+            "elevation_deg": -4.425980396460375,
+            "distance_km": 405275.378572747
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 228.31626828090205,
+            "elevation_deg": -4.425941612105779
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.19689757791275e-06,
+            "delta_azimuth_arcsec": -0.015108831280485902,
+            "delta_elevation_deg": -1.4133460374488038e-05,
+            "delta_elevation_arcsec": -0.05088045734815694,
+            "total_angular_separation_deg": 1.4739869548040413e-05,
+            "total_angular_separation_arcsec": 0.053063530372945485
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 227.965354445,
+            "elevation_deg": -4.148680288
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 227.96535030187033,
+            "elevation_deg": -4.148695016806963,
+            "distance_km": 405030.7246780009
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 227.9655345225057,
+            "elevation_deg": -4.148654976898068
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.1431296722294064e-06,
+            "delta_azimuth_arcsec": -0.014915266820025863,
+            "delta_elevation_deg": -1.4728806962516217e-05,
+            "delta_elevation_arcsec": -0.05302370506505838,
+            "total_angular_separation_deg": 1.5297497750597344e-05,
+            "total_angular_separation_arcsec": 0.05507099190215044
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-15T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 227.615411891,
+            "elevation_deg": -3.861585379
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 227.61540779987936,
+            "elevation_deg": -3.861600655268665,
+            "distance_km": 404713.32118047925
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 227.61559195880855,
+            "elevation_deg": -3.861559444834239
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.091120644034163e-06,
+            "delta_azimuth_arcsec": -0.014728034318522987,
+            "delta_elevation_deg": -1.5276268664710102e-05,
+            "delta_elevation_arcsec": -0.05499456719295637,
+            "total_angular_separation_deg": 1.5812202250394604e-05,
+            "total_angular_separation_arcsec": 0.05692392810142057
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "malapert_plateau",
+      "site_name": "Malapert Plateau (Candidate C)",
+      "target": "SUN",
+      "interval_id": "2027_baseline_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2027-01-01T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 260.135338613,
+            "elevation_deg": 0.328581025
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 260.1353338248481,
+            "elevation_deg": 0.3285888378843492,
+            "distance_km": 147010254.41792914
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 260.1410795752191,
+            "elevation_deg": 0.3288597029292682
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.788151898083015e-06,
+            "delta_azimuth_arcsec": -0.017237346833098854,
+            "delta_elevation_deg": 7.81288434920091e-06,
+            "delta_elevation_arcsec": 0.028126383657123277,
+            "total_angular_separation_deg": 9.163340354592263e-06,
+            "total_angular_separation_arcsec": 0.03298802527653215
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 257.102099728,
+            "elevation_deg": 0.116161421
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 257.10209499282774,
+            "elevation_deg": 0.11616872880367761,
+            "distance_km": 146990562.51720956
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 257.10783134934553,
+            "elevation_deg": 0.11643524794141799
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.735172240089014e-06,
+            "delta_azimuth_arcsec": -0.01704662006432045,
+            "delta_elevation_deg": 7.3078036776086375e-06,
+            "delta_elevation_arcsec": 0.026308093239391095,
+            "total_angular_separation_deg": 8.707798721392223e-06,
+            "total_angular_separation_arcsec": 0.031348075397012
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 254.068304026,
+            "elevation_deg": -0.093705448
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 254.0682993475518,
+            "elevation_deg": -0.09369865923282171,
+            "distance_km": 146971222.49456573
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 254.07402664015854,
+            "elevation_deg": -0.09343752797571074
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.678448192407814e-06,
+            "delta_azimuth_arcsec": -0.01684241349266813,
+            "delta_elevation_deg": 6.788767178286803e-06,
+            "delta_elevation_arcsec": 0.02443956184183249,
+            "total_angular_separation_deg": 8.244706104241394e-06,
+            "total_angular_separation_arcsec": 0.02968094197526902
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 251.033883207,
+            "elevation_deg": -0.300447395
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 251.03387858660957,
+            "elevation_deg": -0.30044113806325284,
+            "distance_km": 146952279.5634947
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 251.03959715574626,
+            "elevation_deg": -0.300186419655801
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.620390427589882e-06,
+            "delta_azimuth_arcsec": -0.016633405539323576,
+            "delta_elevation_deg": 6.256936747162101e-06,
+            "delta_elevation_arcsec": 0.022524972289783562,
+            "total_angular_separation_deg": 7.777961053646333e-06,
+            "total_angular_separation_arcsec": 0.028000659793126798
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-02T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 247.998773829,
+            "elevation_deg": -0.503500448
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 247.99876926960832,
+            "elevation_deg": -0.5034947323791236,
+            "distance_km": 146933777.30364382
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 248.00447946385094,
+            "elevation_deg": -0.5032474322811836
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.559391669545221e-06,
+            "delta_azimuth_arcsec": -0.016413810010362795,
+            "delta_elevation_deg": 5.715620876478589e-06,
+            "delta_elevation_arcsec": 0.02057623515532292,
+            "total_angular_separation_deg": 7.311276844486199e-06,
+            "total_angular_separation_arcsec": 0.026320596640150316
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "malapert_plateau",
+      "site_name": "Malapert Plateau (Candidate C)",
+      "target": "SUN",
+      "interval_id": "2026_artemis_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2026-11-14T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 123.709387811,
+            "elevation_deg": -0.667631371
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 123.70938444639773,
+            "elevation_deg": -0.6676405146670003,
+            "distance_km": 147784106.32313412
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 123.71501626184573,
+            "elevation_deg": -0.6679445943301077
+          },
+          "residuals": {
+            "delta_azimuth_deg": -3.3646022643551987e-06,
+            "delta_azimuth_arcsec": -0.012112568151678715,
+            "delta_elevation_deg": -9.143667000222067e-06,
+            "delta_elevation_arcsec": -0.03291720120079944,
+            "total_angular_separation_deg": 9.742979913796988e-06,
+            "total_angular_separation_arcsec": 0.035074727689669155
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 120.66863633,
+            "elevation_deg": -0.487375294
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 120.66863297957318,
+            "elevation_deg": -0.4873842467482507,
+            "distance_km": 147790813.01467785
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 120.6742717575198,
+            "elevation_deg": -0.4876999152390857
+          },
+          "residuals": {
+            "delta_azimuth_deg": -3.350426823089947e-06,
+            "delta_azimuth_arcsec": -0.01206153656312381,
+            "delta_elevation_deg": -8.952748250690146e-06,
+            "delta_elevation_arcsec": -0.032229893702484524,
+            "total_angular_separation_deg": 9.559092473717875e-06,
+            "total_angular_separation_arcsec": 0.034412732905384345
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 117.628648778,
+            "elevation_deg": -0.301445012
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 117.62864544489523,
+            "elevation_deg": -0.30145374465365904,
+            "distance_km": 147798092.66853824
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 117.6342915229639,
+            "elevation_deg": -0.30178013239437085
+          },
+          "residuals": {
+            "delta_azimuth_deg": -3.3331047575302364e-06,
+            "delta_azimuth_arcsec": -0.011999177127108851,
+            "delta_elevation_deg": -8.73265365902709e-06,
+            "delta_elevation_arcsec": -0.03143755317249752,
+            "total_angular_separation_deg": 9.347112909300579e-06,
+            "total_angular_separation_arcsec": 0.033649606473482085
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 114.589383546,
+            "elevation_deg": -0.110363486
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 114.58938023297534,
+            "elevation_deg": -0.11037197056610544,
+            "distance_km": 147805909.71357137
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 114.59503394738299,
+            "elevation_deg": -0.11070817815470771
+          },
+          "residuals": {
+            "delta_azimuth_deg": -3.3130246492873994e-06,
+            "delta_azimuth_arcsec": -0.011926888737434638,
+            "delta_elevation_deg": -8.484566105443347e-06,
+            "delta_elevation_arcsec": -0.03054443797959605,
+            "total_angular_separation_deg": 9.108455061098787e-06,
+            "total_angular_separation_arcsec": 0.03279043821995563
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-15T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 111.550792068,
+            "elevation_deg": 0.085332204
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 111.55078877889343,
+            "elevation_deg": 0.08532399503487845,
+            "distance_km": 147814227.58741933
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 111.55645046340395,
+            "elevation_deg": 0.08497889465028277
+          },
+          "residuals": {
+            "delta_azimuth_deg": -3.2891065870899183e-06,
+            "delta_azimuth_arcsec": -0.011840783713523706,
+            "delta_elevation_deg": -8.208965121547784e-06,
+            "delta_elevation_arcsec": -0.029552274437572024,
+            "total_angular_separation_deg": 8.843376420359533e-06,
+            "total_angular_separation_arcsec": 0.031836155113294316
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "malapert_plateau",
+      "site_name": "Malapert Plateau (Candidate C)",
+      "target": "EARTH",
+      "interval_id": "2027_baseline_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2027-01-01T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 4.230834783,
+            "elevation_deg": -2.252522591
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 4.23082888413815,
+            "elevation_deg": -2.2524901669555755,
+            "distance_km": 391537.58975053317
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 4.231019466205369,
+            "elevation_deg": -2.2525260749786575
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.898861843434133e-06,
+            "delta_azimuth_arcsec": -0.02123590263636288,
+            "delta_elevation_deg": 3.242404442449498e-05,
+            "delta_elevation_arcsec": 0.11672655992818193,
+            "total_angular_separation_deg": 3.295544681102898e-05,
+            "total_angular_separation_arcsec": 0.11863960851970431
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 4.096297723,
+            "elevation_deg": -2.4105573
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 4.096291831777282,
+            "elevation_deg": -2.4105254405635166,
+            "distance_km": 392761.0580616297
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 4.096481954479613,
+            "elevation_deg": -2.4105597437785993
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.891222713216848e-06,
+            "delta_azimuth_arcsec": -0.021208401767580654,
+            "delta_elevation_deg": 3.185943648320588e-05,
+            "delta_elevation_arcsec": 0.11469397133954118,
+            "total_angular_separation_deg": 3.239859258502375e-05,
+            "total_angular_separation_arcsec": 0.11663493330608551
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 3.945429488,
+            "elevation_deg": -2.549198948
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 3.9454236086187615,
+            "elevation_deg": -2.549167702364427,
+            "distance_km": 393935.37713517144
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 3.9456133005277243,
+            "elevation_deg": -2.54920032980133
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.879381234308312e-06,
+            "delta_azimuth_arcsec": -0.021165772443509923,
+            "delta_elevation_deg": 3.124563557310722e-05,
+            "delta_elevation_arcsec": 0.112484288063186,
+            "total_angular_separation_deg": 3.179289990751525e-05,
+            "total_angular_separation_arcsec": 0.1144544396670549
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 3.779108185,
+            "elevation_deg": -2.668383676
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 3.7791023220848228,
+            "elevation_deg": -2.6683530901867756,
+            "distance_km": 395058.7404020983
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 3.7792916105048144,
+            "elevation_deg": -2.668383976541873
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.862915173793226e-06,
+            "delta_azimuth_arcsec": -0.021106494625655614,
+            "delta_elevation_deg": 3.058581322434861e-05,
+            "delta_elevation_arcsec": 0.110108927607655,
+            "total_angular_separation_deg": 3.114147144113925e-05,
+            "total_angular_separation_arcsec": 0.11210929718810131
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-02T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 3.598189326,
+            "elevation_deg": -2.76808972
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 3.598183482239322,
+            "elevation_deg": -2.768059836318195,
+            "distance_km": 396129.7133399445
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 3.5983723932270486,
+            "elevation_deg": -2.768088921756646
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.843760675361409e-06,
+            "delta_azimuth_arcsec": -0.021037538431301073,
+            "delta_elevation_deg": 2.98836818046766e-05,
+            "delta_elevation_arcsec": 0.10758125449683575,
+            "total_angular_separation_deg": 3.0448387993422886e-05,
+            "total_angular_separation_arcsec": 0.10961419677632239
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "malapert_plateau",
+      "site_name": "Malapert Plateau (Candidate C)",
+      "target": "EARTH",
+      "interval_id": "2026_artemis_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2026-11-14T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 355.850847483,
+            "elevation_deg": -0.651584865
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 355.8508430735204,
+            "elevation_deg": -0.651597741864801,
+            "distance_km": 405552.5145603801
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 355.8510271276927,
+            "elevation_deg": -0.6515618146100403
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.409479572586861e-06,
+            "delta_azimuth_arcsec": -0.0158741264613127,
+            "delta_elevation_deg": -1.2876864801003585e-05,
+            "delta_elevation_arcsec": -0.046356713283612905,
+            "total_angular_separation_deg": 1.361082814153816e-05,
+            "total_angular_separation_arcsec": 0.04899898130953738
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 355.503381309,
+            "elevation_deg": -0.39543517
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 355.5033769495543,
+            "elevation_deg": -0.39544873535700714,
+            "distance_km": 405448.7384819828
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 355.50356087522084,
+            "elevation_deg": -0.3954113077958295
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.359445711088483e-06,
+            "delta_azimuth_arcsec": -0.01569400455991854,
+            "delta_elevation_deg": -1.3565357007139234e-05,
+            "delta_elevation_arcsec": -0.04883528522570124,
+            "total_angular_separation_deg": 1.4248605981106677e-05,
+            "total_angular_separation_arcsec": 0.05129498153198404
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 355.154130371,
+            "elevation_deg": -0.128393431
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 355.1541260601485,
+            "elevation_deg": -0.12840763600775965,
+            "distance_km": 405275.378572747
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 355.1543098969687,
+            "elevation_deg": -0.12836878997137235
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.310851522859593e-06,
+            "delta_azimuth_arcsec": -0.015519065482294536,
+            "delta_elevation_deg": -1.4205007759643395e-05,
+            "delta_elevation_arcsec": -0.051138027934716224,
+            "total_angular_separation_deg": 1.484471599545105e-05,
+            "total_angular_separation_arcsec": 0.053440977583623775
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 354.804220215,
+            "elevation_deg": 0.148923851
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 354.8042159535146,
+            "elevation_deg": 0.1489090542280634,
+            "distance_km": 405030.7246780009
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 354.80439974367806,
+            "elevation_deg": 0.14894923476022026
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.261485401002574e-06,
+            "delta_azimuth_arcsec": -0.015341347443609266,
+            "delta_elevation_deg": -1.4796771936609332e-05,
+            "delta_elevation_arcsec": -0.053268378971793595,
+            "total_angular_separation_deg": 1.5398201027339754e-05,
+            "total_angular_separation_arcsec": 0.055433523698423116
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-15T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 354.454836696,
+            "elevation_deg": 0.435893266
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 354.45483248228527,
+            "elevation_deg": 0.435877926385885,
+            "distance_km": 404713.32118047925
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 354.45501627091136,
+            "elevation_deg": 0.4359193553358962
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.2137147033827205e-06,
+            "delta_azimuth_arcsec": -0.015169372932177794,
+            "delta_elevation_deg": -1.533961411498419e-05,
+            "delta_elevation_arcsec": -0.055222610813943085,
+            "total_angular_separation_deg": 1.59078007646486e-05,
+            "total_angular_separation_arcsec": 0.057268082752734956
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "connecting_ridge_site01",
+      "site_name": "Connecting Ridge (Site 01 Control Point)",
+      "target": "SUN",
+      "interval_id": "2027_baseline_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2027-01-01T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 40.603152282,
+            "elevation_deg": 1.423923124
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 40.60314807361862,
+            "elevation_deg": 1.4239312757343374,
+            "distance_km": 147010254.41792914
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 40.608899640195474,
+            "elevation_deg": 1.4237704944952736
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.208381369608105e-06,
+            "delta_azimuth_arcsec": -0.015150172930589179,
+            "delta_elevation_deg": 8.151734337324967e-06,
+            "delta_elevation_arcsec": 0.029346243614369882,
+            "total_angular_separation_deg": 9.173347818786175e-06,
+            "total_angular_separation_arcsec": 0.03302405214763023
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 37.561591827,
+            "elevation_deg": 1.437918002
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 37.56158762179381,
+            "elevation_deg": 1.4379256409194028,
+            "distance_km": 146990562.51720956
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 37.56732979054469,
+            "elevation_deg": 1.4377676546998333
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.205206181495669e-06,
+            "delta_azimuth_arcsec": -0.015138742253384407,
+            "delta_elevation_deg": 7.638919402808142e-06,
+            "delta_elevation_arcsec": 0.02750010985010931,
+            "total_angular_separation_deg": 8.719272518795728e-06,
+            "total_angular_separation_arcsec": 0.031389381067664625
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 34.519607194,
+            "elevation_deg": 1.4507777
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 34.51960299354705,
+            "elevation_deg": 1.450784811325814,
+            "distance_km": 146971222.49456573
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 34.525335970088754,
+            "elevation_deg": 1.4506297320264525
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.200452963232237e-06,
+            "delta_azimuth_arcsec": -0.015121630667636055,
+            "delta_elevation_deg": 7.111325813990987e-06,
+            "delta_elevation_arcsec": 0.025600772930367555,
+            "total_angular_separation_deg": 8.258538012466209e-06,
+            "total_angular_separation_arcsec": 0.029730736844878352
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 31.477209191,
+            "elevation_deg": 1.462447414
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 31.47720499701062,
+            "elevation_deg": 1.4624539849965428,
+            "distance_km": 146952279.5634947
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 31.482929003806543,
+            "elevation_deg": 1.4623019146926852
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.193989383338703e-06,
+            "delta_azimuth_arcsec": -0.015098361780019331,
+            "delta_elevation_deg": 6.570996542887286e-06,
+            "delta_elevation_arcsec": 0.02365558755439423,
+            "total_angular_separation_deg": 7.794619002287106e-06,
+            "total_angular_separation_arcsec": 0.028060628408233583
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-02T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 28.434409514,
+            "elevation_deg": 1.472875638
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 28.434405327336666,
+            "elevation_deg": 1.4728816570859444,
+            "distance_km": 146933777.30364382
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 28.44012060270407,
+            "elevation_deg": 1.472732687887033
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.186663318250794e-06,
+            "delta_azimuth_arcsec": -0.015071987945702858,
+            "delta_elevation_deg": 6.019085944330982e-06,
+            "delta_elevation_arcsec": 0.021668709399591535,
+            "total_angular_separation_deg": 7.331163948916429e-06,
+            "total_angular_separation_arcsec": 0.026392190216099145
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "connecting_ridge_site01",
+      "site_name": "Connecting Ridge (Site 01 Control Point)",
+      "target": "SUN",
+      "interval_id": "2026_artemis_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2026-11-14T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 264.083126545,
+            "elevation_deg": 1.501005228
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 264.0831237688241,
+            "elevation_deg": 1.5009958755560144,
+            "distance_km": 147784106.32313412
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 264.08876481984595,
+            "elevation_deg": 1.5010727400068755
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.7761759042732592e-06,
+            "delta_azimuth_arcsec": -0.009994233255383733,
+            "delta_elevation_deg": -9.352443985477521e-06,
+            "delta_elevation_arcsec": -0.033668798347719076,
+            "total_angular_separation_deg": 9.755514998265437e-06,
+            "total_angular_separation_arcsec": 0.03511985399375557
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 261.036297839,
+            "elevation_deg": 1.472569069
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 261.0362950850335,
+            "elevation_deg": 1.4725599033307206,
+            "distance_km": 147790813.01467785
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 261.0419438364503,
+            "elevation_deg": 1.472636503179283
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.753966498403315e-06,
+            "delta_azimuth_arcsec": -0.009914279394251935,
+            "delta_elevation_deg": -9.165669279331823e-06,
+            "delta_elevation_arcsec": -0.03299640940559456,
+            "total_angular_separation_deg": 9.57020459973506e-06,
+            "total_angular_separation_arcsec": 0.03445273655904622
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 257.989845774,
+            "elevation_deg": 1.444305467
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 257.9898430408753,
+            "elevation_deg": 1.444296517205514,
+            "distance_km": 147798092.66853824
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 257.99549975349646,
+            "elevation_deg": 1.4443726608088205
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.7331246883477434e-06,
+            "delta_azimuth_arcsec": -0.009839248878051876,
+            "delta_elevation_deg": -8.94979448595734e-06,
+            "delta_elevation_arcsec": -0.03221926014944643,
+            "total_angular_separation_deg": 9.357566254576264e-06,
+            "total_angular_separation_arcsec": 0.03368723851647455
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 254.943779176,
+            "elevation_deg": 1.416297878
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 254.94377646240724,
+            "elevation_deg": 1.4162891730106715,
+            "distance_km": 147805909.71357137
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 254.94944138336524,
+            "elevation_deg": 1.4163646676677668
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.7135927496146905e-06,
+            "delta_azimuth_arcsec": -0.009768933898612886,
+            "delta_elevation_deg": -8.704989328478518e-06,
+            "delta_elevation_arcsec": -0.031337961582522667,
+            "total_angular_separation_deg": 9.117890455017807e-06,
+            "total_angular_separation_arcsec": 0.03282440563806411
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-15T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 251.898106251,
+            "elevation_deg": 1.388628796
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 251.89810355553863,
+            "elevation_deg": 1.3886203650837419,
+            "distance_km": 147814227.58741933
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 251.9037769180906,
+            "elevation_deg": 1.3886950175227724
+          },
+          "residuals": {
+            "delta_azimuth_deg": -2.695461375878949e-06,
+            "delta_azimuth_arcsec": -0.009703660953164217,
+            "delta_elevation_deg": -8.430916258239662e-06,
+            "delta_elevation_arcsec": -0.030351298529662785,
+            "total_angular_separation_deg": 8.851078698306512e-06,
+            "total_angular_separation_arcsec": 0.03186388331390344
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "connecting_ridge_site01",
+      "site_name": "Connecting Ridge (Site 01 Control Point)",
+      "target": "EARTH",
+      "interval_id": "2027_baseline_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2027-01-01T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 144.631525914,
+            "elevation_deg": -6.688725591
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 144.63152011868414,
+            "elevation_deg": -6.6886933040729195,
+            "distance_km": 391537.58975053317
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 144.6317117894221,
+            "elevation_deg": -6.688729133573152
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.7953158716372855e-06,
+            "delta_azimuth_arcsec": -0.020863137137894228,
+            "delta_elevation_deg": 3.2286927080349415e-05,
+            "delta_elevation_arcsec": 0.11623293748925789,
+            "total_angular_separation_deg": 3.279597088455094e-05,
+            "total_angular_separation_arcsec": 0.11806549518438338
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 144.496140697,
+            "elevation_deg": -6.846657564
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 144.496134909689,
+            "elevation_deg": -6.846625843199099,
+            "distance_km": 392761.0580616297
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 144.4963261582306,
+            "elevation_deg": -6.8466601000386245
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.7873109824413405e-06,
+            "delta_azimuth_arcsec": -0.020834319536788826,
+            "delta_elevation_deg": 3.172080090063645e-05,
+            "delta_elevation_arcsec": 0.11419488324229121,
+            "total_angular_separation_deg": 3.223703132441497e-05,
+            "total_angular_separation_arcsec": 0.11605331276789389
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 144.3442786,
+            "elevation_deg": -6.985167587
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 144.34427282392718,
+            "elevation_deg": -6.985136480253872,
+            "distance_km": 393935.37713517144
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 144.34446367402182,
+            "elevation_deg": -6.9851690986490205
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.776072811158883e-06,
+            "delta_azimuth_arcsec": -0.02079386212017198,
+            "delta_elevation_deg": 3.1106746128273244e-05,
+            "delta_elevation_arcsec": 0.11198428606178368,
+            "total_angular_separation_deg": 3.163066940457643e-05,
+            "total_angular_separation_arcsec": 0.11387040985647515
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-01T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 144.176826013,
+            "elevation_deg": -7.104182489
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 144.17682025300408,
+            "elevation_deg": -7.104152040802999,
+            "distance_km": 395058.7404020983
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 144.1770107272426,
+            "elevation_deg": -7.104182960376322
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.759995929111028e-06,
+            "delta_azimuth_arcsec": -0.0207359853447997,
+            "delta_elevation_deg": 3.0448197001042843e-05,
+            "delta_elevation_arcsec": 0.10961350920375423,
+            "total_angular_separation_deg": 3.098003865673344e-05,
+            "total_angular_separation_arcsec": 0.11152813916424038
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2027-01-02T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 143.994649718,
+            "elevation_deg": -7.203670943
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 143.99464397779144,
+            "elevation_deg": -7.203641195105483,
+            "distance_km": 396129.7133399445
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 143.99483409762598,
+            "elevation_deg": -7.203670360686679
+          },
+          "residuals": {
+            "delta_azimuth_deg": -5.740208564475324e-06,
+            "delta_azimuth_arcsec": -0.020664750832111167,
+            "delta_elevation_deg": 2.9747894516596318e-05,
+            "delta_elevation_arcsec": 0.10709242025974675,
+            "total_angular_separation_deg": 3.0288101707770487e-05,
+            "total_angular_separation_arcsec": 0.10903716614797375
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    },
+    {
+      "site_key": "connecting_ridge_site01",
+      "site_name": "Connecting Ridge (Site 01 Control Point)",
+      "target": "EARTH",
+      "interval_id": "2026_artemis_window",
+      "sample_count": 5,
+      "comparisons": [
+        {
+          "epoch_utc": "2026-11-14T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 136.222602971,
+            "elevation_deg": -5.038383017
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 136.2225987482787,
+            "elevation_deg": -5.038395783111855,
+            "distance_km": 405552.5145603801
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 136.22278362664326,
+            "elevation_deg": -5.038362057572591
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.222721287305831e-06,
+            "delta_azimuth_arcsec": -0.01520179663430099,
+            "delta_elevation_deg": -1.2766111854745077e-05,
+            "delta_elevation_arcsec": -0.04595800267708228,
+            "total_angular_separation_deg": 1.3441259444374811e-05,
+            "total_angular_separation_arcsec": 0.04838853399974932
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T06:00:00Z",
+          "horizons": {
+            "azimuth_deg": 135.87705552,
+            "elevation_deg": -4.778221841
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 135.8770513511364,
+            "elevation_deg": -4.778235298340282,
+            "distance_km": 405448.7384819828
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 135.87723605234015,
+            "elevation_deg": -4.778200151497112
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.168863597442396e-06,
+            "delta_azimuth_arcsec": -0.015007908950792626,
+            "delta_elevation_deg": -1.3457340282130303e-05,
+            "delta_elevation_arcsec": -0.04844642501566909,
+            "total_angular_separation_deg": 1.4083992329847244e-05,
+            "total_angular_separation_arcsec": 0.05070237238745008
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T12:00:00Z",
+          "horizons": {
+            "azimuth_deg": 135.530096577,
+            "elevation_deg": -4.506991882
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 135.5300924632206,
+            "elevation_deg": -4.507005983048366,
+            "distance_km": 405275.378572747
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 135.530277024733,
+            "elevation_deg": -4.506969496493643
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.113779397130202e-06,
+            "delta_azimuth_arcsec": -0.014809605829668726,
+            "delta_elevation_deg": -1.4101048365411373e-05,
+            "delta_elevation_arcsec": -0.05076377411548094,
+            "total_angular_separation_deg": 1.4685307160600465e-05,
+            "total_angular_separation_arcsec": 0.05286710577816167
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-14T18:00:00Z",
+          "horizons": {
+            "azimuth_deg": 135.182862961,
+            "elevation_deg": -4.22532208
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 135.1828589008871,
+            "elevation_deg": -4.2253367787974785,
+            "distance_km": 405030.7246780009
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 135.18304336275398,
+            "elevation_deg": -4.225299036109252
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.060112900106105e-06,
+            "delta_azimuth_arcsec": -0.01461640644038198,
+            "delta_elevation_deg": -1.4698797478729375e-05,
+            "delta_elevation_arcsec": -0.05291567092342575,
+            "total_angular_separation_deg": 1.524630041752473e-05,
+            "total_angular_separation_arcsec": 0.05488668150308903
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        },
+        {
+          "epoch_utc": "2026-11-15T00:00:00Z",
+          "horizons": {
+            "azimuth_deg": 134.836549001,
+            "elevation_deg": -3.933851187
+          },
+          "aurora_g4_apparent_lts": {
+            "azimuth_deg": 134.8365449944965,
+            "elevation_deg": -3.9338664338272267,
+            "distance_km": 404713.32118047925
+          },
+          "aurora_g4_geometric_none": {
+            "azimuth_deg": 134.8367293997273,
+            "elevation_deg": -3.933827520523965
+          },
+          "residuals": {
+            "delta_azimuth_deg": -4.006503502296255e-06,
+            "delta_azimuth_arcsec": -0.014423412608266517,
+            "delta_elevation_deg": -1.524682722653381e-05,
+            "delta_elevation_arcsec": -0.054888578015521716,
+            "total_angular_separation_deg": 1.576205126187097e-05,
+            "total_angular_separation_arcsec": 0.056743384542735496
+          },
+          "passes_tolerance_0_05_deg": true,
+          "passes_sub_arcsecond_threshold": true
+        }
+      ]
+    }
+  ]
+}
