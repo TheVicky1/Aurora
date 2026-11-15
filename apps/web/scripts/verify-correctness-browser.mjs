@@ -72,20 +72,26 @@ try {
   const alpha = "CANDIDATE_SHACKLETON_PEAK_A";
   const alphaMarker = markers.filter({ hasText: "Shackleton Ridge Peak Alpha" });
   const assessments = new Map();
+  const responses = new Map();
   const payloads = [];
-  page.on("response", response => {
+  const recordAssessment = response => {
     if (!response.url().endsWith("/api/v1/assessments/g6/candidates/evaluate") || !response.ok()) return;
     const request = response.request().postDataJSON();
     payloads.push(request);
-    assessments.set(request.candidate_id, response.json().then(body => body.assessment));
-  });
+    responses.set(request.candidate_id, response);
+  };
+  page.on("response", recordAssessment);
   async function verifyBatch(limit) {
     await page.waitForFunction(() => document.querySelectorAll("[data-g6-score]").length === 4);
     assert.equal(payloads.length, 4);
     assert.equal(new Set(payloads.map(request => request.candidate_id)).size, 4);
     assert(payloads.every(request => request.requirements.max_slope_deg === limit));
     for (const marker of await markers.all()) {
-      const row = await assessments.get(await marker.getAttribute("data-map-site"));
+      const id = await marker.getAttribute("data-map-site");
+      const response = responses.get(id);
+      assert(response, `Missing assessment response for ${id}`);
+      const { assessment: row } = await response.json();
+      assessments.set(id, row);
       assert.equal(await marker.getAttribute("data-g6-score"), String(row.suitability_score ?? "withheld"));
       await marker.click();
       await inspector().getByText(`Suitability score: ${row.suitability_score === null ? "Withheld" : `${row.suitability_score} / 100`}`, { exact: true }).first().waitFor();
@@ -96,7 +102,7 @@ try {
   await button("Evaluate map sites").click();
   await verifyBatch(10);
   const original = await scores();
-  const originalAlpha = await assessments.get(alpha);
+  const originalAlpha = assessments.get(alpha);
   await button("Set requirements").click();
   const limit = mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true });
   await limit.fill("20");
@@ -105,7 +111,7 @@ try {
   payloads.length = 0;
   await button("Apply requirements").click();
   await verifyBatch(20);
-  const updatedAlpha = await assessments.get(alpha);
+  const updatedAlpha = assessments.get(alpha);
   check("same-site backend score changes under a looser slope requirement", updatedAlpha.suitability_score > originalAlpha.suitability_score);
   check("changing the slope limit does not alter measured coverage", updatedAlpha.spatial_coverage_fraction === originalAlpha.spatial_coverage_fraction);
   await alphaMarker.click();
@@ -121,7 +127,8 @@ try {
   payloads.length = 0;
   await button("Apply requirements").click();
   await verifyBatch(3);
-  const strictAlpha = await assessments.get(alpha);
+  page.off("response", recordAssessment);
+  const strictAlpha = assessments.get(alpha);
   check("failing the mandatory slope requirement withholds the same site's score",
     strictAlpha.suitability_score === null && strictAlpha.outcome === "UNSUITABLE");
   console.log("Shackleton live backend", {
