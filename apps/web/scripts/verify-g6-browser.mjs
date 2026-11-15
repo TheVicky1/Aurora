@@ -57,12 +57,16 @@ try {
   const source = page.getByRole("note", { name: "Terrain source and view" });
   for (const [view, label] of [
     ["Globe", "NASA LROC color imagery · visual reference"],
-    ["Terrain Cutout", "ILLUSTRATIVE PROCEDURAL 3D TERRAIN VISUALIZER"],
+    ["Terrain Cutout", "Site terrain evidence"],
     ["2D Projection", "Illustrative 2D projection"]
   ]) {
     await page.getByRole("button", { name: view, exact: true }).click();
     await source.getByText(label, { exact: true }).waitFor();
     await source.getByText(/Synthetic terrain evidence/).waitFor();
+    if (view === "Terrain Cutout") {
+      await page.getByRole("img", { name: "Synthetic terrain elevation cutout" }).waitFor();
+      await page.getByText(/Illustrative slope surface/).waitFor();
+    }
   }
   await source.getByRole("button", { name: "Open Terrain Inspector" }).click();
   const terrain = inspector.getByRole("region", { name: "Candidate terrain evidence" });
@@ -144,7 +148,7 @@ try {
   await page.keyboard.press("Escape");
 
   await inspector.getByRole("button", { name: "Traverse", exact: true }).click();
-  await inspector.getByText(/Route unavailable: no explicit candidate association/).waitFor();
+  await inspector.getByText("No synthetic traverse is available for this fixture.", { exact: true }).waitFor();
   await inspector.getByRole("button", { name: "Deselect site" }).click();
   await inspector.getByText("Select a candidate to check route availability.", { exact: true }).waitFor();
 

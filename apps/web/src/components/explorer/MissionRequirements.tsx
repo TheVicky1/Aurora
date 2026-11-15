@@ -6,6 +6,24 @@ import { MISSION_TYPE_PRESETS } from "@/lib/explorer/data";
 import { formatMissionDraft, missionFieldKeys, missionFields } from "@/lib/explorer/mission-requirements";
 import styles from "./workspace.module.css";
 
+export function AppliedBenchmarkRequirements() {
+  const { state, requirements } = useExplorer();
+  const applied = formatMissionDraft(state.constraints);
+  const fields = ["maxSlopeDeg", "maxRoughnessM", "minIlluminationFraction", "maxContinuousDarknessHours"] as const;
+  return (
+    <details>
+      <summary>Applied benchmark requirements · slope ≤ {applied.maxSlopeDeg}°</summary>
+      <dl>
+        {fields.map(key => (
+          <div key={key}><dt>{missionFields[key].label}</dt><dd>{applied[key]} {missionFields[key].unit}</dd></div>
+        ))}
+      </dl>
+      <p>Coverage thresholds are used by the G6 assessment. Benchmark coverage is unverified.</p>
+      {requirements.dirty && <p>Apply your edits to update benchmark scores.</p>}
+    </details>
+  );
+}
+
 export function MissionTemplate() {
   const { state, requirements } = useExplorer();
   const template = MISSION_TYPE_PRESETS.find(item => item.id === state.missionType);
@@ -28,7 +46,7 @@ export function MissionTemplate() {
           ))}
         </dl>
       </details>
-      <p>Choosing a category preserves applied requirements. Applying its recommendations replaces current edits and preserves applied coverage thresholds.</p>
+      <p>Choosing a category leaves the applied requirements in effect. Apply its recommendations below to update scores. Existing coverage thresholds are preserved.</p>
       <button type="button" onClick={requirements.applyTemplate}>Apply selected category’s recommended constraints</button>
     </section>
   );
@@ -47,7 +65,7 @@ export function MissionRequirements({ onReview }: { onReview?: (trigger: HTMLBut
 
   return (
     <form ref={form} className={styles.requirements} onSubmit={apply} aria-label="G6 mission requirements">
-      <p>These requirements are used when you run a G6 synthetic assessment.</p>
+      <p>Applying changes updates benchmark scores and sets the inputs for your next G6 run.</p>
       {missionFieldKeys.map(key => {
         const field = missionFields[key];
         const id = `${prefix}-${key}`;

@@ -1,5 +1,6 @@
 "use client";
 
+import { AppliedBenchmarkRequirements } from "./MissionRequirements";
 import { G6Comparison } from "./G6Comparison";
 import { G6Assessment } from "./G6Assessment";
 import { M7TradeStudy } from "./M7TradeStudy";
@@ -135,6 +136,7 @@ export function CandidateComparisonModal({
           })}
         </div>
 
+        <AppliedBenchmarkRequirements />
         {/* Comparison Table */}
         <div className="flex-1 overflow-auto p-6">
           {comparisonCandidates.length === 0 ? (

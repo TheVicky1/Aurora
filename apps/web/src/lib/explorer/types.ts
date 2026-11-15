@@ -104,8 +104,8 @@ export interface CriterionBreakdown {
   criterionId: string;
   name: string;
   weight: number;
-  rawScore: number;
-  weightedContribution: number;
+  rawScore: number; // Percent on the 0–100 scale.
+  weightedContribution: number; // Points on the 0–100 composite scale.
   rationale: string;
 }
 

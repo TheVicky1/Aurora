@@ -128,5 +128,18 @@ export function decodeG6EvaluationResponse(
       assessment.is_evaluable !== eligible || (assessment.suitability_score !== null) !== eligible) {
     throw new G6DomainValidationError(["G6 outcome contradicts mandatory evidence"]);
   }
+  const scores = assessment.criterion_scores;
+  if (assessment.suitability_score === null) {
+    if (scores.length !== 0) throw new G6DomainValidationError(["Withheld score has criterion contributions"]);
+  } else {
+    const totalWeight = scores.reduce((sum, criterion) => sum + criterion.weight, 0);
+    const totalPoints = scores.reduce((sum, criterion) => sum + criterion.weighted_contribution, 0);
+    if (new Set(scores.map(criterion => criterion.criterion_id)).size !== scores.length ||
+        Math.abs(totalWeight - 1) > 0.000001 || Math.abs(totalPoints - assessment.suitability_score) > 0.005001 ||
+        scores.some(criterion => Math.abs(criterion.weighted_contribution -
+          criterion.normalized_score * criterion.weight * 100) > 0.010001)) {
+      throw new G6DomainValidationError(["G6 score contradicts its criterion contributions"]);
+    }
+  }
   return { ...structuredClone(payload), assessment };
 }

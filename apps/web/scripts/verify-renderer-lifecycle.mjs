@@ -34,7 +34,7 @@ await context.addInitScript(() => {
         if (!resource || record.resources.has(resource.uuid)) return;
         record.resources.add(resource.uuid); resource.addEventListener("dispose", () => record.disposed.add(resource.uuid));
       }
-      scene.traverse(node => { watch(node.geometry); for (const material of [].concat(node.material || [])) { watch(material); watch(material.map); } });
+      scene.traverse(node => { watch(node.geometry); for (const material of [].concat(node.material || [])) { watch(material); watch(material.map); watch(material.displacementMap); } });
       return render(scene, camera);
     };
   });
@@ -52,6 +52,7 @@ try {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height }); await page.goto(`${origin}/explorer`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.auroraAudit.renderers.some(record => record.renders > 1));
+    await page.getByText("LOLA visual relief", { exact: true }).waitFor();
     const canvas = await page.locator("canvas").elementHandle();
     for (let index = 0; index < 24; index++) await page.getByRole("button", { name: ["Globe", "Terrain Cutout", "2D Projection"][index % 3], exact: true }).click();
     check(`${width} one active renderer through rapid transitions`, await page.evaluate(() => window.auroraAudit.renderers.filter(record => !record.disposed).length === 1));

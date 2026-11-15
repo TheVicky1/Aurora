@@ -67,7 +67,7 @@ it("renders serialized M4/M5 benchmarks and clears them when candidate attributi
   await screen.findByText(/No benchmark for this candidate/);
   expect(screen.queryByText("Approach Corridor Topography")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Inspect Route" }));
-  expect(screen.getByText(/Route unavailable: no explicit candidate association/)).toBeTruthy();
+  expect(screen.getByText(/Loading traverse preview/)).toBeTruthy();
 });
 
 

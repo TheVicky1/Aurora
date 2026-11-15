@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { VisibilityAvailability } from "./VisibilityAvailability";
 import { MobilityAvailability } from "./MobilityAvailability";
 import { TerrainEvidence } from "./TerrainEvidence";
+import { AppliedBenchmarkRequirements } from "./MissionRequirements";
 import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
 import { useExplorer } from "@/lib/explorer/context";
@@ -348,6 +349,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
             </details>
 
             <p className={styles.provenanceNote}>Reference benchmark. These metrics describe a preset under your current requirements.</p>
+            <AppliedBenchmarkRequirements />
             {g6.fixtureIds.includes(selectedCandidate.id) && (
               <button type="button" className="mt-2" onClick={() => selectG6Candidate(selectedCandidate.id)}>
                 Open G6 synthetic assessment
@@ -1210,12 +1212,12 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                         <div className="flex justify-between items-center text-xs">
                           <span className="font-semibold text-slate-200">{c.name}</span>
                           <span className="font-mono text-cyan-300">
-                            +{(c.weightedContribution * 100).toFixed(1)} pts
+                            +{c.weightedContribution.toFixed(1)} pts
                           </span>
                         </div>
                         <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
                           <span>Weight: {(c.weight * 100).toFixed(0)}%</span>
-                          <span>Raw Score: {(c.rawScore * 100).toFixed(0)}%</span>
+                          <span>Raw Score: {c.rawScore.toFixed(0)}%</span>
                         </div>
                         <div className="text-[10px] text-slate-500 font-sans mt-0.5">
                           {c.rationale}

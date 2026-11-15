@@ -92,6 +92,12 @@ describe("G6 synthetic verification HTTP contract", () => {
     expect(() => decodeG6EvaluationResponse(coverage, noData.request)).toThrow(/coverage/);
   });
 
+  it("rejects an eligible score that does not reconcile with its points", () => {
+    const payload = structuredClone(alpha.response);
+    payload.assessment.suitability_score = 42;
+    expect(() => decodeG6EvaluationResponse(payload, alpha.request)).toThrow(/criterion contributions/);
+  });
+
   it("validates all advertised candidate assessments under the same synthetic evidence contract", () => {
     for (const { request, response } of Object.values(fixture.cases)) {
       expect(decodeG6EvaluationResponse(response, request).scientific_validity).toBe("SYNTHETIC_VERIFICATION_ONLY");

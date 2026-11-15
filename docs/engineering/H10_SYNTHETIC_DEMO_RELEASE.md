@@ -15,6 +15,7 @@ Reverify the merged artifact before promoting it.
 | /api/v1/assessments/g6/capabilities | GET, validated synthetic capability |
 | /api/v1/assessments/g6/candidates/evaluate | POST, validated synthetic result |
 | /api/v1/simulations | POST, validated Planner input and typed unavailable |
+| /api/explorer/preview/{candidateId} | GET, fixed candidate-bound synthetic elevation, Sun/PSR evidence, and a G7 traverse on server-owned waypoints. No caller-supplied grids or routes. |
 | /api/explorer/mobility | GET, benchmark catalog. POST returns 503 without reading the request or calling FastAPI |
 | Local Explorer and M4/M5 benchmark adapters | GET, attributed presets. Existing M4/M5 execution gates apply |
 | Other /api/v1 families | Unlisted paths return 404. Private FastAPI and its documentation require private network access |
