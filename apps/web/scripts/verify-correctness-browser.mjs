@@ -40,6 +40,7 @@ try {
   check("initial one canvas", await page.locator("canvas").count() === 1);
   await page.getByText("NASA LROC color imagery · visual reference", { exact: true }).waitFor();
   await page.getByText("LOLA visual relief", { exact: true }).waitFor();
+  await page.locator("#aurora-hero-loader").waitFor({ state: "hidden" });
   const globe = page.locator("canvas");
   const initialGlobe = await globe.screenshot();
   let previousGlobe = initialGlobe;
