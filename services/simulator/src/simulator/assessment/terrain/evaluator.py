@@ -35,6 +35,8 @@ class FootprintTerrainEvaluator:
         footprint: LandingFootprint,
         slope_threshold_deg: float = 10.0,
         vertical_uncertainty_m: float | None = None,
+        *,
+        footprint_cell_mask: np.ndarray | None = None,
     ) -> FootprintTerrainStatistics:
         """Calculate footprint-wide terrain slope, roughness, and coverage metrics."""
         if elevation_grid.ndim != 2:
@@ -54,7 +56,16 @@ class FootprintTerrainEvaluator:
         dy_m = (cy - y_indices) * resolution_m
         dx_m = (x_indices - cx) * resolution_m
 
-        if footprint.shape == FootprintShape.CIRCULAR:
+        exact_coverage = footprint_cell_mask is not None
+        if footprint_cell_mask is not None:
+            if (
+                footprint_cell_mask.shape != elevation_grid.shape
+                or footprint_cell_mask.dtype != np.dtype(bool)
+                or not footprint_cell_mask.any()
+            ):
+                raise ValueError("Footprint mask must select cells in the supplied grid.")
+            footprint_mask = footprint_cell_mask
+        elif footprint.shape == FootprintShape.CIRCULAR:
             assert footprint.radius_m is not None
             dist_m = np.sqrt(dx_m**2 + dy_m**2)
             footprint_mask = dist_m <= footprint.radius_m
@@ -79,49 +90,28 @@ class FootprintTerrainEvaluator:
             in_raster_cells = 1
 
         # Denominator must account for the full footprint, including unobserved areas outside raster
-        total_cells = max(in_raster_cells, nominal_cell_count)
+        total_cells = (
+            in_raster_cells if exact_coverage else max(in_raster_cells, nominal_cell_count)
+        )
 
-        # 2. Extract valid terrain cells (filter out NaN and NoData <= -9999.0)
-        elev_fp = elevation_grid[footprint_mask]
-        valid_mask = ~np.isnan(elev_fp) & (elev_fp > -9999.0)
-        valid_cells = int(np.sum(valid_mask))
+        # Missing source pixels are NaN in a georeferenced window. Legacy grids
+        # may also use the original sentinel convention.
+        valid_elevation = np.isfinite(elevation_grid)
+        if not exact_coverage:
+            valid_elevation &= elevation_grid > -9999.0
+        clean_grid = np.where(valid_elevation, elevation_grid, np.nan)
+        gy, gx = np.gradient(clean_grid, resolution_m, resolution_m)
+        slope_grid = np.degrees(np.arctan(np.hypot(gx, gy)))
+
+        valid_mask = valid_elevation[footprint_mask]
+        slope_fp = slope_grid[footprint_mask]
+        if exact_coverage:
+            # Require both elevation and full slope support for each counted cell.
+            valid_mask &= np.isfinite(slope_fp)
+        valid_cells = int(valid_mask.sum())
         missing_cells = total_cells - valid_cells
         coverage_fraction = valid_cells / total_cells
-
-        if valid_cells == 0:
-            # Entire footprint is unknown/missing data
-            return FootprintTerrainStatistics(
-                mean_slope_deg=0.0,
-                max_slope_deg=0.0,
-                p95_slope_deg=0.0,
-                p50_slope_deg=0.0,
-                fraction_below_slope_threshold=0.0,
-                mean_roughness_m=0.0,
-                max_roughness_m=0.0,
-                total_footprint_cells=total_cells,
-                valid_terrain_cells=0,
-                missing_terrain_cells=total_cells,
-                terrain_coverage_fraction=0.0,
-                vertical_uncertainty_m=vertical_uncertainty_m,
-            )
-
-        # 3. Compute central-difference slope field across entire grid
-        # Note: elevation_grid must be in a metric planar projection (e.g. IAU Lunar South Pole
-        # Stereographic) with coordinates dx, dy in meters to ensure geometrically accurate slopes.
-        clean_grid = np.where(
-            (~np.isnan(elevation_grid)) & (elevation_grid > -9999.0),
-            elevation_grid,
-            np.nan,
-        )
-        gy, gx = np.gradient(clean_grid, resolution_m, resolution_m)
-        slope_rad = np.arctan(np.sqrt(gx**2 + gy**2))
-        slope_deg_grid = np.degrees(slope_rad)
-
-        # Extract slopes within footprint for valid elevation cells
-        slope_fp = slope_deg_grid[footprint_mask]
-        valid_slopes = slope_fp[valid_mask]
-        # Remove any NaN gradient artifacts caused by boundary or missing cells
-        clean_slopes = valid_slopes[~np.isnan(valid_slopes)]
+        clean_slopes = slope_fp[valid_mask & np.isfinite(slope_fp)]
 
         if len(clean_slopes) == 0:
             # Gradient could not be computed (e.g. isolated cell surrounded by NaNs).
@@ -150,24 +140,29 @@ class FootprintTerrainEvaluator:
         # 4. Compute terrain roughness:
         # - True Residual RMS Roughness: sqrt(mean((Z - Z_median)^2))
         # - Mean Absolute Deviation (MAD) Roughness: mean(|Z - Z_median|)
-        valid_elev = elev_fp[valid_mask]
+        valid_elev = elevation_grid[footprint_mask][valid_mask]
         elev_residuals = valid_elev - np.median(valid_elev)
         rms_roughness = float(np.sqrt(np.mean(elev_residuals**2)))
         mad_roughness = float(np.mean(np.abs(elev_residuals)))
         max_roughness = float(np.max(np.abs(elev_residuals)))
 
+        def reported(value: float, decimals: int = 3) -> float:
+            return value if exact_coverage else round(value, decimals)
+
         return FootprintTerrainStatistics(
-            mean_slope_deg=round(mean_slope, 3),
-            max_slope_deg=round(max_slope, 3),
-            p95_slope_deg=round(p95_slope, 3),
-            p50_slope_deg=round(p50_slope, 3),
-            fraction_below_slope_threshold=round(fraction_below, 4),
-            mean_roughness_m=round(rms_roughness, 3),
-            mad_roughness_m=round(mad_roughness, 3),
-            max_roughness_m=round(max_roughness, 3),
+            mean_slope_deg=reported(mean_slope),
+            max_slope_deg=reported(max_slope),
+            p95_slope_deg=reported(p95_slope),
+            p50_slope_deg=reported(p50_slope),
+            fraction_below_slope_threshold=reported(fraction_below, 4),
+            mean_roughness_m=reported(rms_roughness),
+            mad_roughness_m=reported(mad_roughness),
+            max_roughness_m=reported(max_roughness),
             total_footprint_cells=total_cells,
             valid_terrain_cells=valid_cells,
             missing_terrain_cells=missing_cells,
-            terrain_coverage_fraction=round(coverage_fraction, 4),
+            terrain_coverage_fraction=coverage_fraction
+            if exact_coverage
+            else round(coverage_fraction, 4),
             vertical_uncertainty_m=vertical_uncertainty_m,
         )
