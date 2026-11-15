@@ -56,7 +56,8 @@ body[data-hero-ready="false"] {
   pointer-events: none;
   overflow: hidden;
   background-color: #050507;
-  background-image: url("/public/images/aurora-galaxy-bg-desktop.webp");
+  background-image: url("/public/images/aurora-starfield-wide.webp");
+  filter: brightness(0.55);
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -67,12 +68,6 @@ body[data-hero-ready="false"] {
 
 body[data-hero-ready="true"] .aurora-galaxy-backdrop {
   opacity: 0.98;
-}
-
-@media (max-width: 768px) {
-  .aurora-galaxy-backdrop {
-    background-image: url("/public/images/aurora-galaxy-bg-mobile.webp");
-  }
 }
 
 .aurora-loader {
@@ -2574,7 +2569,8 @@ body[data-hero-ready="true"] .aurora-nav-header { visibility: visible; opacity: 
   z-index: 0;
   pointer-events: none;
   background-color: #050507;
-  background-image: url("/public/images/aurora-galaxy-bg-desktop.webp");
+  background-image: url("/public/images/aurora-starfield-wide.webp");
+  filter: brightness(0.55);
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -2583,7 +2579,6 @@ body[data-hero-ready="true"] .aurora-nav-header { visibility: visible; opacity: 
 
 @media (max-width: 768px) {
   .aurora-pricing-galaxy {
-    background-image: url("/public/images/aurora-galaxy-bg-mobile.webp");
     opacity: 0.65;
   }
 }
@@ -3550,7 +3545,8 @@ body[data-hero-ready="true"] .aurora-nav-header { visibility: visible; opacity: 
   z-index: 0;
   opacity: 0.70;
   background-color: #050507;
-  background-image: url("/public/images/aurora-galaxy-bg-desktop.webp");
+  background-image: url("/public/images/aurora-starfield-wide.webp");
+  filter: brightness(0.55);
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -3558,7 +3554,6 @@ body[data-hero-ready="true"] .aurora-nav-header { visibility: visible; opacity: 
 
 @media (max-width: 768px) {
   .aurora-about-galaxy {
-    background-image: url("/public/images/aurora-galaxy-bg-mobile.webp");
     opacity: 0.65;
   }
 }
