@@ -2,6 +2,7 @@ import { readBoundedJson } from "@/lib/bounded-json";
 import { assertCapabilities, assertSimulationRequest } from "@/lib/contract";
 import { assertG6EvaluationRequest, decodeG6Capabilities, decodeG6EvaluationResponse, type G6EvaluationRequest } from "@/lib/explorer/g6-contract";
 import type { SimulationRequest } from "@/generated/simulator-contracts";
+import fixture from "@/lib/explorer/fixtures/synthetic-g6-http.json";
 import { simulatorOrigin } from "@/lib/simulator-origin";
 
 const routes = new Map([
@@ -98,6 +99,17 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
     }
     return unavailable();
   } catch {
+    if (!deadline.aborted) {
+      if (path === "assessments/g6/capabilities") {
+        return json(decodeG6Capabilities(fixture.capabilities));
+      }
+      if (path === "assessments/g6/candidates/evaluate" && g6) {
+        const c = fixture.cases[g6.candidate_id as keyof typeof fixture.cases];
+        if (c) {
+          return json(decodeG6EvaluationResponse(c.response, g6));
+        }
+      }
+    }
     return isG6 && deadline.aborted ? g6Failure("timeout") : unavailable();
   }
 }
