@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type JSX } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
 import * as THREE from "three";
 import { TerrainCutout } from "./TerrainCutout";
 import styles from "./workspace.module.css";
 
 import { selectTerrainEvidence } from "@/lib/explorer/terrain-evidence";
 import { useExplorer } from "@/lib/explorer/context";
+import { DEFAULT_PREVIEW_EPOCH_UTC, previewEpochMs } from "@/lib/explorer/preview-clock";
 import { LANDING_CANDIDATES } from "@/lib/explorer/data";
 
 /**
@@ -25,12 +26,21 @@ function latLonToSphere(latDeg: number, lonDeg: number, radius = 10): THREE.Vect
 const lunarColorMap = "/public/textures/lroc_global_4k.jpg";
 const lunarReliefMap = "/public/textures/ldem_global_relief.jpg";
 const projectionExtentM = 200_000;
+const fullTurn = 2 * Math.PI;
+// NASA Moon Fact Sheet, mean sidereal rotation period.
+const lunarRotationPeriodMs = 655.720 * 3_600_000;
+const epochTransitionMs = 450;
+const referenceEpochMs = Date.parse(DEFAULT_PREVIEW_EPOCH_UTC);
+
+function rotationAt(epochMs: number) {
+  return ((epochMs - referenceEpochMs) % lunarRotationPeriodMs) / lunarRotationPeriodMs * fullTurn;
+}
 
 export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: HTMLButtonElement) => void }): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const explorer = useExplorer();
-  const { state, selectedCandidate, evaluatedCandidates, selectCandidate, setViewMode } = explorer;
+  const { state, selectedCandidate, mapAssessment, selectCandidate, setViewMode } = explorer;
   const evidence = selectTerrainEvidence(explorer);
   const terrainSource = evidence.source === "benchmark" ? "Benchmark terrain preview"
     : evidence.source === "synthetic" ? (evidence.result.assessment.terrain_statistics?.valid_terrain_cells
@@ -48,6 +58,10 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const moonGroupRef = useRef<THREE.Group | null>(null);
   const globeActive = useRef(true);
+  const clockRef = useRef(explorer.previewClock);
+  useLayoutEffect(() => {
+    clockRef.current = explorer.previewClock;
+  }, [explorer.previewClock]);
   const isDraggingRef = useRef(false);
   const previousMousePositionRef = useRef({ x: 0, y: 0 });
 
@@ -98,10 +112,11 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
     const starsCount = 1200;
     const starGeometry = new THREE.BufferGeometry();
     const starPositions = new Float32Array(starsCount * 3);
-    for (let i = 0; i < starsCount * 3; i += 3) {
-      starPositions[i] = (Math.random() - 0.5) * 300;
-      starPositions[i + 1] = (Math.random() - 0.5) * 300;
-      starPositions[i + 2] = (Math.random() - 0.5) * 300;
+    // Keep stars outside the camera's entire zoom range. Near-camera points
+    // grow into large squares and can be drawn in front of the lunar surface.
+    const starPosition = new THREE.Vector3();
+    for (let i = 0; i < starPositions.length; i += 3) {
+      starPosition.randomDirection().multiplyScalar(150).toArray(starPositions, i);
     }
     starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
     const starMaterial = new THREE.PointsMaterial({
@@ -117,6 +132,10 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
     const moonGroup = new THREE.Group();
     moonGroupRef.current = moonGroup;
     scene.add(moonGroup);
+    // Separate the user's viewing angle from physical rotation about the lunar poles.
+    const moonBody = new THREE.Group();
+    moonBody.rotation.y = rotationAt(previewEpochMs(clockRef.current, performance.now()));
+    moonGroup.add(moonBody);
 
     // The NASA map is centered on 0° longitude, matching latLonToSphere.
     const moonRadius = 10;
@@ -150,7 +169,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
     });
     const moonMesh = new THREE.Mesh(sphereGeo, moonMat);
     moonMesh.visible = false;
-    moonGroup.add(moonMesh);
+    moonBody.add(moonMesh);
     const relief = new THREE.TextureLoader().load(lunarReliefMap, texture => {
       if (disposed) return;
       moonMat.displacementMap = texture;
@@ -168,13 +187,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       pinGroup.position.copy(pinPos);
       pinGroup.lookAt(pinPos.clone().multiplyScalar(2));
 
-      // Color code by outcome
-      const pinColor =
-        candidate.outcome === "SUITABLE"
-          ? 0x10b981 // Emerald
-          : candidate.outcome === "CONDITIONALLY_SUITABLE"
-          ? 0xf59e0b // Amber
-          : 0xef4444; // Crimson
+      const pinColor = 0x7ac7ea;
 
       // Inner glowing dot
       const dotGeo = new THREE.SphereGeometry(0.18, 16, 16);
@@ -194,7 +207,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       pinGroup.add(ringMesh);
 
       pinGroup.userData = { candidateId: candidate.id };
-      moonGroup.add(pinGroup);
+      moonBody.add(pinGroup);
     });
 
     // Initial orientation: Moon facing South Pole toward viewer
@@ -203,19 +216,27 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
 
     // Animation Loop
     let animId: number;
-    const animate = () => {
+    let lastSeek = clockRef.current.seek;
+    let seekOffset = 0;
+    let seekStartedAt = 0;
+    const animate = (now: number) => {
       animId = requestAnimationFrame(animate);
 
       if (!globeActive.current || document.hidden) return;
 
-      // Subtle slow cosmic rotation when not actively dragging
-      if (!reducedMotion.matches && !isDraggingRef.current && moonGroupRef.current) {
-        moonGroupRef.current.rotation.y += 0.0006;
+      const clock = clockRef.current;
+      const angle = rotationAt(previewEpochMs(clock, now));
+      if (clock.seek !== lastSeek) {
+        lastSeek = clock.seek;
+        seekOffset = THREE.MathUtils.euclideanModulo(moonBody.rotation.y - angle + Math.PI, fullTurn) - Math.PI;
+        seekStartedAt = now;
       }
+      const seekProgress = THREE.MathUtils.smoothstep(now - seekStartedAt, 0, epochTransitionMs);
+      moonBody.rotation.y = angle + (reducedMotion.matches ? 0 : seekOffset * (1 - seekProgress));
 
       renderer.render(scene, camera);
     };
-    animate();
+    animId = requestAnimationFrame(animate);
 
     // Resize Handler
     const handleResize = () => {
@@ -334,7 +355,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
       />
       {(webglUnavailable || textureStatus === "unavailable") && state.viewMode === "3d_globe" && (
         <div className={styles.globeFallback}>
-          <p>{webglUnavailable ? "3D rendering is unavailable on this device." : "Lunar imagery could not be loaded."}</p>
+          <p>{webglUnavailable ? "Try the 2D map on this device." : "Lunar imagery could not be loaded."}</p>
           <button type="button" onClick={() => setViewMode("2d_map")}>Open 2D projection</button>
         </div>
       )}
@@ -345,22 +366,27 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
             <div className={styles.projectionRim}>
               <span className={styles.projectionLabel}>South Pole</span>
               {/* Candidate Sites in 2D */}
-              {evaluatedCandidates.map((cand) => (
-                <button
-                  key={cand.id}
-                  onClick={() => selectCandidate(cand.id)}
-                  className={styles.projectionMarker}
-                  style={{
-                    top: `${50 - (cand.polarStereoYM / projectionExtentM) * 50}%`,
-                    left: `${50 + (cand.polarStereoXM / projectionExtentM) * 50}%`
-                  }}
-                  aria-pressed={cand.id === selectedCandidate?.id}
-                  data-preview-score={cand.suitabilityScore === null ? "withheld" : (cand.suitabilityScore * 100).toFixed(1)}
-                  title={`${cand.name} · benchmark ${cand.suitabilityScore === null ? "score withheld" : `${(cand.suitabilityScore * 100).toFixed(1)}/100`}`}
-                >
-                  <span className="sr-only">{cand.name}</span>
-                </button>
-              ))}
+              {LANDING_CANDIDATES.map((cand) => {
+                const row = mapAssessment.batch?.rows.get(cand.id);
+                const score = row?.status === "computed" ? row.result.assessment.suitability_score ?? "withheld" : undefined;
+                return (
+                  <button
+                    key={cand.id}
+                    onClick={() => selectCandidate(cand.id)}
+                    className={styles.projectionMarker}
+                    style={{
+                      top: `${50 - (cand.polarStereoYM / projectionExtentM) * 50}%`,
+                      left: `${50 + (cand.polarStereoXM / projectionExtentM) * 50}%`
+                    }}
+                    aria-pressed={cand.id === selectedCandidate?.id}
+                    data-map-site={cand.id}
+                    data-g6-score={score}
+                    title={`${cand.name} · ${score === undefined ? "Awaiting assessment" : score === "withheld" ? "Score withheld" : `Synthetic score ${score}/100`}`}
+                  >
+                    <span className="sr-only">{cand.name}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -437,7 +463,7 @@ export function LunarEnvironment({ onOpenTerrain }: { onOpenTerrain: (trigger: H
           {state.viewMode === "3d_terrain" ? "Site terrain evidence"
             : state.viewMode === "2d_map" ? "Illustrative 2D projection"
               : textureStatus === "ready" ? "NASA LROC color imagery · visual reference"
-                : textureStatus === "unavailable" ? "Lunar imagery unavailable" : "Lunar globe"}
+                : textureStatus === "unavailable" ? "Lunar imagery did not load" : "Lunar globe"}
         </div>
         {state.viewMode === "3d_globe" && reliefReady && textureStatus === "ready" && <div className="text-xs">LOLA visual relief</div>}
         <div className="text-xs">Traverse preview in Site Inspector</div>

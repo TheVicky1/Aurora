@@ -23,7 +23,7 @@ export function VisibilityAvailability() {
           </dl>
         </>
       ) : <p role="status">{!candidateId ? "Choose a site to inspect visibility."
-        : data === undefined ? "Loading visibility preview…" : "Fixture visibility unavailable."}</p>}
+        : data === undefined ? "Loading visibility preview…" : "No visibility preview for this site."}</p>}
       {data === null && <button type="button" onClick={retry}>Retry visibility preview</button>}
       <p>Earth line of sight requires a site-specific time series. The UTC clock controls the viewport preview.</p>
     </section>

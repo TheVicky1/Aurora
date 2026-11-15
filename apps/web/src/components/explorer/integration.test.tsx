@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { ExplorerProvider, useExplorer } from "@/lib/explorer/context";
-import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION } from "@/lib/explorer/data";
+import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION, testSiteName } from "@/lib/explorer/data";
 import { RightInspector } from "./RightInspector";
 import { LeftPanel } from "./LeftPanel";
 import { GuidedModeModal } from "./GuidedModeModal";
@@ -34,15 +34,18 @@ function Controls() {
   </>;
 }
 
-it("renders the same failed/withheld benchmark assessment in all integrated views", () => {
+it("keeps benchmark-only scores out of the backend Inspector and default comparison", () => {
   render(<ExplorerProvider><Controls /><RightInspector /><GuidedModeModal isOpen onClose={() => {}} /><CandidateComparisonModal isOpen onClose={() => {}} /></ExplorerProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Tighten test constraints" }));
   const guided = screen.getByRole("dialog", { name: "Guided Lunar Mission Planning" });
   fireEvent.click(within(guided).getByRole("button", { name: /4.*Landing Sites/ }));
-  expect(within(guided).getByRole("button", { name: /Shackleton.*UNSUITABLE.*WITHHELD/ })).toBeTruthy();
+  expect(within(guided).getByRole("button", { name: /Shackleton/ })).toBeTruthy();
+  expect(within(guided).queryByText("UNSUITABLE")).toBeNull();
   const inspector = screen.getByRole("complementary", { name: "Site Inspector Panel" });
-  expect(within(inspector).getAllByText("UNSUITABLE").length).toBeGreaterThan(0);
-  const comparison = screen.getByRole("dialog", { name: "Benchmark Candidate Preview (not Python G6)" });
+  expect(within(inspector).getByText("Run an assessment to see results.")).toBeTruthy();
+  expect(within(inspector).queryByText("UNSUITABLE")).toBeNull();
+  const comparison = screen.getByRole("dialog", { name: "Map site comparison" });
+  fireEvent.click(within(comparison).getByRole("button", { name: "Benchmark preview" }));
   const outcomeRow = within(comparison).getByText("Assessment Outcome").closest("tr")!;
   expect(within(outcomeRow).getAllByText("UNSUITABLE")).toHaveLength(2);
 });
@@ -55,16 +58,16 @@ it("renders serialized M4/M5 benchmarks and clears them when candidate attributi
     return Response.json({ result: structuredClone(result), capability_status: "BENCHMARK_ONLY", backend_live_connected: false });
   }));
   render(<ExplorerProvider><Controls /><RightInspector /></ExplorerProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Approach (M4)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Approach" }));
   await screen.findByText("Approach Corridor Topography");
   expect(screen.queryByText(/existing adapter response cannot be verified/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Simulation (M5)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Simulation" }));
   await screen.findByText(/BENCHMARK ONLY · Configuration/);
   fireEvent.click(screen.getByRole("button", { name: "Select test Malapert" }));
   await waitFor(() => expect(screen.queryByText(/BENCHMARK ONLY · Configuration/)).toBeNull());
-  await screen.findByText(/No benchmark for this candidate/);
-  fireEvent.click(screen.getByRole("button", { name: "Approach (M4)" }));
-  await screen.findByText(/No benchmark for this candidate/);
+  await screen.findByText(/No (simulation|approach) preview for this site/);
+  fireEvent.click(screen.getByRole("button", { name: "Approach" }));
+  await screen.findByText(/No (simulation|approach) preview for this site/);
   expect(screen.queryByText("Approach Corridor Topography")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Inspect Route" }));
   expect(screen.getByText(/Loading traverse preview/)).toBeTruthy();
@@ -84,17 +87,18 @@ it("renders one backend evaluation across Inspector, Guided Mode and comparison"
   render(<ExplorerProvider><Controls /><G6CandidatePicker /><RightInspector />
     <GuidedModeModal isOpen onClose={() => {}} /><CandidateComparisonModal isOpen onClose={() => {}} />
   </ExplorerProvider>);
-  const picker = screen.getByRole("combobox", { name: "G6 synthetic verification candidate" });
-  await within(picker).findByRole("option", { name: alpha.request.candidate_id });
+  const picker = screen.getByRole("combobox", { name: "Test site" });
+  await within(picker).findByRole("option", { name: testSiteName(alpha.request.candidate_id) });
   fireEvent.change(picker, { target: { value: alpha.request.candidate_id } });
   const inspector = screen.getByRole("complementary", { name: "Site Inspector Panel" });
   const guided = screen.getByRole("dialog", { name: "Guided Lunar Mission Planning" });
-  const comparison = screen.getByRole("dialog", { name: "Benchmark Candidate Preview (not Python G6)" });
+  const comparison = screen.getByRole("dialog", { name: "Map site comparison" });
+  fireEvent.click(within(comparison).getByRole("button", { name: "Benchmark preview" }));
   fireEvent.click(within(guided).getByRole("button", { name: /4.*Landing Sites/ }));
   // Set the documented backend defaults through the same applied configuration.
   const adjust = screen.getByRole("button", { name: "Apply G6 verification defaults" });
   fireEvent.click(adjust);
-  fireEvent.click(within(inspector).getByRole("button", { name: "Run G6 assessment" }));
+  fireEvent.click(within(inspector).getByRole("button", { name: "Run assessment" }));
   for (const surface of [inspector, guided, comparison]) {
     await within(surface).findByText("SUITABLE", { selector: "strong" });
     expect(within(surface).getAllByText("<img src=x onerror=alert(1)>").length).toBeGreaterThan(0);
@@ -106,17 +110,17 @@ it("renders one backend evaluation across Inspector, Guided Mode and comparison"
 });
 
 
-it("keeps the benchmark and G6 assessment distinct when they share a candidate ID", async () => {
+it("keeps map batch and individual G6 assessment distinct when they share a candidate ID", async () => {
   const candidate = fixture.cases["CANDIDATE_SHACKLETON_PEAK_A"];
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(fixture.capabilities)));
   render(<ExplorerProvider><G6CandidatePicker /><RightInspector /></ExplorerProvider>);
   const inspector = screen.getByRole("complementary", { name: "Site Inspector Panel" });
-  const launch = await within(inspector).findByRole("button", { name: "Open G6 synthetic assessment" });
-  expect(within(inspector).getByText(/Reference benchmark\./)).toBeTruthy();
+  const launch = await within(inspector).findByRole("button", { name: "Open test assessment" });
+  expect(within(inspector).getByRole("button", { name: "Evaluate map sites" })).toBeTruthy();
   fireEvent.click(launch);
-  expect(within(inspector).getByRole("button", { name: "Run G6 assessment" })).toBeTruthy();
+  expect(within(inspector).getByRole("button", { name: "Run assessment" })).toBeTruthy();
   expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe(candidate.request.candidate_id);
-  expect(within(inspector).queryByText(/Reference benchmark\./)).toBeNull();
+  expect(within(inspector).queryByRole("button", { name: "Evaluate map sites" })).toBeNull();
 });
 
 it("shares drafts, preserves category changes, and scopes requirements reset", async () => {
@@ -125,15 +129,15 @@ it("shares drafts, preserves category changes, and scopes requirements reset", a
     <GuidedModeModal isOpen onClose={() => {}} /></ExplorerProvider>);
   const mission = screen.getByRole("complementary", { name: "Mission controls" });
   const guided = screen.getByRole("dialog", { name: "Guided Lunar Mission Planning" });
-  const choose = within(mission).getByRole("combobox", { name: "G6 synthetic verification candidate" });
-  await within(choose).findByRole("option", { name: "SYNTHETIC-G6-ALPHA" });
+  const choose = within(mission).getByRole("combobox", { name: "Test site" });
+  await within(choose).findByRole("option", { name: "Test Site Alpha" });
   fireEvent.change(choose, { target: { value: "SYNTHETIC-G6-ALPHA" } });
   fireEvent.click(within(mission).getByRole("button", { name: "Constraints" }));
   const coverage = "Minimum valid terrain coverage (%)";
   fireEvent.change(within(mission).getByRole("textbox", { name: coverage }), { target: { value: "85" } });
   fireEvent.click(within(guided).getByRole("button", { name: /^Step 3:/ }));
   expect(within(guided).getByRole<HTMLInputElement>("textbox", { name: coverage }).value).toBe("85");
-  const run = screen.getByRole<HTMLButtonElement>("button", { name: "Run G6 assessment" });
+  const run = screen.getByRole<HTMLButtonElement>("button", { name: "Run assessment" });
   expect(run.disabled).toBe(true);
   fireEvent.click(within(guided).getByRole("button", { name: "Apply requirements" }));
   expect(run.disabled).toBe(false);
@@ -162,8 +166,8 @@ it("keeps benchmark terrain separate from G6 on the same candidate ID, and clear
   }));
   render(<ExplorerProvider><Controls /><G6CandidatePicker /><RightInspector /></ExplorerProvider>);
   const inspector = screen.getByRole("complementary", { name: "Site Inspector Panel" });
-  const picker = screen.getByRole("combobox", { name: "G6 synthetic verification candidate" });
-  await within(picker).findByRole("option", { name: id });
+  const picker = screen.getByRole("combobox", { name: "Test site" });
+  await within(picker).findByRole("option", { name: testSiteName(id) });
   fireEvent.click(within(inspector).getByRole("button", { name: "Terrain" }));
   expect(within(inspector).getByText("Benchmark Topography (illustrative)")).toBeTruthy();
   expect(within(inspector).getByText("Preset elevation (minimum / mean / maximum)")).toBeTruthy();
@@ -173,16 +177,16 @@ it("keeps benchmark terrain separate from G6 on the same candidate ID, and clear
   expect(within(inspector).getByText(/Awaiting evaluation/)).toBeTruthy();
   expect(within(inspector).queryByText("Preset elevation (minimum / mean / maximum)")).toBeNull();
   fireEvent.click(within(inspector).getByRole("button", { name: "Assessment" }));
-  fireEvent.click(within(inspector).getByRole("button", { name: "Run G6 assessment" }));
+  fireEvent.click(within(inspector).getByRole("button", { name: "Run assessment" }));
   await within(inspector).findByText("SUITABLE", { selector: "strong" });
   fireEvent.click(within(inspector).getByRole("button", { name: "Terrain" }));
   expect(within(inspector).getByText("100 / 0 / 100")).toBeTruthy();
-  expect(within(inspector).getByText("Unavailable in this response")).toBeTruthy();
+  expect(within(inspector).queryByText("Elevation, vertical datum and DEM resolution")).toBeNull();
 
   fireEvent.change(picker, { target: { value: noData } });
   expect(within(inspector).queryByText("100 / 0 / 100")).toBeNull();
   fireEvent.click(within(inspector).getByRole("button", { name: "Assessment" }));
-  fireEvent.click(within(inspector).getByRole("button", { name: "Run G6 assessment" }));
+  fireEvent.click(within(inspector).getByRole("button", { name: "Run assessment" }));
   await within(inspector).findByText("INSUFFICIENT DATA", { selector: "strong" });
   fireEvent.click(within(inspector).getByRole("button", { name: "Terrain" }));
   expect(within(inspector).getByText(/No valid terrain measurements/)).toBeTruthy();

@@ -15,7 +15,7 @@ export function G6ResultSummary({ assessment }: { assessment: G6Assessment }) {
       {driver && (
         <div>
           <b>{driver.name}</b>
-          <div>{driver.measuredValue === null ? "Measurement unavailable" : `Observed ${driver.measuredValue} ${driver.units}`}
+          <div>{driver.measuredValue === null ? "No measurement" : `Observed ${driver.measuredValue} ${driver.units}`}
             {" · "}{driver.status === "FAILED" ? "Limit" : "Requirement"} {driver.thresholdValue} {driver.units}</div>
         </div>
       )}

@@ -40,6 +40,23 @@ try {
   check("initial one canvas", await page.locator("canvas").count() === 1);
   await page.getByText("NASA LROC color imagery · visual reference", { exact: true }).waitFor();
   await page.getByText("LOLA visual relief", { exact: true }).waitFor();
+  const globe = page.locator("canvas");
+  const initialGlobe = await globe.screenshot();
+  let previousGlobe = initialGlobe;
+  for (const [label, epoch] of [
+    ["Advance 6 hours", "2026-11-13T06:00:00Z"],
+    ["Advance 24 hours", "2026-11-14T06:00:00Z"],
+    ["Step back 6 hours", "2026-11-14T00:00:00Z"],
+    ["Step back 24 hours", "2026-11-13T00:00:00Z"]
+  ]) {
+    await page.getByTitle(label, { exact: true }).click();
+    await page.locator(`time[datetime="${new Date(epoch).toISOString()}"]`).waitFor();
+    await page.waitForTimeout(650);
+    const image = await globe.screenshot();
+    check(`${label} changes the rendered globe`, !image.equals(previousGlobe));
+    previousGlobe = image;
+  }
+  check("reverse steps restore the original globe orientation", previousGlobe.equals(initialGlobe));
   await button("Find a site").click();
   check("journey focuses site search", await page.getByRole("searchbox").evaluate(element => element === document.activeElement));
   await button("Set requirements").click();
@@ -47,38 +64,69 @@ try {
   check("journey opens requirements", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).isVisible());
   await button("Review evidence").click();
   await inspector().getByRole("button", { name: "Overview", exact: true, pressed: true }).waitFor();
-  check("journey opens evidence overview", await inspector().getByText("Assessment Summary").isVisible());
-  check("benchmark coverage is explicitly unverified", await inspector().getByText("Unverified", { exact: true }).isVisible());
-  await mission().getByRole("button", { name: "Mission", exact: true }).click();
+  check("journey opens evidence overview", await inspector().getByText(/Use Scoring to review/).isVisible());
   await button("2D Projection").click();
-  const markers = page.locator("[data-preview-score]");
-  const scores = () => markers.evaluateAll(elements => elements.map(element => element.getAttribute("data-preview-score")));
+  const markers = page.locator("[data-map-site]");
+  const scores = () => markers.evaluateAll(elements => elements.map(element => element.getAttribute("data-g6-score")));
+  const alpha = "CANDIDATE_SHACKLETON_PEAK_A";
+  const alphaMarker = markers.filter({ hasText: "Shackleton Ridge Peak Alpha" });
+  const assessments = new Map();
+  const payloads = [];
+  page.on("response", response => {
+    if (!response.url().endsWith("/api/v1/assessments/g6/candidates/evaluate") || !response.ok()) return;
+    const request = response.request().postDataJSON();
+    payloads.push(request);
+    assessments.set(request.candidate_id, response.json().then(body => body.assessment));
+  });
+  async function verifyBatch(limit) {
+    await page.waitForFunction(() => document.querySelectorAll("[data-g6-score]").length === 4);
+    assert.equal(payloads.length, 4);
+    assert.equal(new Set(payloads.map(request => request.candidate_id)).size, 4);
+    assert(payloads.every(request => request.requirements.max_slope_deg === limit));
+    for (const marker of await markers.all()) {
+      const row = await assessments.get(await marker.getAttribute("data-map-site"));
+      assert.equal(await marker.getAttribute("data-g6-score"), String(row.suitability_score ?? "withheld"));
+      await marker.click();
+      await inspector().getByText(`Suitability score: ${row.suitability_score === null ? "Withheld" : `${row.suitability_score} / 100`}`, { exact: true }).first().waitFor();
+      await inspector().getByText(`Terrain coverage: ${(row.spatial_coverage_fraction * 100).toFixed(1)}%`, { exact: false }).first().waitFor();
+    }
+  }
+  assert.deepEqual(await scores(), [null, null, null, null]);
+  await button("Evaluate map sites").click();
+  await verifyBatch(10);
   const original = await scores();
-  check("2D projection lists four benchmark scores", original.length === 4);
+  const originalAlpha = await assessments.get(alpha);
   await button("Set requirements").click();
   const limit = mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true });
   await limit.fill("20");
-  assert.deepEqual(await scores(), original, "Draft edits must preserve applied scores");
+  assert.deepEqual(await scores(), original, "Draft edits preserve the currently applied backend scores");
+  assert.equal(payloads.length, 4);
+  payloads.length = 0;
   await button("Apply requirements").click();
-  await page.waitForFunction(() => document.querySelector("#inspector-panel")?.textContent.includes("slope ≤ 20°"));
-  const updated = await scores();
-  check("applying a looser slope changes all previously eligible map scores",
-    original.every((score, index) => score === "withheld" ? updated[index] === "withheld" : Number(updated[index]) > Number(score)));
-  for (const marker of await markers.all()) {
-    await marker.click();
-    const value = await marker.getAttribute("data-preview-score");
-    const scoreTile = inspector().getByText("Suitability Score", { exact: true }).locator("..");
-    check("map and Inspector agree for selected candidate",
-      (await scoreTile.innerText()).includes(value === "withheld" ? "WITHHELD" : value));
-  }
+  await verifyBatch(20);
+  const updatedAlpha = await assessments.get(alpha);
+  check("same-site backend score changes under a looser slope requirement", updatedAlpha.suitability_score > originalAlpha.suitability_score);
+  check("changing the slope limit does not alter measured coverage", updatedAlpha.spatial_coverage_fraction === originalAlpha.spatial_coverage_fraction);
+  await alphaMarker.click();
   await inspector().getByRole("button", { name: "Scoring", exact: true }).click();
-  check("breakdown percentages and points use their original scale", await inspector().evaluate(panel => {
-    const scores = [...panel.innerText.matchAll(/Raw Score: (\d+)%/g)];
-    const points = [...panel.innerText.matchAll(/\+(\d+\.\d+) pts/g)];
-    return scores.length === 4 && points.length === 4 &&
-      scores.every(match => Number(match[1]) <= 100) && points.every(match => Number(match[1]) <= 35);
-  }));
-  await button("Reset requirements").click();
+  await inspector().getByRole("heading", { name: "Criterion scoring breakdown" }).waitFor();
+  await page.getByRole("button", { name: /^Compare/ }).click();
+  const mapComparison = page.getByRole("dialog", { name: "Map site comparison" });
+  await mapComparison.getByRole("article", { name: "Shackleton Ridge Peak Alpha" })
+    .getByText(`Suitability score: ${updatedAlpha.suitability_score} / 100`, { exact: true }).waitFor();
+  check("comparison shares backend results without refetching", payloads.length === 4);
+  await page.keyboard.press("Escape");
+  await limit.fill("3");
+  payloads.length = 0;
+  await button("Apply requirements").click();
+  await verifyBatch(3);
+  const strictAlpha = await assessments.get(alpha);
+  check("failing the mandatory slope requirement withholds the same site's score",
+    strictAlpha.suitability_score === null && strictAlpha.outcome === "UNSUITABLE");
+  console.log("Shackleton live backend", {
+    at10: originalAlpha.suitability_score, at20: updatedAlpha.suitability_score,
+    at3: strictAlpha.outcome, terrainCoverage: updatedAlpha.spatial_coverage_fraction
+  });
   await button("Globe").click();
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll("canvas").length === 1);
@@ -95,30 +143,51 @@ try {
   await button("Set preview epoch").click();
   await page.getByTitle("Advance 6 hours").click();
   await page.getByText("2027-01-01 00:00:00 UTC", { exact: true }).waitFor();
+  const speedControls = page.getByRole("group", { name: "Preview speed" });
+  check("preview starts at 1×", await speedControls.getByRole("button", { name: "1×", pressed: true }).isVisible());
+  const readEpoch = async () => Date.parse(await page.locator("time[datetime]").getAttribute("datetime"));
   await button("Play preview").click();
-  await page.getByText("2027-01-01 06:00:00 UTC", { exact: true }).waitFor();
+  for (const speed of [1, 2, 4, 8]) {
+    const speedButton = speedControls.getByRole("button", { name: `${speed}×` });
+    await speedButton.click();
+    await speedControls.getByRole("button", { name: `${speed}×`, pressed: true }).waitFor();
+    await page.waitForTimeout(550);
+    const firstEpoch = await readEpoch();
+    const firstFrame = await globe.screenshot();
+    await page.waitForTimeout(250);
+    const secondFrame = await globe.screenshot();
+    check(`${speed}× keeps the clock and rendered globe moving between old playback steps`,
+      await readEpoch() > firstEpoch && !secondFrame.equals(firstFrame));
+  }
   await button("Pause preview").click();
+  const pausedEpoch = await readEpoch();
+  const pausedFrame = await globe.screenshot();
+  await page.waitForTimeout(400);
+  check("pausing holds the clock and rendered globe",
+    await readEpoch() === pausedEpoch && (await globe.screenshot()).equals(pausedFrame));
+  await speedControls.getByRole("button", { name: "1×" }).click();
+
   await button("Open visibility information").click();
   await inspector().getByRole("region", { name: "Sun and Earth visibility availability" }).waitFor();
   await inspector().getByText("Mean Sun visibility", { exact: true }).waitFor();
   check("UTC preview sends no scientific POST", scientificPosts.length === 0);
   await page.getByText("UTC preview settings", { exact: true }).click();
   const canvas = await page.locator("canvas").elementHandle();
-  await button("Approach (M4)").click();
-  await page.getByText("MISSION DESIGN BOUNDARY NOTICE", { exact: true }).waitFor();
-  check("candidate-specific M4 benchmark visible", await inspector().getByText(/Static benchmark only/).isVisible());
+  await button("Approach").click();
+  await inspector().getByText("Reference preview", { exact: true }).waitFor();
+  check("candidate-specific approach preview visible", true);
   await button("Configure Mission").click();
   check("live M4 control is gated", await page.getByTitle("Live analysis requires an approved trajectory", { exact: true }).isDisabled());
-  await button("Simulation (M5)").click();
+  await button("Simulation").click();
   await inspector().getByText(/BENCHMARK ONLY · Configuration/).waitFor();
   await button("Configure Scenario").click();
   check("live M5 control is gated", await page.getByTitle("Live simulation requires an approved scenario", { exact: true }).isDisabled());
   check("M5 benchmark visible and qualified", true);
   await selectCandidate("Malapert");
-  await inspector().getByText(/No benchmark for this candidate/).waitFor();
+  await inspector().getByText(/No (simulation|approach) preview for this site/).waitFor();
   check("M5 missing candidate unavailable", true);
-  await button("Approach (M4)").click();
-  await inspector().getByText(/No benchmark for this candidate/).waitFor();
+  await button("Approach").click();
+  await inspector().getByText(/No (simulation|approach) preview for this site/).waitFor();
   check("M4 missing candidate unavailable", true);
   await button("Inspect Route").click();
   await inspector().getByRole("img", { name: "Synthetic traverse grid" }).waitFor();
@@ -126,42 +195,52 @@ try {
   for (const [tab, text] of [
     ["Terrain", "Benchmark Topography (illustrative)"],
     ["Sun & PSR", "Benchmark Solar Availability (not recomputed)"],
-    ["Scoring", "Scores displayed reflect exploratory client-side preview"],
-    ["Audit", "This candidate record is a reference benchmark preset"],
+    ["Scoring", "Run an assessment to see results."],
+    ["Audit", "Reference data for this site."],
     ["Traverse", "Rover mobility"],
-    ["Overview", "ASSESSMENT SUMMARY"]
+    ["Overview", "Use Scoring to review"]
   ]) {
     await inspector().getByRole("button", { name: tab, exact: true }).click();
     check(`${tab} tab active`, await inspector().getByRole("button", { name: tab, exact: true }).getAttribute("aria-pressed") === "true");
-    check(`${tab} content rendered`, await inspector().getByText(text, { exact: false }).isVisible());
+    check(`${tab} content rendered`, await inspector().getByText(text, { exact: false }).first().isVisible());
   }
   await button("Constraints").click();
-  await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).fill("5");
+  await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).fill("3");
   await mission().getByRole("button", { name: "Apply requirements", exact: true }).click();
   await button("Mission").click();
   await mission().getByRole("combobox", { name: "Mission category", exact: true }).selectOption({ index: 1 });
   await button("Constraints").click();
-  check("category preserves custom constraints", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() === "5");
+  check("category preserves custom constraints", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() === "3");
   await button("Overview").click();
-  check("Inspector fails tightened constraints", (await inspector().innerText()).includes("UNSUITABLE"));
+  await inspector().getByRole("button", { name: "Evaluate map sites", exact: true }).click();
+  await inspector().getByText("UNSUITABLE", { exact: true }).waitFor();
+  check("Inspector fails tightened constraints", true);
   await page.getByRole("button", { name: /^Compare/ }).click();
-  check("comparison shares evaluated failures", (await page.getByRole("dialog").locator("table").innerText()).includes("UNSUITABLE"));
+  const malapertCard = page.getByRole("dialog").getByRole("article", { name: "Malapert Massif High Plateau" });
+  await malapertCard.getByText("UNSUITABLE", { exact: true }).waitFor();
+  check("comparison shares evaluated failures", true);
   await focusDialog("desktop comparison");
   await button("Guided workflow").click();
   for (let index = 0; index < 3; index++) await button("Next Step →").click();
-  check("Guided shares failure and withheld score", await page.getByRole("dialog").getByRole("button", { name: /Malapert.*UNSUITABLE.*WITHHELD/ }).isVisible());
+  await page.getByRole("dialog").getByText("Suitability score: Withheld", { exact: true }).waitFor();
+  check("Guided shares failure and withheld score", true);
   await page.keyboard.press("Escape");
   await button("Guided workflow").click();
   await page.getByRole("button", { name: "Step 1: Mission Type" }).click();
   await page.getByRole("button", { name: "Apply selected category’s recommended constraints", exact: true }).click();
   await page.keyboard.press("Escape");
-  check("explicit template applies recommendations", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() !== "5");
+  check("explicit template applies recommendations", await mission().getByRole("textbox", { name: "Maximum footprint slope (°)", exact: true }).inputValue() !== "3");
+  await inspector().getByRole("button", { name: "Evaluate map sites again", exact: true }).and(page.locator(":enabled")).waitFor();
+  scientificPosts.length = 0;
   await button("Rover").click();
   const rover = mission().getByRole("combobox", { name: "Rover profile preview", exact: true });
   await rover.selectOption({ index: 1 }); const roverValue = await rover.inputValue();
   await page.getByTitle("Collapse Panel").click(); await button("Open mission controls").click();
   check("rover survives panel collapse", await rover.inputValue() === roverValue);
-  check("rover preview exposes no G7 execution", await mission().getByText("Profile preview only. G7 route planning is unavailable.", { exact: true }).isVisible());
+  check("rover profile preview remains available", await rover.isEnabled());
+  await button("Layers").click();
+  await mission().getByText("No overlays for this view.", { exact: true }).waitFor();
+  check("layer panel omits internal phase labels", !/\b[GM]\d+\b/.test(await mission().innerText()));
   const terrainSource = page.getByRole("note", { name: "Terrain source and view" });
   for (const mode of ["Globe", "Terrain Cutout", "2D Projection"]) {
     await button(mode).click();
@@ -191,21 +270,21 @@ try {
   check("browser DST test actually spans offset change", await page.evaluate(([start, end]) => new Date(start).getTimezoneOffset() !== new Date(end).getTimezoneOffset(), [dstStart, dstEnd]));
   // Explicit fault injection. This is browser error-path evidence, not a real backend fault.
   await page.route("**/api/missions/analyze?*", route => route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "Injected integration test failure" }) }));
-  await button("Approach (M4)").click();
-  await inspector().getByText(/Benchmark request failed \(502\)/).waitFor();
+  await button("Approach").click();
+  await inspector().getByText("Could not load the approach preview.", { exact: true }).waitFor();
   check("API error visible without successful fallback", true);
   await page.unroute("**/api/missions/analyze?*");
   await selectCandidate("Shackleton");
-  await inspector().getByText("MISSION DESIGN BOUNDARY NOTICE", { exact: true }).waitFor();
+  await inspector().getByText("Reference preview", { exact: true }).waitFor();
   // Delay a real benchmark response, then change candidates. No scientific response invented.
   await page.route("**/api/missions/analyze?*", async route => {
     const response = await route.fetch();
     if (route.request().url().includes("SHACKLETON")) await new Promise(resolve => setTimeout(resolve, 600));
     try { await route.fulfill({ response }); } catch { /* Abort after candidate switch is expected. */ }
   });
-  await button("Overview").click(); await button("Approach (M4)").click();
+  await button("Overview").click(); await button("Approach").click();
   await selectCandidate("Malapert"); await page.waitForTimeout(850);
-  check("late response cannot overwrite selected candidate", (await inspector().locator("h2").innerText()).includes("Malapert") && (await inspector().innerText()).includes("No benchmark for this candidate"));
+  check("late response cannot overwrite selected candidate", (await inspector().locator("h2").innerText()).includes("Malapert") && (await inspector().innerText()).includes("No approach preview for this site."));
   await page.unroute("**/api/missions/analyze?*");
   check("no automatic live POST", requests.every(request => request.method === "GET"));
   for (const [width, height] of [[1440, 900], [1280, 800], [768, 1024], [390, 844]]) {
@@ -233,7 +312,7 @@ try {
       await page.keyboard.press("Escape");
       check(`${width} Escape restores panel-trigger focus`, await button("Mission controls").evaluate(element => element === document.activeElement));
       await button("Site Inspector").click();
-      await inspector().getByRole("button", { name: "Simulation (M5)", exact: true }).click();
+      await inspector().getByRole("button", { name: "Simulation", exact: true }).click();
       await inspector().getByText(/BENCHMARK ONLY · Configuration/).waitFor();
       await page.screenshot({ path: path.join(output, `${width}x${height}-inspector.png`) });
       await page.getByRole("button", { name: /Return to Moon/ }).click();

@@ -6,6 +6,7 @@ import { G6Assessment, G6CandidatePicker } from "./G6Assessment";
 import styles from "./workspace.module.css";
 
 import { useEffect, useRef, useState } from "react";
+import { MapAssessmentControls, MapSiteAssessment } from "./MapAssessment";
 import { useExplorer } from "@/lib/explorer/context";
 import {
   LUNAR_REGIONS,
@@ -231,57 +232,19 @@ export function GuidedModeModal({ isOpen, onClose }: GuidedModeModalProps) {
                   Review landing sites
                 </h3>
                 <p className="mt-1 font-sans text-xs text-slate-400">
-                  Select a G6 fixture to evaluate the applied requirements, or select a regional benchmark to preview its evidence.
+                  Review map sites using applied requirements, or choose an individual test site.
                 </p>
               </div>
 
               <G6CandidatePicker />
               {isG6Selected ? <G6Assessment showTerrain /> : <div className="space-y-2">
-                <h4>Benchmark candidate preview</h4>
-                {evaluatedCandidates.filter((c) => c.regionId === state.selectedRegionId).map((cand) => (
-                  <button
-                    key={cand.id}
-                    type="button"
-                    onClick={() => selectCandidate(cand.id)}
-                    className={`w-full p-4 rounded-xl border text-left flex items-center justify-between transition ${
-                      state.selectedCandidateId === cand.id
-                        ? "border-cyan-400 bg-cyan-950/40 shadow-lg shadow-cyan-950/50"
-                        : "border-slate-800 bg-slate-900/40 hover:border-slate-700"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-white">{cand.name}</span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded font-bold ${
-                            cand.outcome === "SUITABLE"
-                              ? "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
-                              : cand.outcome === "CONDITIONALLY_SUITABLE"
-                              ? "bg-amber-950 text-amber-300 border border-amber-500/40"
-                              : "bg-rose-950 text-rose-300 border border-rose-500/40"
-                          }`}
-                        >
-                          {cand.outcome}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-xs text-slate-400 font-sans">
-                        {cand.explanationSummary}
-                      </div>
-                    </div>
-
-                    <div className="text-right pl-4">
-                      <div className="text-[10px] text-slate-500 uppercase">Suitability</div>
-                      <div className="text-lg font-bold">
-                        {cand.hardConstraintsPassed && cand.suitabilityScore !== null ? (
-                          <span className="text-emerald-300">
-                            {(cand.suitabilityScore * 100).toFixed(0)}%
-                          </span>
-                        ) : (
-                          <span className="text-rose-400 text-xs">WITHHELD</span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
+                <MapAssessmentControls />
+                {evaluatedCandidates.filter(candidate => candidate.regionId === state.selectedRegionId).map(candidate => (
+                  <div key={candidate.id} className={styles.comparisonCard}>
+                    <button type="button" aria-pressed={state.selectedCandidateId === candidate.id}
+                      onClick={() => selectCandidate(candidate.id)}>{candidate.name}</button>
+                    <MapSiteAssessment id={candidate.id} />
+                  </div>
                 ))}
               </div>}
             </div>

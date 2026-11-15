@@ -125,17 +125,17 @@ export function M7TradeStudy({ onInspectCandidate }: M7TradeStudyProps) {
           <div>
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 uppercase">
-                Gate M7 · Pareto Optimization
+                Mission trade-offs
               </span>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase">
-                M6 Egress Governed
+                Decision preview
               </span>
             </div>
             <h3 className="text-sm font-bold text-white tracking-wide mt-1">
               Multi-Candidate Trade Study & Decision Package
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Rigorous non-dominated Pareto sorting across Landing Safety (G6/M4), Mobility Reach (G7), Thermal Survival (M5), and Science Yield.
+              Compare landing safety, rover reach, thermal survival, and science yield.
             </p>
           </div>
 

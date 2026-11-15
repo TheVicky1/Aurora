@@ -4,19 +4,20 @@ import type { G6ErrorKind } from "@/lib/explorer/g6-client";
 import { G6ResultSummary } from "./G6ResultSummary";
 import { TerrainEvidence } from "./TerrainEvidence";
 import { g6ConstraintRows } from "@/lib/explorer/g6-domain";
+import { testSiteName } from "@/lib/explorer/data";
 import { useExplorer } from "@/lib/explorer/context";
 import styles from "./workspace.module.css";
 
 export const errorMessages: Record<G6ErrorKind, string> = {
   cancelled: "Assessment cancelled.",
-  timeout: "The G6 request timed out.",
-  network: "Could not reach the G6 service.",
-  "candidate-unavailable": "This candidate is unavailable for G6 assessment.",
-  "service-unavailable": "The simulator could not be reached for G6. Check availability again in a moment.",
-  "g6-endpoint-missing": "The simulator is running, but this version does not provide G6.",
-  "invalid-input": "G6 rejected the assessment inputs. Review the applied constraints.",
-  "invalid-response": "The simulator returned an incompatible G6 response.",
-  "http-error": "The G6 service returned an unexpected response."
+  timeout: "The assessment took too long. Try again.",
+  network: "Could not connect. Try again.",
+  "candidate-unavailable": "Choose another test site.",
+  "service-unavailable": "Could not connect. Try again.",
+  "g6-endpoint-missing": "This simulator cannot run assessments.",
+  "invalid-input": "Review your mission requirements and try again.",
+  "invalid-response": "Could not read the assessment result.",
+  "http-error": "Could not complete the assessment. Try again."
 };
 
 const requirements = {
@@ -33,11 +34,11 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
   const ids = g6.fixtureIds;
   const selected = state.selectedCandidateId ?? "";
   return (
-    <section className={styles.g6Section} aria-label="G6 candidate selection">
+    <section className={styles.g6Section} aria-label="Test site selection">
       <label>
         <span>Synthetic assessment</span>
         <select
-          aria-label="G6 synthetic verification candidate"
+          aria-label="Test site"
           value={isG6Selected && ids.includes(selected) ? selected : ""}
           disabled={ids.length === 0}
           onChange={event => {
@@ -48,19 +49,19 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
           }}
         >
           <option value="">Choose a test site</option>
-          {ids.map(id => <option key={id} value={id}>{id}</option>)}
+          {ids.map(id => <option key={id} value={id}>{testSiteName(id)}</option>)}
         </select>
       </label>
-      {g6.discovery.status === "loading" && <p role="status">Checking G6 availability…</p>}
+      {g6.discovery.status === "loading" && <p role="status">Loading test sites…</p>}
       {g6.discovery.status === "error" && (
         <>
           <p role="status">{errorMessages[g6.discovery.error]}</p>
-          <button type="button" onClick={g6.refreshCapabilities}>Check G6 availability again</button>
+          <button type="button" onClick={g6.refreshCapabilities}>Retry loading test sites</button>
         </>
       )}
       {g6.evaluation.status === "computed" &&
         <p>Selected fixture hard constraints passed: {g6.evaluation.result.assessment.hard_constraints_passed ? "Yes" : "No"}</p>}
-      {g6.discovery.status === "ready" && ids.length === 0 && <p role="status">No G6 fixtures available.</p>}
+      {g6.discovery.status === "ready" && ids.length === 0 && <p role="status">No test sites found.</p>}
     </section>
   );
 }
@@ -75,26 +76,26 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
   const provenance = result?.provenance;
 
   return (
-    <section className={styles.g6Section} aria-label="G6 synthetic assessment">
+    <section className={styles.g6Section} aria-label="Synthetic site assessment">
       <h3>Synthetic site assessment</h3>
       <details>
         <summary>What this assessment uses</summary>
-        <p>Fixed evidence from a server-owned fixture. The map epoch, footprint, observer height, Earth visibility and rover controls do not affect this result.</p>
+        <p>Uses fixed synthetic data and your applied mission requirements.</p>
       </details>
-      {state.selectedCandidateId && <p>Candidate <strong>{result?.candidate_name ?? state.selectedCandidateId}</strong></p>}
+      {state.selectedCandidateId && <p>Candidate <strong>{testSiteName(state.selectedCandidateId)}</strong></p>}
       {!request && (
         <div>
-          <p role="status">{g6.discovery.status === "loading" ? "Checking G6 availability…"
+          <p role="status">{g6.discovery.status === "loading" ? "Loading test sites…"
             : g6.discovery.status === "error" ? errorMessages[g6.discovery.error]
               : "Choose an available test site to run an assessment."}</p>
           {!summary && g6.discovery.status === "error" &&
-            <button type="button" onClick={g6.refreshCapabilities}>Retry G6 availability</button>}
+            <button type="button" onClick={g6.refreshCapabilities}>Retry loading test sites</button>}
         </div>
       )}
       {displayed && (
         <>
           <details>
-            <summary>{evaluated ? "Evaluated" : "Applied"} G6 requirements</summary>
+            <summary>{evaluated ? "Evaluated" : "Applied"} requirements</summary>
             <dl>
               {Object.entries(requirements).map(([key, [label, unit]]) => (
                 <div key={key}>
@@ -108,20 +109,19 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
       )}
       {request && !summary && (
         <>
-          {configuration.dirty && <p role="status">Apply or discard edits before running G6. Any displayed result uses the requirements shown above.</p>}
-          {!g6.validRequest && <p role="alert">Review the applied constraints before running G6.</p>}
+          {configuration.dirty && <p role="status">Apply or discard edits before running the assessment.</p>}
+          {!g6.validRequest && <p role="alert">Review the applied constraints before running the assessment.</p>}
           <button type="button" disabled={!g6.validRequest || configuration.dirty || evaluation.status === "loading"} onClick={g6.run}>
-            {evaluation.status === "error" || evaluation.status === "cancelled" ? "Retry G6 assessment" : "Run G6 assessment"}
+            {evaluation.status === "error" || evaluation.status === "cancelled" ? "Retry assessment" : "Run assessment"}
           </button>
           {evaluation.status === "loading" && <button type="button" onClick={g6.cancel}>Cancel assessment</button>}
           {evaluation.status === "error" && evaluation.error === "candidate-unavailable" &&
-            <button type="button" onClick={g6.refreshCapabilities}>Refresh G6 candidates</button>}
+            <button type="button" onClick={g6.refreshCapabilities}>Reload test sites</button>}
         </>
       )}
       <div role="status" aria-live="polite">
-        {evaluation.status === "loading" && "Evaluating synthetic fixture…"}
+        {evaluation.status === "loading" && "Evaluating site…"}
         {evaluation.status === "cancelled" && "Assessment cancelled."}
-        {evaluation.status === "idle" && request && "Awaiting evaluation."}
         {result && <G6ResultSummary assessment={result} />}
       </div>
       {evaluation.status === "error" && <p role="alert">{errorMessages[evaluation.error]}</p>}

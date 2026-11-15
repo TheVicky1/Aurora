@@ -7,6 +7,7 @@ import { M7TradeStudy } from "./M7TradeStudy";
 import styles from "./workspace.module.css";
 
 import { useEffect, useRef, useState } from "react";
+import { MapAssessmentControls, MapSiteAssessment } from "./MapAssessment";
 import { useExplorer } from "@/lib/explorer/context";
 import { LANDING_CANDIDATES } from "@/lib/explorer/data";
 
@@ -27,7 +28,7 @@ export function CandidateComparisonModal({
     selectCandidate
   } = useExplorer();
 
-  const [activeTab, setActiveTab] = useState<"benchmark" | "g6" | "m7">("benchmark");
+  const [activeTab, setActiveTab] = useState<"sites" | "benchmark" | "g6" | "m7">("sites");
   const showG6 = activeTab === "g6";
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -38,11 +39,11 @@ export function CandidateComparisonModal({
   }, [isOpen]);
 
   const dialogTitle =
-    activeTab === "g6"
-      ? "G6 candidate comparison"
+    activeTab === "sites" ? "Map site comparison" : activeTab === "g6"
+      ? "Test site comparison"
       : activeTab === "m7"
-      ? "Gate M7 Pareto Trade Study & Decision Package"
-      : "Benchmark Candidate Preview (not Python G6)";
+      ? "Mission trade-offs"
+      : "Reference site comparison";
 
   return (
     <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="comparison-dialog-title" onCancel={onClose}
@@ -75,7 +76,7 @@ export function CandidateComparisonModal({
               )}
               {activeTab === "m7" && (
                 <div className="text-[10px] text-emerald-400">
-                  Goldberg Fast Non-Dominated Sorting · Multi-Criteria Stakeholder Trade Study
+                  Compare competing mission priorities
                 </div>
               )}
             </div>
@@ -92,10 +93,34 @@ export function CandidateComparisonModal({
         </div>
 
         <nav className={styles.terrainTabs} aria-label="Comparison evidence source">
+          <button type="button" aria-pressed={activeTab === "sites"} onClick={() => setActiveTab("sites")}>Map site scores</button>
           <button type="button" aria-pressed={activeTab === "benchmark"} onClick={() => setActiveTab("benchmark")}>Benchmark preview</button>
-          <button type="button" aria-pressed={activeTab === "g6"} onClick={() => setActiveTab("g6")}>G6 comparison</button>
-          <button type="button" aria-pressed={activeTab === "m7"} onClick={() => setActiveTab("m7")}>Gate M7 Pareto Trade Study</button>
+          <button type="button" aria-pressed={activeTab === "g6"} onClick={() => setActiveTab("g6")}>Test sites</button>
+          <button type="button" aria-pressed={activeTab === "m7"} onClick={() => setActiveTab("m7")}>Mission trade-offs</button>
         </nav>
+
+        {activeTab === "sites" && (
+          <section className={styles.comparisonScroll} aria-label="Backend map site comparison">
+            <MapAssessmentControls />
+            <fieldset>
+              <legend>Sites to compare</legend>
+              {LANDING_CANDIDATES.map(site => (
+                <label className={styles.comparisonChoice} key={site.id}>
+                  <input type="checkbox" checked={state.comparisonCandidateIds.includes(site.id)} onChange={() => toggleCompareCandidate(site.id)} />
+                  {site.name}
+                </label>
+              ))}
+            </fieldset>
+            <div className={styles.comparisonGrid}>
+              {comparisonCandidates.map(site => (
+                <article className={styles.comparisonCard} key={site.id} aria-label={site.name}>
+                  <h4>{site.name}</h4>
+                  <MapSiteAssessment id={site.id} />
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         {activeTab === "m7" && (
           <div className="flex-1 overflow-auto p-6">

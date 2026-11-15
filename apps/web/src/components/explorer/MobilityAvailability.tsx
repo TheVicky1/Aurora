@@ -14,7 +14,7 @@ export function MobilityAvailability() {
       <h3>Rover mobility</h3>
       {route ? (
         <>
-          <p>Synthetic G7 traverse · Standard Polar Rover</p>
+          <p>Synthetic traverse · Standard Polar Rover</p>
           <svg viewBox="0 0 60 60" className={styles.traverseMap} role="img" aria-label="Synthetic traverse grid">
             <polyline points={route.path.map(([row, col]) => `${col + .5},${row + .5}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="1" />
             {route.waypoints.map(([row, col], i) =>
@@ -30,9 +30,9 @@ export function MobilityAvailability() {
           </dl>
         </>
       ) : <p role="status">{!candidateId ? "Select a candidate to check route availability."
-        : data === undefined ? "Loading traverse preview…" : "No synthetic traverse is available for this fixture."}</p>}
+        : data === undefined ? "Loading traverse preview…" : "No route preview for this site."}</p>}
       {data === null && <button type="button" onClick={retry}>Retry traverse preview</button>}
-      <p>Preview waypoints and rover profile are fixed. Live route planning requires approved site terrain.</p>
+      <p>This preview uses a fixed rover and route.</p>
     </section>
   );
 }
