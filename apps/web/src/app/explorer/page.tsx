@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AuroraHeroLoader } from "@/components/explorer/AuroraHeroLoader";
 import { BottomBar } from "@/components/explorer/BottomBar";
 import { CandidateComparisonModal } from "@/components/explorer/CandidateComparisonModal";
 import { GuidedModeModal } from "@/components/explorer/GuidedModeModal";
@@ -50,6 +51,7 @@ function ExplorerInner() {
 
   return (
     <div className={styles.root} data-panel={mobilePanel ?? "none"}>
+      <AuroraHeroLoader />
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Michroma&family=Space+Grotesk:wght@400;500;600;700&display=swap" />
       {/* Top Header */}
       <Header

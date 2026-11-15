@@ -1,0 +1,318 @@
+.auroraLoader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background-color: #05070B;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), visibility 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auroraLoader[data-state="complete"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.auroraSymbolStage {
+  position: relative;
+  width: clamp(180px, 26vw, 296px);
+  aspect-ratio: 484 / 369;
+  display: grid;
+  place-items: center;
+}
+
+.auroraChoreographySvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.auroraLoader[data-state="playing"] .auroraSymbolStage {
+  animation: stageFinalDissolve 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes stageFinalDissolve {
+  0%,
+  88% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.012);
+  }
+}
+
+/* ==========================================================================
+   STAGE 1 — STAR IGNITION (0.0s – 0.5s) & STAGE 4 FINAL GLINT (1.85s – 2.18s)
+   ========================================================================== */
+.layerStarArtwork {
+  opacity: 0;
+}
+
+.auroraLoader[data-state="playing"] .layerStarArtwork {
+  animation: starArtworkReveal 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes starArtworkReveal {
+  0%,
+  3% {
+    opacity: 0;
+  }
+  18%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.animStarIgnition {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 249.0px 147.8px;
+}
+
+.auroraLoader[data-state="playing"] .animStarIgnition {
+  animation: starIgnitionAndFinalGlint 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes starIgnitionAndFinalGlint {
+  0% {
+    opacity: 0;
+    transform: scale(0.08);
+  }
+  5% {
+    opacity: 1;
+    transform: scale(0.22);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  20%,
+  72% {
+    opacity: 0.16;
+    transform: scale(0.68);
+  }
+  77% {
+    opacity: 0.92;
+    transform: scale(1.02);
+  }
+  87%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* ==========================================================================
+   STAGE 2 — CYAN ORBITAL SWEEP (0.5s – 1.3s)
+   ========================================================================== */
+.animOrbitalMaskStroke {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+}
+
+.auroraLoader[data-state="playing"] .animOrbitalMaskStroke {
+  animation: orbitalProgressiveReveal 2500ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes orbitalProgressiveReveal {
+  0%,
+  19% {
+    stroke-dashoffset: 1000;
+  }
+  52%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animOrbitalHighlightTrace {
+  stroke-dasharray: 190 1000;
+  stroke-dashoffset: 200;
+  opacity: 0;
+}
+
+.auroraLoader[data-state="playing"] .animOrbitalHighlightTrace {
+  animation: orbitalHighlightTravel 2500ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes orbitalHighlightTravel {
+  0%,
+  19% {
+    opacity: 0;
+    stroke-dashoffset: 200;
+  }
+  23% {
+    opacity: 1;
+  }
+  49% {
+    opacity: 0.95;
+  }
+  54%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -860;
+  }
+}
+
+/* ==========================================================================
+   STAGE 3A — METALLIC LETTER A REVEAL (1.0s – 1.8s)
+   ========================================================================== */
+.animLetterAMask {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+}
+
+.auroraLoader[data-state="playing"] .animLetterAMask {
+  animation: letterAMaskExpand 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes letterAMaskExpand {
+  0%,
+  39% {
+    stroke-dashoffset: 1000;
+  }
+  72%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animMetallicSheen {
+  opacity: 0;
+  transform: translateY(80px);
+}
+
+.auroraLoader[data-state="playing"] .animMetallicSheen {
+  animation: metallicSheenPass 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes metallicSheenPass {
+  0%,
+  40% {
+    opacity: 0;
+    transform: translateY(90px);
+  }
+  54% {
+    opacity: 0.85;
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateY(-90px);
+  }
+}
+
+/* ==========================================================================
+   STAGE 3B — LUNAR SURFACE & AMBER MARKER REVEAL (1.12s – 1.8s)
+   ========================================================================== */
+.animLunarAmberMask {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+}
+
+.auroraLoader[data-state="playing"] .animLunarAmberMask {
+  animation: lunarAmberMaskExpand 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes lunarAmberMaskExpand {
+  0%,
+  44% {
+    stroke-dashoffset: 1000;
+  }
+  72%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animAmberGlow {
+  opacity: 0;
+}
+
+.auroraLoader[data-state="playing"] .animAmberGlow {
+  animation: amberWarmHighlight 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes amberWarmHighlight {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 0.9;
+  }
+  74%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   STAGE 4 — COMPLETE COMPOSITE LOCKUP (1.8s – 2.5s)
+   ========================================================================== */
+.layerCompleteSymbol {
+  opacity: 0;
+}
+
+.auroraLoader[data-state="playing"] .layerCompleteSymbol {
+  animation: completeSymbolLock 2500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes completeSymbolLock {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  74%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.skipHint {
+  position: absolute;
+  bottom: 24px;
+  color: #7bc9f499;
+  font-family: "Space Grotesk", Inter, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0;
+  animation: skipHintFadeIn 1000ms ease-in 1000ms forwards;
+  pointer-events: none;
+}
+
+@keyframes skipHintFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auroraLoader[data-state="playing"] .auroraSymbolStage {
+    animation-duration: 1200ms;
+  }
+  .auroraLoader[data-state="playing"] .layerCompleteSymbol {
+    opacity: 1;
+    animation: none;
+  }
+  .auroraLoader[data-state="playing"] .layerStarArtwork,
+  .auroraLoader[data-state="playing"] .animStarIgnition,
+  .auroraLoader[data-state="playing"] .animOrbitalMaskStroke,
+  .auroraLoader[data-state="playing"] .animOrbitalHighlightTrace,
+  .auroraLoader[data-state="playing"] .animLetterAMask,
+  .auroraLoader[data-state="playing"] .animMetallicSheen,
+  .auroraLoader[data-state="playing"] .animLunarAmberMask,
+  .auroraLoader[data-state="playing"] .animAmberGlow {
+    animation: none;
+  }
+}

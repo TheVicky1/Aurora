@@ -74,3 +74,15 @@ if (header instanceof HTMLElement && toggle instanceof HTMLButtonElement && link
   setOpen(false);
   header.hidden = false;
 }
+
+// Immediate visual transition when entering the Explorer
+document.addEventListener('click', event => {
+  const link = event.target instanceof Element ? event.target.closest('a[href="/explorer"], [data-product-entry]') : null;
+  if (!link) return;
+  const loader = document.getElementById('aurora-loader');
+  if (loader) {
+    loader.setAttribute('data-state', 'playing');
+    loader.removeAttribute('aria-hidden');
+    document.body.setAttribute('data-hero-ready', 'false');
+  }
+});
