@@ -59,8 +59,6 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
           <button type="button" onClick={g6.refreshCapabilities}>Retry loading test sites</button>
         </>
       )}
-      {g6.evaluation.status === "computed" &&
-        <p>Selected fixture hard constraints passed: {g6.evaluation.result.assessment.hard_constraints_passed ? "Yes" : "No"}</p>}
       {g6.discovery.status === "ready" && ids.length === 0 && <p role="status">No test sites found.</p>}
     </section>
   );

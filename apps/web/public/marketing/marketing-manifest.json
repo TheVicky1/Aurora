@@ -57,8 +57,8 @@
     },
     {
       "path": "styles.css",
-      "bytes": 137853,
-      "sha256": "9e3f7b936ebce6d5ba6c6eb68c4d6548553c0a76cea11c0dd42860ed6aa69ece"
+      "bytes": 137643,
+      "sha256": "3cfe05fbb5555084f83b076da76ad9777cf2cdd59f42e8a540862a37e9db03be"
     },
     {
       "path": "loader.js",
@@ -77,8 +77,8 @@
     },
     {
       "path": "starfield.js",
-      "bytes": 6646,
-      "sha256": "d95376a490f8d037146e9117197349e4f9d7b71c0986e8eeae1cfe93125df196"
+      "bytes": 6653,
+      "sha256": "e275c102f21d2431b18892e3b6e64a10a3f8697a32db46b2df82ad412003c5ac"
     },
     {
       "path": "lunar-lod-shader.js",
@@ -97,8 +97,8 @@
     },
     {
       "path": "moon-scene.js",
-      "bytes": 33586,
-      "sha256": "202f4f9027010489f4c8798ad5147f960774c5e89ae0f27cb5e02570a41d2442"
+      "bytes": 32693,
+      "sha256": "4f3e34f1c41637c3a7041635b88d8f6c49ba9369d01fb19224d8aaf4f49e3401"
     },
     {
       "path": "contact-scene.js",
@@ -259,6 +259,11 @@
       "path": "public/images/aurora-moon-transparent.svg",
       "bytes": 3797126,
       "sha256": "5b819743bf206a0b67dcfce9890d914c9c9bd34766fb12f9fedd994890e4bad1"
+    },
+    {
+      "path": "public/images/aurora-starfield-wide.webp",
+      "bytes": 338408,
+      "sha256": "aadd681d260814cb3cab5a4aff7c9cd683a6db11cf8a7092c528f256b8a7229d"
     },
     {
       "path": "public/images/lower-space.svg",

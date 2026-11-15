@@ -317,8 +317,7 @@ export function initAuroraMoonHeroScene()                           {
   function populateTextureFromUrl(
     tex,
     url,
-    onDone,
-    shouldUpload
+    onDone
   ) {
     if (!gl || !tex) return;
     const img = new Image();
@@ -326,7 +325,6 @@ export function initAuroraMoonHeroScene()                           {
 
     const upload = () => {
       if (!gl || !tex) return;
-      if (shouldUpload && !shouldUpload()) return;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -348,7 +346,7 @@ export function initAuroraMoonHeroScene()                           {
           maxAnisotropy
         );
       }
-      onDone();
+      onDone(img);
     };
 
     img.onload = () => {
@@ -371,32 +369,13 @@ export function initAuroraMoonHeroScene()                           {
   const galaxyTex = createPlaceholderTexture([5, 5, 7, 255]);
 
   let galaxyLoaded = false;
-  let isMobileGalaxy = window.innerWidth <= 768;
-  const galaxyDesktopRes                   = [2560, 1440];
-  const galaxyMobileRes                   = [1080, 1920];
-  let activeGalaxyRes                   = isMobileGalaxy ? galaxyMobileRes : galaxyDesktopRes;
-  let currentGalaxyRequestId = 0;
-
-  function loadGalaxyTexture(mobile         )       {
-    const reqId = ++currentGalaxyRequestId;
-    const url = mobile
-      ? "/public/images/aurora-galaxy-bg-mobile.webp"
-      : "/public/images/aurora-galaxy-bg-desktop.webp";
-    const targetRes = mobile ? galaxyMobileRes : galaxyDesktopRes;
-    populateTextureFromUrl(
-      galaxyTex,
-      url,
-      () => {
-        if (reqId === currentGalaxyRequestId) {
-          activeGalaxyRes = targetRes;
-          galaxyLoaded = true;
-        }
-      },
-      () => reqId === currentGalaxyRequestId
-    );
-  }
-
-  loadGalaxyTexture(isMobileGalaxy);
+  let galaxyWidth = 1;
+  let galaxyHeight = 1;
+  populateTextureFromUrl(galaxyTex, "/public/images/aurora-starfield-wide.webp", (image) => {
+    galaxyWidth = image.naturalWidth;
+    galaxyHeight = image.naturalHeight;
+    galaxyLoaded = true;
+  });
 
   let lod1Requested = false;
   let lod2Requested = false;
@@ -743,7 +722,7 @@ export function initAuroraMoonHeroScene()                           {
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, galaxyTex);
     gl.uniform1i(starGalaxyTexLoc, 4);
-    gl.uniform2f(starGalaxyResLoc, activeGalaxyRes[0], activeGalaxyRes[1]);
+    gl.uniform2f(starGalaxyResLoc, galaxyWidth, galaxyHeight);
     gl.uniform1f(starGalaxyLoadedLoc, galaxyLoaded ? 1.0 : 0.0);
 
     gl.uniform2f(starResLoc, canvas.width, canvas.height);
@@ -873,11 +852,6 @@ export function initAuroraMoonHeroScene()                           {
     measureScrollTrack();
     resizeCanvas();
     updateScrollProgress();
-    const nowMobile = window.innerWidth <= 768;
-    if (nowMobile !== isMobileGalaxy) {
-      isMobileGalaxy = nowMobile;
-      loadGalaxyTexture(isMobileGalaxy);
-    }
   };
   const onVisibilityChange = () => {
     isPageVisible = !document.hidden;

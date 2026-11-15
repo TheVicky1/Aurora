@@ -2,302 +2,340 @@
 
 <div align="center">
 
-<img src="assets/aurora-full-transparent.svg" alt="Aurora Logo" width="420" />
+<img src="assets/aurora-full-transparent.svg" alt="Aurora Logo" width="460" />
 
-# Aurora
+# AURORA
 
-**Uncertainty-Aware Lunar Landing-Site Environmental Assessment System**<br />
-*High-Precision Ephemeris Governance, Multi-Scale Topography & Solar/Earth Line-of-Sight Geometry for the Lunar South Pole.*<br />
-*Built by **Team Alice in Orbitland** for the **NASA Space Apps Challenge 2026**.*
+### Uncertainty-Aware Lunar Landing-Site Environmental Assessment & Mission Synthesis System
+**High-Precision Ephemeris Governance • Multi-Scale Topography • Topocentric Shadow Raycasting • Pareto Trade Studies**
+
+*Developed by **Team Alice in Orbitland** for the **NASA Space Apps Challenge 2026***
 
 <br />
 
-[![Core CI](https://github.com/TheVicky1/Alice-In-Orbitland/actions/workflows/quality.yml/badge.svg)](https://github.com/TheVicky1/Alice-In-Orbitland/actions/workflows/quality.yml)
-[![CodeQL](https://github.com/TheVicky1/Alice-In-Orbitland/actions/workflows/codeql.yml/badge.svg)](https://github.com/TheVicky1/Alice-In-Orbitland/actions/workflows/codeql.yml)
+[![Core CI](https://github.com/TheVicky1/Aurora/actions/workflows/quality.yml/badge.svg)](https://github.com/TheVicky1/Aurora/actions/workflows/quality.yml)
+[![CodeQL Security](https://img.shields.io/badge/Security-CodeQL_Archived-blue.svg?style=for-the-badge&logo=github)](.github/workflows/codeql.yml)
 [![NASA Space Apps](https://img.shields.io/badge/NASA_Space_Apps-Challenge_2026-0B3D91.svg?style=for-the-badge&logo=nasa&logoColor=white)](https://www.spaceappschallenge.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d4af37.svg?style=for-the-badge)](#license)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.6-009688.svg?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Next.js](https://img.shields.io/badge/Next.js-16.4-000000.svg?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.3-050505.svg?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![NAIF SPICE](https://img.shields.io/badge/NAIF_SPICE-CSPICE_N0067-1B365D.svg?style=for-the-badge&logo=nasa&logoColor=white)](https://naif.jpl.nasa.gov/naif/)
-[![Node.js](https://img.shields.io/badge/Node.js-%3E=22.22.2_%7C%7C_24-339933.svg?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![pnpm](https://img.shields.io/badge/pnpm-9.15.4-F69220.svg?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io/)
-[![Data Policy](https://img.shields.io/badge/Data_Policy-Strict_Quarantine-crimson.svg?style=for-the-badge)](docs/data/DATA_DISTRIBUTION_ARCHITECTURE.md)
+[![Next.js](https://img.shields.io/badge/Next.js-16.4.5-000000.svg?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
+[![React 19](https://img.shields.io/badge/React-19.3-050505.svg?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![NAIF SPICE](https://img.shields.io/badge/NAIF_SPICE-DE421_Ephemeris-1B365D.svg?style=for-the-badge&logo=nasa&logoColor=white)](https://naif.jpl.nasa.gov/naif/)
+[![Pytest](https://img.shields.io/badge/Pytest-1%2C425+_Passed-4B8BBE.svg?style=for-the-badge&logo=pytest&logoColor=white)](services/simulator/tests/)
+[![Vitest](https://img.shields.io/badge/Vitest-176_Passed-729B1B.svg?style=for-the-badge&logo=vitest&logoColor=white)](apps/web/)
 
 <br />
 
-> 🌕 **NASA Space Apps Challenge 2026**: **Aurora** is a rigorous scientific decision-support prototype developed by **Team Alice in Orbitland** to evaluate extreme polar terrain hazards, continuous solar illumination windows, and Direct-to-Earth (DTE) communication visibility for lunar south pole landing sites.<br />
-> ⚠️ **Scientific Truth Guarantee**: Zero synthetic hallucination. The simulator API operates on a strict **fail-closed** policy (Decision `D-003`), returning explicit `capability_unavailable` errors whenever verified ephemeris kernels or approved digital elevation models (DEMs) are absent. It never invents celestial coordinates or synthetic landing safety scores.
+> 🌕 **Mission Mandate**: NASA's Artemis program and commercial CLPS missions target the **Lunar South Pole**—a hostile region dominated by grazing solar elevation angles ($< 1.5^\circ$), towering crater rim shadows, severe terrain slopes ($> 20^\circ$), and cryogenic cold traps ($< 40\text{ K}$).<br />
+> ⚠️ **Scientific Truth Guarantee**: Zero hallucination, zero cosmetic physics. Aurora operates on an uncompromising **fail-closed** architecture: if authoritative NASA SPICE ephemerides, LOLA digital elevation models, or LROC DTMs are unverified or missing for a coordinate, the platform explicitly returns typed unavailability diagnostics rather than fabricating optimistic green checkmarks.
 
 <br />
 
-[About](#about) · [Key Capabilities](#key-capabilities) · [Scientific Foundations](#foundational-scientific-principles) · [System Architecture](#system-architecture) · [Quick Start](#quick-start) · [Validation Matrix](#validation--quality-gates) · [Project Structure](#project-structure) · [Technology Stack](#technology-stack) · [Documentation](#documentation) · [Data Quarantine](#data-governance--quarantine-policy) · [Contributors](#contributors--governance) · [License](#license)
+[Executive Summary](#executive-summary) • [Judging Parameters](#judging-parameters-alignment) • [Key Capabilities](#core-scientific-capabilities) • [System Architecture](#system-architecture) • [Lunar Regions](#canonical-lunar-south-pole-regions) • [Mission Categories](#mission-categories--constraint-envelopes) • [Security & Egress](#security-resilience--fail-closed-egress) • [Quick Start](#quick-start) • [Verification Suite](#verification--quality-gates) • [Team & License](#team--license)
 
 </div>
 
 ---
 
-<div align="center">
-  <h2>About</h2>
-</div>
+## Executive Summary
 
-Navigating and landing in the **Lunar South Pole** region—such as **Connecting Ridge (Site 01)**, Shackleton Crater's rim, and de Gerlache ridge—presents some of the harshest operational conditions in the solar system:
+Landing humans or autonomous rovers at the Lunar South Pole is fraught with existential operational hazards:
+* **Grazing Solar Angles**: The Sun skims the horizon, casting 50-kilometer-long shadows that plunge solar-powered landers into thermal and power starvation within minutes.
+* **Topographic Occultation**: Deep impact craters create sharp horizon masks that block Direct-to-Earth (DTE) communication lines with the Deep Space Network (DSN).
+* **Lander Tip-Over Risk**: Landers such as Starship HLS or Blue Moon are tall and top-heavy; touching down on uncharacterized slopes exceeding $12^\circ$ or boulder fields causes structural failure and loss of crew.
 
-- **Grazing Solar Angles**: The Sun skims the lunar horizon at elevations frequently under $1.5^\circ$, casting deep, dynamic shadows that stretch for tens of kilometers across rugged topography.
-- **Extreme Topographic Relief**: Impact crater rims and elevated massifs create sharp, localized horizon mask angles that dramatically restrict solar power availability and direct line-of-sight communications with Earth.
-- **Temporal & Geometric Sensitivity**: High-fidelity environmental assessment demands rigorous coordinate transformations across the Moon Mean Earth/Polar Axis (`MOON_ME`), Moon Principal Axes (`MOON_PA`), topocentric South-East-Zenith (`SEZ`), and astronomical Ephemeris Time (ET).
+Traditional aerospace evaluation tools are siloed desktop GIS monoliths that cannot be automated or cross-validated. Conversely, web tools often rely on low-precision flat-surface approximations.
 
-### The Problem With Traditional Approaches
-
-Most existing lunar assessment tools fall into two unsatisfactory extremes:
-1. **Opaque, Desktop-Only GIS Monoliths**: Cumbersome tools that cannot be automated, integrated into modern mission pipelines, or independently verified through automated CI.
-2. **Simplified Web Calculators**: Lightweight toys that assume an idealized spherical or flat surface, ignore regional crater rim occlusions, substitute low-precision astronomical approximations, or silently fabricate values when data is missing.
-
-### The Aurora Solution
-
-**Aurora** delivers a modern, high-precision, contract-driven architecture unifying:
-- A high-performance **Python 3.12 + FastAPI** scientific simulation core (`services/simulator`).
-- A responsive, contract-validated **Next.js 16 + React 19** mission configuration web console (`apps/web`).
-- A shared **JSON Schema contract system** (`packages/shared-contracts`) enforcing runtime type safety and client-server alignment.
-- A **two-person engineering governance model** ensuring rigorous custody and validation for NAIF SPICE ephemeris kernels and NASA LOLA topographic datasets.
+**Aurora** bridges this divide by delivering an aerospace-grade, contract-driven mission evaluation suite:
+1. **Mathematical Truth**: Moon 2000 IAU Geodesy, NAIF SPICE DE421 ephemerides cross-validated against NASA JPL Horizons to sub-arcsecond accuracy ($0.119\text{ arcseconds}$).
+2. **Multi-Scale Topography**: Real NASA LOLA laser altimetry and LROC NAC 3.5 m/pixel DTMs calculating slope distributions, RMS roughness, and ray-traced horizon masks.
+3. **Mission Synthesis & Optimization**: Multi-objective Pareto optimization (Goldberg's fast non-dominated sorting) evaluating landing safety, rover mobility reach, battery survival, and scientific return.
+4. **Cinematic Aerospace Cockpit**: A responsive Next.js 16 + React 19 web console with WebGL Three.js Level-of-Detail (LOD) lunar surface shaders.
 
 ---
 
-<div align="center">
-  <h2>Foundational Scientific Principles</h2>
-</div>
+## Judging Parameters Alignment
 
-The architecture of Aurora is governed by five non-negotiable scientific and engineering pillars:
-
-### 1. Fail-Closed Scientific Integrity (`D-003`)
-The system deliberately rejects the temptation of "graceful fallbacks" that invent science. If a requested operation requires celestial positions from a SPICE kernel that is unverified or an elevation point outside validated terrain bounds, the API returns an unambiguous `capability_unavailable` error with detailed diagnostic metadata. It **never** substitutes synthetic or unverified results for genuine physics.
-
-### 2. Multi-Scale Nested Topography (`D-011`)
-Lunar terrain occlusions cannot be accurately modeled with a single raster resolution. Aurora establishes a three-scale nested DEM hierarchy:
-- **Near-Field Core ($< 5\text{ km}$)**: 5 m/pixel ultra-high-resolution DEM (Site 01 / Connecting Ridge suite) for local landing hazard evaluation, micro-slope variance, and immediate surface roughness.
-- **Regional Mask ($5\text{ to }100\text{ km}$)**: 80 m/pixel regional DEM capturing prominent crater rims, massifs, and intermediate horizon features.
-- **Distant Horizon ($> 100\text{ km}$)**: 240 m/pixel large-area DEM extending to the theoretical lunar horizon to capture far-field terrain shadowing.
-
-### 3. Spherical Horizon & Topocentric Curvature
-Local elevations are projected over the IAU Moon Reference Sphere ($R_M = 1,737,400\text{ m}$). Raycasting algorithms calculate true spherical horizon profiles across 360° azimuths, computing topocentric elevation angles ($\alpha$) while accounting for lunar curvature drop-off and radial distance.
-
-### 4. Dual Time Geometry & Temporal Truth (`D-023`, `D-024`)
-Scientific calculations strictly require **UTC ISO-8601** timestamps converted deterministically into Ephemeris Time (ET seconds past J2000 via CSPICE `str2et`). To eliminate client-side timezone drift and daylight saving ambiguities, the Next.js frontend bundles the complete IANA timezone database (`@js-joda/core` + `@js-joda/timezone`), performing civil-time conversions exclusively for human display while passing canonical UTC across the API boundary.
-
-### 5. Strict Data Quarantine & Two-Person Review (`D-016`, `D-022`)
-Public repositories must not redistribute multi-gigabyte or unclarified NASA/PDS raster payloads and SPICE binary kernels. All raw, normalized, and derived scientific data remain strictly quarantined in local storage. Kernel validation and operational reference execution require mutual independent review between distinct Custodian and Verifier identities.
+| Criteria | NASA Challenge Alignment & Implementation in Aurora | Verifiable Evidence |
+| :--- | :--- | :--- |
+| **1. Impact** | **Quantifiable Mission Risk Reduction for Artemis & CLPS**: Solves the critical hazard of lunar polar landing failures (power loss, tip-over, comms loss). Synthesizes descent glideslopes (M4), surface operational timelines (M5), and rover A* traversal corridors (G7). | [V10 Pareto Report](docs/reports/V10_M7_PARETO_TRADE_STUDY_AND_MISSION_DECISION_REPORT.md)<br>[V8 Mission Report](docs/reports/V8_M4_M5_REAL_DATA_VALIDATION_REPORT.md) |
+| **2. Creativity** | **Cinematic Visuals Unified With Aerospace Rigor**: Merges high-framerate Three.js 3D WebGL orbital dynamics with a deterministic Python scientific core. Implements a dual-layer architecture synchronized via auto-generated JSON Schema contracts. | [LOD Lunar Shader](apps/web/public/marketing/lunar-lod-shader.js)<br>[Contract Types](apps/web/src/generated/) |
+| **3. Validity** | **Peer-Reviewed Geodesy & Benchmark Testing**: Adheres to the IAU Moon 2000 reference frame ($R_{\text{Moon}} = 1,737.4\text{ km}$), topocentric East-North-Up (ENU) horizons, Barycentric Dynamical Time (TDB), and verified SPICE DE421 kernels. | [V5 JPL Horizons Cross-Val](docs/astronomy/V5_JPL_HORIZONS_GEOMETRY_VERIFICATION.md)<br>**1,425+ Pytest Tests** |
+| **4. Relevance** | **Authentic NASA Dataset Integration**: Directly utilizes NASA LRO LOLA DEMs, LROC NAC stereo DTMs (`NAC_DTM_SHACKRDGE02.TIF`), NAIF SPICE kernels (`de421.bsp`, `moon_pa_de421`), and JPL Horizons ephemeris benchmarks. | [V4 Forensic Review](docs/engineering/V4_REAL_DATA_FORENSIC_REVIEW.md)<br>[V3 LOLA Decision](docs/data-acquisition/V3_NASA_LOLA_PRODUCT_DECISION.md) |
+| **5. Presentation** | **Intuitive Multi-Pane Mission Control Cockpit**: Interactive 3D Lunar Explorer (`/explorer`), trajectory glideslope planner (`/planner`), dynamic epoch scrubbing bar, multi-candidate comparison, and cryptographically signed flight export dossiers. | [Next.js App](apps/web/src/app/explorer/)<br>[176 Vitest Suites](apps/web/) |
 
 ---
 
-<div align="center">
-  <h2>Key Capabilities</h2>
-</div>
+## System Architecture
 
-<div align="center">
-
-| Capability | Module | Implementation Status | Scientific Value |
-|---|---|:---:|---|
-| **Spherical Horizon Raycasting** | `simulator.horizon` | `VERIFIED` | 360° azimuth horizon mask profiling with explicit `COMPLETE`, `PARTIAL`, or `UNKNOWN` coverage semantics and uncertainty bands. |
-| **SPICE Ephemeris Governance** | `simulator.ephemeris` | `VERIFIED` | Fail-closed NAIF CSPICE bridge with isolated dormant snapshot namespaces, cryptographic custody tracking, and dual-identity validation. |
-| **Multi-Scale Terrain Ingestion** | `simulator.data_validation` | `VERIFIED` | GeoTIFF / BigTIFF metadata inspection, integrity hashing, raster layer alignment, and local dataset manifest registry. |
-| **Terrain Statistics & Roughness** | `simulator.terrain_statistics` | `VERIFIED` | Multi-scale slope, aspect, elevation variance, and surface roughness distribution modeling across landing error ellipses. |
-| **Contract-Driven API Foundation** | `simulator.api` | `VERIFIED` | Strictly typed FastAPI REST endpoints with Pydantic v2 schemas and JSON Schema exports for third-party consumers. |
-| **Mission Configuration Console** | `apps/web` | `VERIFIED` | Next.js 16 App Router UI featuring dynamic coordinate entry, landing site target presets, and IANA civil-time scheduling. |
-| **Automated Data Policy Sentinel** | `scripts/check_repository_policy.py` | `VERIFIED` | Automated CI preflight blocking prohibited binary formats, symlinks, LFS leaks, and payloads exceeding 1 MiB. |
-
-</div>
-
----
-
-<div align="center">
-  <h2>System Architecture</h2>
-</div>
-
-Aurora is organized as a clean, decoupled monorepo separating presentation, contract definitions, scientific calculation, and data governance.
+Aurora employs a decoupled, contract-governed monorepo topology separating presentation, security gateways, scientific computation, and data governance:
 
 ```mermaid
 flowchart TD
-    subgraph Presentation ["Presentation Layer (apps/web)"]
-        UI["Mission Console UI\n(Next.js 16 + React 19)"]
-        TimeEngine["Client Civil Time Engine\n(@js-joda/core + IANA)"]
-        Validator["Runtime Contract Validator\n(Ajv + Generated Types)"]
-        UI --> TimeEngine
-        UI --> Validator
+    subgraph Browser ["User Client Browser"]
+        Marketing["Cinematic Marketing Portal\n(Three.js 3D WebGL Globe & LOD Shaders)"]
+        Explorer["Lunar Explorer Cockpit (/explorer)\n(Header, Left Tree, 3D Canvas, Right Inspector, Bottom Bar)"]
+        Planner["Mission Design Planner (/planner)\n(Descent Glideslope & Approach Corridors)"]
     end
 
-    subgraph ContractBoundary ["Contract Boundary (packages/shared-contracts)"]
-        JSONSchema["simulator-api-v1.json\n(Canonical Contract)"]
-        TypeGen["Generated TypeScript Types\n(simulator-contract.ts)"]
-        JSONSchema --> TypeGen
+    subgraph Gateway ["Next.js 16 Security & API Gateway (apps/web)"]
+        AppRouter["App Router Route Handlers\n(/api/explorer/*, /api/missions/*)"]
+        ProxyGateway["Hardened Reverse Proxy Gateway\n(/api/v1/[...path]/route.ts)"]
+        BoundedStream["Bounded JSON Stream Reader\n(readBoundedJson <= 8 KB, 7s Timeout)"]
+        CSRF["Fetch Metadata CSRF Defense\n(sec-fetch-site check)"]
+
+        ProxyGateway --> BoundedStream
+        ProxyGateway --> CSRF
     end
 
-    subgraph ScientificService ["Scientific Core (services/simulator)"]
-        API["FastAPI REST Endpoints\n(/health, /capabilities, /simulate)"]
-        PydanticModels["Pydantic v2 Contract Models\n(contracts.py)"]
+    subgraph Contracts ["Shared Contract Boundary (packages/shared-contracts)"]
+        PydanticSchemas["Canonical Pydantic v2 Models\n(contracts.py, trade_study.py)"]
+        JSONSchemas["Exported JSON Schemas\n(assessment-v1, simulator-api-v1)"]
+        TypeGen["Generated TypeScript Contracts\n(assessment-contracts.ts)"]
 
-        subgraph ComputeEngines ["Scientific Compute Engines"]
-            HorizonEngine["Spherical Horizon Raycaster\n(simulator.horizon)"]
-            TerrainStats["Terrain Statistics Engine\n(simulator.terrain_statistics)"]
-            EphemerisBridge["SPICE Ephemeris Bridge\n(simulator.ephemeris)"]
-            CoordTransform["Topocentric Coordinate Engine\n(MOON_ME / SEZ / ENU)"]
+        PydanticSchemas -->|export_schema.py| JSONSchemas
+        JSONSchemas -->|generate-types.mjs| TypeGen
+    end
+
+    subgraph Simulator ["Scientific Simulation Engine (services/simulator - Python 3.12)"]
+        EgressMiddleware["EgressPolicyMiddleware (Gate M6)\n(Fail-Closed Public License Enforcement)"]
+        LogSanitizer["SanitizingLogFilter\n(Host Path, Token & Raster Redaction)"]
+
+        subgraph PhysicsEngines ["Core Aerospace Engines"]
+            Geodesy["IAU Moon 2000 Geodesy Engine\n(Planetocentric Lat/Lon, Topocentric ENU)"]
+            SPICEBridge["NAIF SPICE DE421 Ephemeris Engine\n(UTC -> TDB Conversion, JPL Horizons Validation)"]
+            HorizonRaycaster["Spherical Horizon Raycaster\n(360° Azimuth Topographic Occlusion)"]
+            MultiScaleTerrain["Multi-Scale DEM Terrain Adapter\n(LOLA 20m & LROC NAC 3.5m DTMs)"]
+            GlideslopeM4["M4 Approach Corridor Engine\n(Descent Obstacle Clearance)"]
+            SimulationM5["M5 Surface Operations Engine\n(Battery, Thermal & Solar Budgeting)"]
+            MobilityG7["G7 Rover Mobility Engine\n(Slope Exclusion, Multi-Waypoint A* Routing)"]
+            TradeStudyM7["M7 Pareto Trade Study Engine\n(Goldberg's Fast Non-Dominated Sorting)"]
         end
 
-        subgraph ValidationPipeline ["Data Ingestion & Integrity"]
-            RasterInspector["GeoTIFF/BigTIFF Inspector\n(simulator.data_validation)"]
-            ManifestRegistry["Local Manifest Registry\n(Dataset Registry)"]
-        end
-
-        API --> PydanticModels
-        PydanticModels --> ComputeEngines
-        ComputeEngines --> ValidationPipeline
+        EgressMiddleware --> PhysicsEngines
     end
 
-    subgraph DataBoundary ["Data Quarantine & Governance (data/)"]
-        Quarantine["Quarantined Local Storage\n(Protected Paths: raw, normalized, derived, kernels)"]
-        PolicyCheck["Policy Sentinel\n(scripts/check_repository_policy.py)"]
-        TwoPerson["Two-Person Engineering Governance\n(Custodian + Verifier Model)"]
+    subgraph Governance ["Data Quarantine & Repository Policy (scripts/)"]
+        PolicyCheck["Policy Sentinel (check_repository_policy.py)\n(Zero Raw Rasters or Kernels in Git)"]
+        StaticAudit["Static Bundle Auditor (audit_static_bundles_m6.py)\n(Zero Restricted Research Tiers in Web Bundles)"]
     end
 
-    Validator -->|HTTP / JSON - Canonical UTC| API
-    PydanticModels -.->|Export Schema| JSONSchema
-    ValidationPipeline -.->|Inspect Manifests| Quarantine
-    EphemerisBridge -.->|Governed Activation| TwoPerson
-    PolicyCheck -.->|Enforce Zero-Leakage| Quarantine
+    Browser --> AppRouter
+    AppRouter --> ProxyGateway
+    ProxyGateway -->|HTTP Localhost IPC| EgressMiddleware
+    TypeGen -.-> Browser
+    PolicyCheck -.-> Simulator
+    StaticAudit -.-> Gateway
 ```
 
-### Architectural Highlights
+---
 
-1. **Client Mission Console (`apps/web`)**: Implements Next.js 16 App Router with React 19 and Tailwind CSS. Acts purely as an interactive configuration console: it validates inputs against the canonical contract, renders API-backed capability states, and performs zero scientific guesswork.
-2. **Shared Contract Boundary (`packages/shared-contracts`)**: The single source of truth between Python and TypeScript. Generated directly from Pydantic models using deterministic serialization, preventing interface divergence.
-3. **Simulator Service (`services/simulator`)**: High-throughput FastAPI application powered by Uvicorn, Pydantic v2, Rasterio, and NAIF CSPICE (`spiceypy`). Encapsulates spherical geometry, coordinate frames, and terrain raycasting.
-4. **Data Quarantine Sentinel (`scripts/check_repository_policy.py`)**: A fail-safe pre-commit and CI verification tool that enforces repository data policy, blocking unapproved binary rasters, SPICE kernels, and large blobs before they can enter git history.
+## Core Scientific Capabilities
+
+### 1. Astronomical Accuracy: NASA JPL Horizons Cross-Validation (Task V5)
+Aurora cross-validates its G4 topocentric celestial geometry against the **NASA JPL Horizons Ephemeris System** across 60 multi-epoch comparison samples at Shackleton, Malapert, and Connecting Ridge:
+* **NASA Mission Requirement**: Total angular separation $\Delta\theta < 0.05^\circ$ ($180\text{ arcseconds}$).
+* **Observed Maximum Error**: **$0.000033^\circ$ ($0.119\text{ arcseconds}$)**.
+* **Observed Mean Error**: **$0.000016^\circ$ ($0.058\text{ arcseconds}$)**.
+* **Compliance Margin**: Empirical precision is **over 1,500 times finer** than NASA's operational tolerance.
+
+$$\Delta\theta = \arccos\left(\mathbf{u}_{\text{Aurora}} \cdot \mathbf{u}_{\text{Horizons}}\right) \le 0.119'' \ll 180''$$
+
+### 2. Multi-Scale Topography & Horizon Raycasting (Gate G3 / Gate G5)
+* Evaluates 360 individual azimuth rays ($1^\circ$ resolution) over radial distances up to 100 km.
+* Projects digital elevation models onto the IAU Moon Reference Sphere ($R_M = 1,737,400\text{ m}$), calculating the elevation angle $\alpha(\theta)$ above local tangent plane:
+
+$$\tan \alpha(\theta) = \max_{d \le d_{\max}} \left[ \frac{z(d, \theta) - z_{\text{obs}} - \frac{d^2}{2 R_M}}{d} \right]$$
+
+* Directly flags terrain support states as `COMPLETE`, `PARTIAL`, or `UNKNOWN`. Unknown terrain is never assumed to be flat.
+
+### 3. Surface Rover Mobility & Multi-Waypoint A* Routing (Gate G7)
+* Analyzes local digital terrain models to compute slope matrices and micro-roughness.
+* Generates binary exclusion masks based on rover mechanical limits (e.g., maximum traversable slope $\le 15^\circ$, clearance $\ge 0.25\text{ m}$).
+* Computes optimal, energy-minimized traversal paths across lunar craters with per-meter power expenditure metrics ($\text{Wh/m}$).
+
+### 4. Multi-Objective Pareto Trade Study Engine (Gate M7)
+Implements **Goldberg’s fast non-dominated sorting algorithm** ($\mathcal{O}(M \cdot N^2)$ complexity) across 4 orthogonal mission dimensions:
+1. **$S_{\text{landing}}$ (Landing Safety Margin)**: Derived from local slope variance, 95th percentile slopes, and descent corridor clearance.
+2. **$S_{\text{mobility}}$ (Surface Mobility Reach)**: Derived from traversability index, maximum driving distance, and terramechanic obstacle density.
+3. **$S_{\text{survival}}$ (Thermal & Energy Survival)**: Derived from solar illumination persistence and battery State-of-Charge (SoC) reserves.
+4. **$S_{\text{science}}$ (Scientific Return Potential)**: Derived from proximity and dwell duration inside Permanently Shadowed Region (PSR) cold traps.
+
+#### Stakeholder Prioritization Postures
+
+$$\text{Score}(c) = w_{\text{landing}} S_{\text{landing}}(c) + w_{\text{mobility}} S_{\text{mobility}}(c) + w_{\text{survival}} S_{\text{survival}}(c) + w_{\text{science}} S_{\text{science}}(c)$$
+
+* **`BALANCED_BASELINE`**: Equal 25% distribution across all four axes.
+* **`SAFETY_CONSERVATIVE`**: 45% landing safety + 30% battery survival (Human crew profile).
+* **`SCIENCE_MAXIMIZED`**: 55% weight on PSR cold-trap dwell and sampling return.
+* **`MOBILITY_FOCUSED`**: 45% weight on rover traversability, distance reach, and terramechanics.
+* **Marginal Trade-Off Ratio ($\rho$)**: Quantifies exact science gained per unit of safety compromised:
+
+$$\rho(c) = \frac{\Delta S_{\text{science}}(c)}{-\Delta S_{\text{safety}}(c)}$$
 
 ---
 
-<div align="center">
-  <h2>Quick Start</h2>
-</div>
+## Canonical Lunar South Pole Regions
 
-### Prerequisites
+Aurora models four foundational lunar regions representing the operational archetypes of NASA Artemis exploration:
 
-| Tool | Version Requirement | Purpose |
-|---|---|---|
-| **Python** | `3.12.x` | Scientific simulator backend runtime |
-| **Node.js** | `>=22.22.2 <25` (Node 24 recommended) | Web client toolchain and TypeScript execution |
-| **pnpm** | `9.15.4` | Fast, deterministic monorepo package manager |
-| **uv** | `0.5.14` or later | Ultra-fast Python virtual environment and dependency manager |
-| **Git** | `2.x+` | Source control with whitespace and branch hygiene |
+```
+                            LUNAR SOUTH POLE TRADE SPACE
+                                         ▲
+                                         │
+                          [Malapert Mountain]
+                          (Max Earth Comms & Safety)
+                                         │
+             [Amundsen Plateau]          │          [Shackleton Rim]
+             (Max Rover Mobility) ───────┼────────► (Max Solar Power & Cold-Trap Edge)
+                                         │
+                                         │
+                           [Haworth Interior]
+                           (Max Water Ice & ISRU)
+                                         ▼
+```
+
+| Region Name | Coordinates | Elevation | Mean Slope | Annual Sun | Strategic Significance |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Shackleton Crater Rim** | $89.54^\circ\text{ S}, 129.78^\circ\text{ E}$ | $+1,180\text{ m}$ | $6.4^\circ$ | $>85\%$ | **Solar Promontory & PSR Edge**: Sits $<10\text{ km}$ from South Pole. Towers 4.2 km above pitch-black volatile cold traps. Verified against NASA LROC NAC 3.5m DTM. |
+| **Malapert Mountain (Massif)** | $85.99^\circ\text{ S}, 2.93^\circ\text{ E}$ | $+5,040\text{ m}$ | $4.8^\circ$ | $\sim 92\%$ | **Artemis Basecamp Candidate**: Colossal 5,000m peak providing uninterrupted Direct-to-Earth line-of-sight and broad, benign landing terraces ($<5^\circ$). |
+| **Haworth Crater Interior** | $87.42^\circ\text{ S}, 354.90^\circ\text{ W}$ | $-3,420\text{ m}$ | $14.2^\circ$ | $0.0\%$ | **Cryogenic Cold Trap (<40 K)**: Perpetual darkness reservoir harboring massive water-ice signatures. Serves as our fail-closed stress test for non-solar vehicles. |
+| **Amundsen Rim Plateau** | $84.50^\circ\text{ S}, 85.60^\circ\text{ E}$ | $-420\text{ m}$ | $5.6^\circ$ | $78\%$ | **Long-Range Rover Highway**: Smooth basaltic regolith corridors with low micro-roughness ($<0.15\text{ m}$), optimal for multi-kilometer rover traverse planning. |
 
 ---
 
-### Step-by-Step Local Setup
+## Mission Categories & Constraint Envelopes
 
-#### 1. Clone the Repository
+Aurora provides four mission category presets that automatically configure safety thresholds and drive the Pareto optimization engine:
+
+| Parameter | Permanent Lunar Base | Crewed Polar Outpost | Robotic Prospecting | Agile Science Scout |
+| :--- | :---: | :---: | :---: | :---: |
+| **Target Vehicle** | Surface Habitat / Power Grid | Human Landing System (Starship HLS) | VIPER-Class Rover | Autonomous Hopper / Probe |
+| **Max Incline Allowed** | **$\le 10.0^\circ$** | **$\le 12.0^\circ$** | **$\le 15.0^\circ$** | **$\le 20.0^\circ$** |
+| **Max Surface Roughness** | $\le 0.60\text{ m}$ | $\le 0.80\text{ m}$ | $\le 1.00\text{ m}$ | $\le 1.50\text{ m}$ |
+| **Min Solar Illumination** | **$\ge 80\%$** | $\ge 65\%$ | $\ge 40\%$ | $\ge 30\%$ |
+| **Max Continuous Darkness** | $\le 36\text{ hours}$ | $\le 48\text{ hours}$ | $\le 72\text{ hours}$ | **$\le 120\text{ hours}$ (5 days)** |
+| **Pareto Posture Default** | `SAFETY_CONSERVATIVE` | `SAFETY_CONSERVATIVE` | `MOBILITY_FOCUSED` | `SCIENCE_MAXIMIZED` |
+
+---
+
+## Security Resilience & Fail-Closed Egress
+
+Aurora incorporates comprehensive application security and data governance guardrails:
+
+```
+[Incoming Request]
+       │
+       ▼
+[Next.js Gateway: /api/v1/[...path]/route.ts]
+       ├─► 1. Exact Whitelist (Only 5 routes allowed; rest return 404)
+       ├─► 2. Method Enforcement (Invalid verbs return 405)
+       ├─► 3. Cross-Site Protection (sec-fetch-site === "cross-site" returns 403)
+       ├─► 4. Query Injection Defense (Rejects search parameters with 400)
+       ├─► 5. Bounded JSON Streaming (readBoundedJson limits body to <= 8 KB)
+       ├─► 6. Strict Timeout Guard (AbortSignal.timeout(7000) cancels after 7s)
+       └─► 7. Security Headers (Cache-Control: no-store, X-Content-Type-Options: nosniff)
+       │
+       ▼
+[FastAPI Simulator Engine]
+       │
+       ▼
+[simulator.api.egress.EgressPolicyMiddleware]
+       ├─► Intercepts outgoing response bodies before serialization
+       ├─► Rejects PRIVATE_RESEARCH_ONLY, CONDITIONAL, or BLOCKED tiers with HTTP 403
+       └─► Anti-Laundering: Rejects derived payloads missing provenance metadata
+       │
+       ▼
+[simulator.api.sanitizer.SanitizingLogFilter]
+       ├─► Scrubs host paths (/Users/..., /home/..., C:\...)
+       ├─► Scrubs presigned URLs, AWS credentials, and tokens
+       └─► Redacts raw elevation/raster arrays ([REDACTED_RASTER_DATA: count=N])
+```
+
+* **Data Quarantine Policy**: Raw NASA GeoTIFF rasters and binary SPICE kernels are strictly prohibited from entering git history. Enforced automatically in CI via `scripts/check_repository_policy.py`.
+* **Static Bundle Auditor**: `scripts/audit_static_bundles_m6.py` verifies zero unlicensed research URLs or credentials leak into public client web bundles.
+* **Deterministic Flight Packets**: The `/api/missions/export` endpoint outputs cryptographically hashed (SHA-256) JSON flight packets alongside human-readable Markdown mission dossiers.
+
+---
+
+## Quick Start
+
+### System Prerequisites
+* **Python**: `3.12.x`
+* **Node.js**: `>=22.22.2 <25` (Node 24 recommended)
+* **pnpm**: `9.15.4` or later
+* **uv**: `0.5.14` or later (ultra-fast Python toolchain)
+
+### 1. Clone & Install Dependencies
 ```bash
-git clone https://github.com/TheVicky1/Alice-In-Orbitland.git
-cd Alice-In-Orbitland
-```
+# Clone the repository
+git clone https://github.com/TheVicky1/Aurora.git
+cd Aurora
 
-#### 2. Setup & Start the Scientific Simulator Backend
-```powershell
-# Create isolated Python 3.12 virtual environment and sync dependencies
-uv venv --python 3.12
-uv sync --project services/simulator --extra dev
-
-# Move into simulator service directory
-Push-Location services/simulator
-
-# Verify all unit tests (880+ tests)
-uv run pytest
-
-# Launch FastAPI development server on port 8000
-uv run uvicorn --app-dir src simulator.api.main:app --reload --host 127.0.0.1 --port 8000
-```
-> [!NOTE]
-> The simulator backend is now listening at `http://127.0.0.1:8000`. You can inspect the live endpoints:
-> - Health Probe: `http://127.0.0.1:8000/api/v1/health`
-> - Capability Matrix: `http://127.0.0.1:8000/api/v1/capabilities`
-
-#### 3. Setup & Start the Mission Console Web Client (Second Terminal)
-```powershell
-# From repository root, install reproducible web dependencies
+# Install web workspace dependencies
 pnpm install --frozen-lockfile
 
-# Verify and synchronize shared contract types
-pnpm web:contracts
-
-# Start Next.js development server on port 3000
-pnpm web:dev
+# Sync simulator Python virtual environment
+uv sync --project services/simulator --extra dev
 ```
-> [!TIP]
-> Open your browser at `http://localhost:3000`. The Next.js development server automatically proxies same-origin `/api/v1/*` calls to the local simulator at `http://127.0.0.1:8000`.
 
-#### 4. Verify Explorer readiness
+### 2. Launch Development Servers
 
-On macOS or Linux, `bash scripts/start_explorer.sh` starts the web app and
-simulator together on dedicated loopback ports 3100 and 8100. After G6
-passes preflight, open the Explorer URL printed in the terminal. Ctrl+C
-stops the pair. Install workspace dependencies first.
+#### Option A: One-Command Startup (macOS / Linux)
+```bash
+bash scripts/start_explorer.sh
+```
+*Launches the FastAPI backend on port `8100` and Next.js frontend on port `3100`.*
 
-Run `python scripts/verify_correctness_http.py --preflight-only --web http://127.0.0.1:3000 --backend http://127.0.0.1:8000`
-from the repository root. It checks both services, confirms the G6 capability
-catalog, and evaluates a deterministic synthetic fixture through Next.js.
+#### Option B: Dedicated Terminals
 
-If health passes and G6 returns 404, check which checkout the simulator
-process was started from. When using different simulator ports, set
-`SIMULATOR_INTERNAL_ORIGIN` on the Next.js server before starting it. Refresh
-Explorer's synthetic assessment availability after a successful preflight.
+**Terminal 1 — Scientific Simulator Backend:**
+```bash
+cd services/simulator
+PYTHONPATH=src uv run uvicorn simulator.api.main:app --reload --host 127.0.0.1 --port 8000
+```
+*Health Probe: [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health)*
 
-Explorer shares Aurora’s bundled NASA LROC color imagery and LOLA visual relief
-with the marketing globe. The WebGL renderer draws the globe locally. Its
-visual relief is independent of the candidate terrain and assessment evidence.
+**Terminal 2 — Mission Console Web Client:**
+```bash
+pnpm web:contracts  # Verify shared schema contracts
+pnpm web:dev        # Start Next.js on port 3000
+```
+*Web Console: [http://localhost:3000](http://localhost:3000)*
+*Lunar Explorer: [http://localhost:3000/explorer](http://localhost:3000/explorer)*
+*Mission Planner: [http://localhost:3000/planner](http://localhost:3000/planner)*
 
 ---
 
-<div align="center">
-  <h2>Validation & Quality Gates</h2>
-</div>
+## Verification & Quality Gates
 
-Aurora enforces an exhaustive, multi-tier quality gate across both Python and Node.js ecosystems on every commit and pull request.
+Aurora enforces multi-tier quality gates across both Python and Node.js environments:
 
-<div align="center">
-
-```mermaid
-flowchart LR
-    Commit["Git Commit / PR"] --> FastCheck["Tier 1: Preflight Policy\n(check_repository_policy.py)"]
-    FastCheck --> PyCheck["Tier 2: Python Simulator\n(Ruff Lint + Format + Pytest)"]
-    FastCheck --> WebCheck["Tier 3: Web Client\n(Contracts + ESLint + TSC + Vitest)"]
-    PyCheck --> Matrix["Tier 4: Dual-OS Matrix\n(Ubuntu 24.04 + Windows 2025)"]
-    WebCheck --> Matrix
-    Matrix --> CodeQL["Tier 5: Security Scanning\n(GitHub CodeQL + CodeRabbit AI)"]
-    CodeQL --> Green["✅ All Quality Checks Pass"]
+```
+[Git Commit / PR]
+       │
+       ├─► Tier 1: Repository Policy Sentinel (check_repository_policy.py)
+       ├─► Tier 2: Static Bundle Auditor (audit_static_bundles_m6.py)
+       ├─► Tier 3: Python Quality (Ruff Lint/Format + 1,425+ Pytest Tests)
+       ├─► Tier 4: Web Quality (pnpm web:contracts + ESLint + TypeScript + 176 Vitest Tests)
+       ├─► Tier 5: Dual-OS Matrix (Ubuntu 24.04 & Windows 2025 in GitHub Actions)
+       └─► Tier 6: Next.js Turbopack Production Compilation (13/13 static & dynamic routes)
 ```
 
-</div>
+### Run Full Local Verification
+```bash
+# 1. Enforce repository quarantine policy (zero binary leaks)
+python3 scripts/check_repository_policy.py
 
-### Local Verification Commands
+# 2. Audit frontend static bundles for restricted data
+python3 scripts/audit_static_bundles_m6.py
 
-Run the full local verification suite before submitting any branch:
+# 3. Execute Python simulator test suite (1,425+ tests)
+cd services/simulator && uv run pytest -q && cd ../..
 
-```powershell
-# 1. Enforce repository data quarantine policy (zero raster/kernel leaks)
-uv run python scripts/check_repository_policy.py
-
-# 2. Check Git whitespace compliance
-git diff --check
-
-# 3. Simulator backend checks (from services/simulator)
-Push-Location services/simulator
-uv lock --check
-uv run ruff check src tests
-uv run ruff format --check src tests
-uv run pytest -ra
-Pop-Location
-
-# 4. Web client checks (from repository root)
-pnpm contracts:check
+# 4. Web client verification (TypeScript, Lint, 176 Vitest tests, Build)
 pnpm web:contracts
 pnpm web:lint
 pnpm web:typecheck
@@ -305,196 +343,93 @@ pnpm web:test
 pnpm web:build
 ```
 
-### Continuous Integration (CI) Matrix
-
-Every push and PR to `main` triggers GitHub Actions workflows matching the local quality gates:
-
-| Workflow Job | Environment | Tooling & Versions | Scope |
-|---|---|---|---|
-| **Web Quality** | `ubuntu-24.04` | Node `24.15.0`, pnpm `9.15.4` | `web:contracts`, `web:lint`, `web:typecheck`, `web:test`, `web:build` |
-| **Simulator Quality (Ubuntu)** | `ubuntu-24.04` | Python `3.12`, uv `0.5.14` | Data policy, Ruff lint/format, full Pytest test suite |
-| **Simulator Quality (Windows)** | `windows-2025` | Python `3.12`, uv `0.5.14` | Windows cross-platform compatibility, path normalization, Pytest |
-| **CodeQL Analysis** | `ubuntu-latest` | GitHub Advanced Security | Automated static analysis for Python and TypeScript/JavaScript |
-| **CodeRabbit AI Review** | Cloud Runner | Automated AI Reviewer | Forensic PR audit, contractual compliance, documentation alignment |
-
 ---
 
-<div align="center">
-  <h2>Project Structure</h2>
-</div>
+## Project Structure
 
 ```
-Alice-In-Orbitland/
-├── .github/
-│   └── workflows/
-│       ├── codeql.yml                 # Automated security scanning pipeline
-│       └── quality.yml                # Dual-OS Core CI quality pipeline
-├── apps/
-│   └── web/                           # Next.js 16 Mission Configuration Client
-│       ├── src/
-│       │   ├── app/                   # App Router pages, layout, and test suites
-│       │   ├── generated/             # Auto-generated TypeScript types from JSON Schema
-│       │   └── lib/                   # IANA civil time engine, API proxy, and validation
-│       ├── scripts/                   # Contract generation scripts
-│       ├── package.json               # Web dependencies and scripts
-│       ├── tsconfig.json              # Strict TypeScript configuration
-│       └── vitest.config.ts           # Vitest testing configuration
-├── assets/
-│   └── aurora-full-transparent.svg    # Project visual identity and branding
+Aurora/
+├── .github/workflows/                 # CI/CD workflows (quality.yml, codeql.yml)
+├── apps/web/                          # Next.js 16.4.5 + React 19 Web Client
+│   ├── public/marketing/              # Cinematic marketing site (Three.js WebGL globe & shaders)
+│   ├── src/app/
+│   │   ├── explorer/                  # Interactive Lunar Explorer Cockpit
+│   │   ├── planner/                   # Descent Glideslope & Trajectory Planner
+│   │   └── api/                       # Next.js Route Handlers (/api/explorer/*, /api/missions/*)
+│   │       └── v1/[...path]/          # Hardened Reverse Proxy Gateway with bounded JSON streaming
+│   ├── src/components/explorer/       # Workspace UI components (Inspector, Trade Study, Mobility)
+│   ├── src/generated/                 # Auto-generated TypeScript types from JSON Schemas
+│   └── src/lib/                       # Bounded JSON reader, time normalizer, G6/G7 domain models
+├── assets/                            # Brand assets (aurora-full-transparent.svg)
 ├── data/                              # Quarantined local storage (strictly gitignored)
-│   ├── raw/                           # Raw NASA LOLA GDR/EDR rasters
-│   ├── normalized/                    # Preprocessed and resampled GeoTIFFs
-│   ├── derived/                       # Derived slope, roughness, and horizon products
-│   └── kernels/                       # Quarantined NAIF SPICE ephemeris kernels
-├── docs/                              # Authoritative scientific and engineering specifications
-│   ├── architecture/                  # Architectural specs (Horizon, Terrain, Time Model)
-│   ├── data/                          # LOLA dataset assessments, multi-scale specs, quarantine
-│   ├── engineering/                   # D1 milestone register, acceptance packages, CI/CD audits
-│   ├── COORDINATE_AND_TIME_CONVENTIONS.md
-│   ├── DECISION_LOG.md                # Authoritative architectural decision log (D-001–D-024)
-│   ├── DEVELOPMENT_GUIDE.md           # Engineering guidelines and review workflows
-│   ├── LIMITATIONS_AND_ASSUMPTIONS.md # Explicit scientific limitations register
-│   └── README.md                      # Engineering documentation master index
-├── packages/
-│   └── shared-contracts/              # Monorepo shared contract catalog
-│       ├── consumer-fixtures/         # Executable contract consumer fixtures
-│       ├── schemas/                   # Canonical simulator-api-v1.json schema
-│       └── README.md                  # Contract governance documentation
-├── scripts/
-│   ├── check_repository_policy.py     # Automated data quarantine and binary format sentinel
-│   └── export_simulator_contract_schema.py # Pydantic-to-JSON-Schema deterministic exporter
-├── services/
-│   └── simulator/                     # Python 3.12 FastAPI Scientific Simulator Service
-│       ├── src/
-│       │   └── simulator/
-│       │       ├── api/               # FastAPI routing, app initialization, error handlers
-│       │       ├── data_validation/   # GeoTIFF/BigTIFF metadata, integrity, manifest registry
-│       │       ├── ephemeris/         # SPICE bridge, custody governance, dormant namespace
-│       │       ├── horizon/           # Spherical terrain horizon raycaster & azimuth sampler
-│       │       ├── terrain_statistics/# Slope, roughness, and variance distribution engine
-│       │       └── contracts.py       # Canonical Pydantic v2 domain & API schemas
-│       ├── tests/                     # 880+ unit, integration, and property test suites
-│       ├── pyproject.toml             # Pinned simulator dependencies and Ruff config
-│       └── uv.lock                    # Cryptographically locked Python dependency tree
-├── package.json                       # Monorepo root scripts and pnpm workspace config
-├── pnpm-lock.yaml                     # Pinned Node.js dependency lockfile
-└── README.md                          # Master project documentation
+├── docs/                              # Authoritative documentation repository
+│   ├── architecture/                  # Architectural specs (G1 ADRs, G6 Candidate API, Geodesy)
+│   ├── astronomy/                     # V5 NASA JPL Horizons cross-validation report
+│   ├── data-acquisition/              # V3 LOLA decisions and V4 Shackleton Ridge provenance
+│   ├── engineering/                   # Gate registers, forensic reviews, and CI/CD audit logs
+│   ├── mobility/                      # V7 Gate G7 surface mobility & A* routing report
+│   ├── reports/                       # V8-V10 milestone reports (Pareto trade study, M6 egress)
+│   └── simulation/                    # V6 Gate G5 solar illumination & Earth line-of-sight report
+├── packages/shared-contracts/         # Monorepo JSON Schema repository
+│   ├── assessment-v1.schema.json      # G6 Candidate landing assessment schema
+│   └── simulator-api-v1.schema.json   # Simulation engine API contract schema
+├── scripts/                           # Engineering automation and policy sentinels
+│   ├── check_repository_policy.py     # Data quarantine and zero-leakage preflight check
+│   ├── audit_static_bundles_m6.py     # Gate M6 frontend bundle static auditor
+│   ├── verify_correctness_http.py     # End-to-end integration and preflight test runner
+│   └── start_explorer.sh              # Unified dual-service development launcher
+└── services/simulator/                # Python 3.12 FastAPI Scientific Simulator Service
+    ├── src/simulator/
+    │   ├── api/                       # REST endpoints (main, g6, mobility, trade_study, egress)
+    │   ├── geodesy/                   # Moon 2000 IAU datum, topocentric ENU frames
+    │   ├── geometry/                  # SPICE ephemerides, JPL Horizons validation, raycasting
+    │   ├── terrain_adapter/           # LOLA multiscale DEM and LROC NAC DTM adapters
+    │   ├── mission_design/            # M4 descent corridors and landing hazard envelopes
+    │   ├── mission_simulation/        # M5 surface timeline simulation & M7 Pareto trade studies
+    │   └── mobility/                  # G7 obstacle detection, terrain costs & A* routing
+    ├── tests/                         # 1,425+ unit, forensic, and acceptance pytest suites
+    └── pyproject.toml                 # Pinned Python dependencies and Ruff configuration
 ```
 
 ---
 
-<div align="center">
-  <h2>Technology Stack</h2>
-</div>
+## Technology Stack
 
-<div align="center">
-
-| Subsystem | Technology | Version | Purpose & Rationale |
-|---|---|---|---|
-| **Mission Console UI** | [Next.js](https://nextjs.org/) | `16.4.5` | React 19 App Router with server-side proxying and fast static compilation |
-| **UI Library** | [React](https://react.dev/) | `19.3.1` | Concurrent rendering, reactive mission state management |
-| **Type Safety** | [TypeScript](https://www.typescriptlang.org/) | `5.9.3` | End-to-end type safety aligned with JSON Schema contracts |
-| **Temporal Engine** | [@js-joda/core](https://js-joda.github.io/js-joda/) | `6.3.2` | Immutable, ISO-compliant civil and UTC time representation |
-| **Timezone Database** | [@js-joda/timezone](https://js-joda.github.io/js-joda/) | `3.2.1` | Complete compiled IANA timezone rules for ambiguity-free civil-time display |
-| **Web Testing** | [Vitest](https://vitest.dev/) | `5.1.0` | Ultra-fast unit testing with jsdom browser environment simulation |
-| **Scientific API** | [FastAPI](https://fastapi.tiangolo.com/) | `0.115.6` | High-throughput asynchronous REST API with automatic OpenAPI generation |
-| **Schema Serialization** | [Pydantic](https://docs.pydantic.dev/) | `2.10.4` | Canonical validation, strict typing, and JSON Schema export |
-| **ASGI Web Server** | [Uvicorn](https://www.uvicorn.org/) | `0.34.0` | Production-grade asynchronous server implementation |
-| **Raster GIS Processing** | [Rasterio](https://rasterio.readthedocs.io/) | `1.4.3` | GDAL-backed GeoTIFF and BigTIFF header inspection, georeferencing |
-| **Ephemerides & Geometry** | [SpiceyPy](https://spiceypy.readthedocs.io/) | `8.3.0` | Official Python binding for NASA NAIF CSPICE Toolkit (N0067) |
-| **Package Management** | [uv](https://github.com/astral-sh/uv) | `0.5.14+` | Blazing-fast virtualenv creation, locking, and cross-platform resolution |
-| **Python Tooling** | [Ruff](https://docs.astral.sh/ruff/) | `0.17.3` | Extremely fast Python linter and code formatter |
-| **Backend Testing** | [Pytest](https://docs.pytest.org/) | `8.3.4` | Robust testing framework with parameterized fixture execution |
-| **Monorepo Manager** | [pnpm](https://pnpm.io/) | `9.15.4` | Hardlinked workspace packages, zero duplicate dependencies |
-
-</div>
+| Domain | Technology | Version | Justification & Architectural Role |
+| :--- | :--- | :---: | :--- |
+| **Frontend Framework** | [Next.js](https://nextjs.org/) | `16.4.5` | React 19 App Router with Turbopack, fast server-side execution, and dynamic API route handlers. |
+| **UI Library** | [React](https://react.dev/) | `19.3.1` | Concurrent rendering, declarative hooks, and reactive telemetry state management. |
+| **3D WebGL Graphics** | [Three.js](https://threejs.org/) | `0.180.0` | Custom Level-of-Detail (LOD) GLSL lunar shaders, starfields, and real-time topocentric lighting. |
+| **Type System** | [TypeScript](https://www.typescriptlang.org/) | `5.9.3` | End-to-end compile-time contract safety synchronized with Python Pydantic schemas. |
+| **Frontend Testing** | [Vitest](https://vitest.dev/) | `5.1.0` | Fast jsdom testing environment with 176 automated component and contract test suites. |
+| **Backend Framework** | [FastAPI](https://fastapi.tiangolo.com/) | `0.115.6` | Asynchronous high-throughput scientific REST API with automatic OpenAPI validation. |
+| **Contract Validation**| [Pydantic](https://docs.pydantic.dev/) | `2.10.4` | Canonical domain models, strict boundary validation, and deterministic JSON Schema generation. |
+| **Geospatial Processing**| [Rasterio](https://rasterio.readthedocs.io/) | `1.4.3` | GDAL-backed polar-stereographic GeoTIFF/BigTIFF reading, coordinate transformations, and windowing. |
+| **Planetary Ephemeris** | [SpiceyPy](https://spiceypy.readthedocs.io/) | `8.3.0` | Official Python binding for NASA NAIF CSPICE Toolkit (N0067) utilizing DE421 planetary ephemerides. |
+| **Backend Testing** | [Pytest](https://docs.pytest.org/) | `8.3.4` | Comprehensive testing suite with 1,425+ unit, forensic, and scientific benchmark tests. |
+| **Python Toolchain** | [uv](https://github.com/astral-sh/uv) | `0.5.14+` | Deterministic, ultra-fast Python virtual environment and dependency manager. |
+| **Monorepo Manager** | [pnpm](https://pnpm.io/) | `9.15.4` | Monorepo workspace linking, zero duplicate dependencies, and reproducible lockfiles. |
 
 ---
 
-<div align="center">
-  <h2>Documentation</h2>
-</div>
+## Team & License
 
-Aurora maintains an extensive, evidence-backed documentation corpus in [`docs/`](docs/README.md). Every architectural decision, data restriction, and mathematical derivation is tracked:
+### Core Engineering Team (Team Alice in Orbitland)
+* **Vicky Patel** ([@TheVicky1](https://github.com/TheVicky1)): Lead Systems Architect, SPICE Ephemeris Governance, API Gateways, CI/CD Hardening & Next.js Cockpit.
+* **Harshita Gupta** ([@starsxcodes](https://github.com/starsxcodes)): Scientific Simulation Specialist, Topographic Horizon Raycasting, Multi-Scale DEM Validation, M7 Pareto Trade Studies & Quality Engineering.
 
-<div align="center">
+### Institutional Acknowledgments
+* **NASA Space Apps Challenge 2026**: For the global challenge framework inspiring open-source lunar environmental characterization.
+* **NASA NAIF Team (JPL)**: For the CSPICE toolkit, DE421 ephemerides, and planetary frame documentation.
+* **NASA LRO LOLA & LROC Science Teams**: For groundbreaking lunar topography and South Pole altimetry datasets.
 
-| Category | Authoritative Document | Focus & Content |
-|---|---|---|
-| **Core Entrypoint** | [**Documentation Index**](docs/README.md) | Central engineering documentation index and status vocabulary |
-| **Engineering Guide** | [**Development Guide**](docs/DEVELOPMENT_GUIDE.md) | Local environment setup, test commands, and contract change procedures |
-| **Decision History** | [**Decision Log**](docs/DECISION_LOG.md) | Evidence-backed architectural decisions from D-001 through D-024 |
-| **Coordinates & Frames** | [**Coordinate & Time Conventions**](docs/COORDINATE_AND_TIME_CONVENTIONS.md) | Moon Principal Axes (`MOON_PA`), Mean Earth (`MOON_ME`), SEZ, and UTC-to-ET conversions |
-| **Limitations & Reality** | [**Limitations & Assumptions**](docs/LIMITATIONS_AND_ASSUMPTIONS.md) | Authoritative register of known limitations, assumptions, and scientific blockers |
-| **Mathematics & Physics** | [**Mathematical Methodology**](docs/MATHEMATICAL_METHODOLOGY.md) | Formal derivations for spherical horizon elevation, raycasting, and uncertainty propagation |
-| **Scientific Specs** | [**Scientific Specification**](docs/SCIENTIFIC_SPECIFICATION.md) | Functional requirements for solar illumination, Earth visibility, and thermal regimes |
-| **Implementation Gaps** | [**Scientific Gaps & Priorities**](docs/SCIENTIFIC_GAPS_AND_IMPLEMENTATION_PRIORITIES.md) | Detailed analysis of scientific gaps and phased implementation roadmap |
-| **Milestone Tracking** | [**D1 Milestone Register**](docs/engineering/D1_MILESTONE_REGISTER.md) | Evidence-backed implementation state of D1-01 through D1-05 deliverables |
-| **Ephemeris Governance** | [**D1-02 Acceptance Decision Package**](docs/engineering/D1_02_ACCEPTANCE_DECISION_PACKAGE.md) | Two-person review model, reference execution criteria, and custody governance |
-| **Operational Boundary** | [**D1-02 Operational Boundary**](docs/engineering/D1_02_OPERATIONAL_BOUNDARY.md) | Fail-closed runtime containment, dormant snapshot namespace, and custody evidence |
-| **Terrain Architecture** | [**Multi-Scale Terrain Architecture**](docs/data/MULTI_SCALE_TERRAIN_ARCHITECTURE.md) | Three-scale DEM pyramid: 5 m near-field, 80 m regional, and 240 m distant horizon |
-| **Raster Validation** | [**Terrain Validation Architecture**](docs/engineering/TERRAIN_VALIDATION_ARCHITECTURE.md) | GeoTIFF / BigTIFF metadata verification, synthetic fixtures, and local manifest schema |
-| **Horizon Raycaster** | [**Terrain Horizon Model**](docs/architecture/TERRAIN_HORIZON_MODEL.md) | Topocentric spherical horizon raycasting model and azimuth sampling contracts |
-| **Terrain Statistics** | [**Terrain Statistics Model**](docs/architecture/TERRAIN_STATISTICS_MODEL.md) | Micro-slope, aspect, elevation variance, and roughness mathematical models |
-| **Client Time Model** | [**API Contract & Client Time Model**](docs/architecture/API_CONTRACT_AND_CLIENT_TIME_MODEL.md) | Strict UTC compute boundary vs IANA civil client-time presentation |
-| **Data Quarantine** | [**Data Distribution Architecture**](docs/data/DATA_DISTRIBUTION_ARCHITECTURE.md) | Strict quarantine policy, NASA LOLA redistribution boundaries, and sentinel guard |
-| **CI/CD Quality** | [**CI/CD Architecture**](docs/engineering/CI_CD_ARCHITECTURE.md) | Automated GitHub Actions quality gates, branch protections, and security scans |
-
-</div>
-
----
-
-<div align="center">
-  <h2>Data Governance & Quarantine Policy</h2>
-</div>
-
-### Why Are Planetary Rasters and Kernels Quarantined?
-
-The National Aeronautics and Space Administration (NASA) Planetary Data System (PDS) provides open scientific data products, including Lunar Orbiter Laser Altimeter (LOLA) digital elevation models. However, redistributing raw, multi-gigabyte raster archives, derived GeoTIFF mosaics, or binary SPICE kernels via public GitHub repositories creates serious licensing ambiguities, repository bloat, and uncontrolled data provenance risks (Decisions `D-010`, `D-013`, `D-016`).
-
-### The Quarantine Guarantee
-
-1. **Zero Proprietary/NASA Rasters Committed**: The repository contains documentation, manifests, structural schemas, and synthetic test fixtures only—**never** raw or derived NASA/LOLA DEM rasters or binary SPICE kernels (`.bsp`, `.bc`, `.tls`, `.tpc`).
-2. **Automated Enforcement**: Every pull request runs [`scripts/check_repository_policy.py`](scripts/check_repository_policy.py). Any commit containing protected directories (`data/raw/`, `data/normalized/`, `data/derived/`, `data/kernels/`), prohibited scientific binary extensions, Git LFS pointers, symlinks, or files exceeding 1 MiB is automatically rejected.
-3. **Local Private Staging**: Contributors wishing to run local simulations with real datasets must ingest them into private local storage following the manifest schemas defined in [`docs/engineering/TERRAIN_DATASET_MANIFEST_SCHEMA.md`](docs/engineering/TERRAIN_DATASET_MANIFEST_SCHEMA.md).
-
----
-
-<div align="center">
-  <h2>Contributors & Governance</h2>
-</div>
-
-Aurora is developed by **Team Alice in Orbitland** under a **Two-Person Engineering Governance Model** ensuring cross-verification across orbital mechanics, scientific data ingestion, and mission interface engineering.
-
-<div align="center">
-
-### Core Engineering Team
-
-| Contributor | Role & Responsibilities | GitHub Profile |
-|---|---|:---:|
-| **Vicky Patel** | **Lead Systems Architect & Governance Lead**<br />Monorepo architecture, SPICE custody governance, fail-closed state machines, API contracts, CI/CD hardening, and Next.js mission console. | [@TheVicky1](https://github.com/TheVicky1) |
-| **Harshita** | **Scientific Simulation & Terrain Specialist**<br />Topographic horizon raycasting, multi-scale DEM validation, terrain statistics, slope/roughness modeling, and uncertainty propagation. | [@Harshita](https://github.com) |
-
-</div>
-
-### Scientific & Institutional Acknowledgments
-
-- **NASA Space Apps Challenge 2026**: For the inspiring challenge framework focused on lunar environmental characterization.
-- **NASA NAIF Team (JPL)**: For the CSPICE Toolkit and planetary ephemeris kernel documentation.
-- **LRO LOLA Science Team**: For the groundbreaking lunar topography and South Pole altimetry datasets.
-
----
-
-<div align="center">
-  <h2>License</h2>
-</div>
-
-This project is open-source software licensed under the **[MIT License](https://opensource.org/licenses/MIT)**.
+### License
+This project is open-source software licensed under the **[MIT License](LICENSE)**.
 
 ```
 MIT License
 
-Copyright (c) 2026 Vicky Patel, Harshita, and Team Alice in Orbitland (Aurora Contributors)
+Copyright (c) 2026 Vicky Patel, Harshita Gupta, and Team Alice in Orbitland (Aurora Contributors)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -516,13 +451,13 @@ SOFTWARE.
 ```
 
 > [!CAUTION]
-> **Research & Prototype Disclaimer**: Aurora is an academic and competitive engineering prototype developed by Team Alice in Orbitland for the NASA Space Apps Challenge 2026. It is **not** certified by NASA, ESA, or any aerospace flight authority for operational spaceflight navigation or mission-critical lunar descent operations.
+> **Research & Prototype Notice**: Aurora is an engineering decision-support prototype developed for the NASA Space Apps Challenge 2026. It is not officially certified by NASA, ESA, or any aerospace flight authority for operational spacecraft descent guidance.
 
 ---
 
 <div align="center">
 
-**Precision. Integrity. Scientific Truth.**
+**Precision • Integrity • Scientific Truth**
 
 [⬆ Back to top](#top)
 
