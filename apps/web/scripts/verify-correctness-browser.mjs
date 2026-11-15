@@ -21,7 +21,7 @@ const mission = () => page.locator("#mission-panel");
 const inspector = () => page.locator("#inspector-panel");
 async function selectCandidate(query) {
   await page.getByRole("searchbox").fill(query);
-  await page.getByRole("button", { name: new RegExp(`${query}.*Candidate`) }).first().click();
+  await page.getByRole("button", { name: new RegExp(`${query}.*Candidate · Lat`) }).click();
 }
 async function focusDialog(label) {
   const dialog = page.getByRole("dialog");
