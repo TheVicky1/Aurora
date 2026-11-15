@@ -65,7 +65,7 @@ export function Header({
     }));
 
     const fixtures = g6.fixtureIds
-      .filter(id => id.toLowerCase().includes(q) || testSiteName(id).toLowerCase().includes(q) || "candidate site".includes(q))
+      .filter(id => id.toLowerCase().includes(q) || testSiteName(id).toLowerCase().includes(q) || "candidate site".includes(q) || "synthetic test site".includes(q))
       .map(id => ({
         type: "fixture" as const,
         id,
