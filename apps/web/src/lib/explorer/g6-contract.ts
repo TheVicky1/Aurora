@@ -1,5 +1,6 @@
 import type {
   CandidateAssessmentRequirements,
+  CriterionScore,
   G6CandidateAssessmentRequest,
   G6CandidateAssessmentResponse
 } from "@/generated/assessment-contracts";
@@ -49,6 +50,168 @@ export function assertG6EvaluationRequest(payload: unknown): asserts payload is 
         !Number.isFinite(payload.requirements![key]))) {
     throw new G6DomainValidationError(["Invalid G6 candidate or mission requirements"]);
   }
+}
+
+export function rescoreG6Fixture(
+  baseResponse: unknown,
+  request: G6EvaluationRequest
+): unknown {
+  assertG6EvaluationRequest(request);
+  const base = structuredClone(baseResponse) as G6CandidateAssessmentResponse;
+  const req = request.requirements;
+  const assessment = base.assessment as G6Assessment;
+  const terrain = assessment.terrain_statistics;
+  const illum = assessment.illumination_statistics;
+
+  const spatial = terrain?.terrain_coverage_fraction ?? 0;
+  const temporal = illum?.temporal_coverage_fraction ?? 0;
+
+  const observed = {
+    C_MAX_SLOPE: terrain?.valid_terrain_cells ? terrain.max_slope_deg : null,
+    C_MAX_ROUGHNESS: terrain?.valid_terrain_cells ? terrain.mean_roughness_m : null,
+    C_MIN_ILLUMINATION: illum?.valid_temporal_samples ? illum.mean_illumination_fraction : null,
+    C_MAX_DARKNESS: illum?.valid_temporal_samples ? illum.max_continuous_darkness_seconds : null,
+    C_MIN_TERRAIN_COVERAGE: spatial,
+    C_MIN_ILLUM_COVERAGE: temporal
+  };
+
+  const thresholds = {
+    C_MAX_SLOPE: req.max_slope_deg,
+    C_MAX_ROUGHNESS: req.max_roughness_m,
+    C_MIN_ILLUMINATION: req.min_illumination_fraction,
+    C_MAX_DARKNESS: req.max_continuous_darkness_seconds,
+    C_MIN_TERRAIN_COVERAGE: req.min_terrain_coverage_fraction,
+    C_MIN_ILLUM_COVERAGE: req.min_illumination_coverage_fraction
+  };
+
+  const rows = assessment.constraint_evaluations;
+  const failedConstraints: string[] = [];
+
+  for (const row of rows) {
+    const id = row.constraint_id as keyof typeof observed;
+    const value = observed[id];
+    const threshold = thresholds[id];
+    row.threshold_value = threshold;
+    row.observed_value = value;
+
+    const coverage = id === "C_MIN_TERRAIN_COVERAGE" || id === "C_MIN_ILLUM_COVERAGE";
+    const minimum = id.startsWith("C_MIN_");
+    const status = value === null ? "UNKNOWN"
+      : (minimum ? value >= threshold : value <= threshold) ? "PASSED"
+        : coverage ? "UNKNOWN" : "FAILED";
+    row.status = status;
+
+    if (value !== null) {
+      const margin = minimum ? value - threshold : threshold - value;
+      row.margin = Math.round(margin * 10000) / 10000;
+      const relation = minimum
+        ? (status === "PASSED" ? "above threshold" : "below required threshold")
+        : (status === "PASSED" ? "below limit" : "exceeds limit");
+      row.rationale = `Observed ${value} meets threshold ${threshold}. Margin: ${row.margin} ${relation}.`;
+    } else {
+      row.margin = null;
+      row.rationale = "No valid measurements.";
+    }
+
+    if (status === "FAILED" && row.severity === "MANDATORY") {
+      failedConstraints.push(`${row.name} failed`);
+    }
+  }
+
+  const mandatory = rows.filter(r => r.severity === "MANDATORY");
+  const failed = mandatory.some(r => r.status === "FAILED");
+  const unknown = mandatory.some(r => r.status === "UNKNOWN");
+  const eligible = !failed && !unknown;
+
+  assessment.failed_constraints = failedConstraints;
+  assessment.hard_constraints_passed = eligible;
+  assessment.is_evaluable = eligible;
+
+  if (failed) {
+    assessment.outcome = "UNSUITABLE";
+    assessment.suitability_score = null;
+    assessment.criterion_scores = [];
+  } else if (unknown) {
+    assessment.outcome = "INSUFFICIENT_DATA";
+    assessment.suitability_score = null;
+    assessment.criterion_scores = [];
+  } else {
+    assessment.outcome = (assessment.conditions_and_caveats && assessment.conditions_and_caveats.length > 0)
+      ? "CONDITIONALLY_SUITABLE" : "SUITABLE";
+
+    const round4 = (v: number) => Math.round(v * 10000) / 10000;
+    const round2 = (v: number) => Math.round(v * 100) / 100;
+
+    const p95Slope = terrain?.p95_slope_deg ?? terrain?.max_slope_deg ?? 0;
+    const meanRoughness = terrain?.mean_roughness_m ?? 0;
+    const meanIllum = illum?.mean_illumination_fraction ?? 0;
+    const maxDark = illum?.max_continuous_darkness_seconds ?? 0;
+
+    const sSlope = round4(Math.max(0, Math.min(1, 1 - (p95Slope / req.max_slope_deg))));
+    const sRough = round4(Math.max(0, Math.min(1, 1 - (meanRoughness / req.max_roughness_m))));
+    const sIllum = round4(Math.max(0, Math.min(1, meanIllum / req.min_illumination_fraction)));
+    const sDark = round4(Math.max(0, Math.min(1, 1 - (maxDark / req.max_continuous_darkness_seconds))));
+
+    const uncertM = terrain?.vertical_uncertainty_m ?? 0.18;
+    const confNorm = round4(Math.min(spatial, temporal) * (1 - (uncertM / 3.0) * 0.2));
+
+    const criterionScores: CriterionScore[] = [
+      {
+        criterion_id: "SLOPE",
+        name: "Terrain Slope (p95)",
+        raw_value: p95Slope,
+        normalized_score: sSlope,
+        weight: 0.25,
+        weighted_contribution: round2(sSlope * 0.25 * 100),
+        rationale: `p95 slope ${p95Slope} deg vs max ${req.max_slope_deg} deg.`
+      },
+      {
+        criterion_id: "ROUGHNESS",
+        name: "Surface Roughness (RMS)",
+        raw_value: meanRoughness,
+        normalized_score: sRough,
+        weight: 0.2,
+        weighted_contribution: round2(sRough * 0.20 * 100),
+        rationale: `Roughness ${meanRoughness} m vs max ${req.max_roughness_m} m.`
+      },
+      {
+        criterion_id: "ILLUMINATION",
+        name: "Direct Illumination Availability",
+        raw_value: meanIllum,
+        normalized_score: sIllum,
+        weight: 0.25,
+        weighted_contribution: round2(sIllum * 0.25 * 100),
+        rationale: `Mean illum ${(meanIllum * 100).toFixed(1)}% vs req ${(req.min_illumination_fraction * 100).toFixed(1)}%.`
+      },
+      {
+        criterion_id: "SHADOW_DURATION",
+        name: "Continuous Shadow Duration",
+        raw_value: maxDark,
+        normalized_score: sDark,
+        weight: 0.15,
+        weighted_contribution: round2(sDark * 0.15 * 100),
+        rationale: `Darkness ${(maxDark / 3600).toFixed(1)}h vs limit ${(req.max_continuous_darkness_seconds / 3600).toFixed(1)}h.`
+      },
+      {
+        criterion_id: "DATA_CONFIDENCE",
+        name: "Evidence Completeness & Uncertainty",
+        raw_value: Math.min(spatial, temporal),
+        normalized_score: confNorm,
+        weight: 0.15,
+        weighted_contribution: round2(confNorm * 0.15 * 100),
+        rationale: `Spatial ${(spatial * 100).toFixed(1)}%, temporal ${(temporal * 100).toFixed(1)}%, vertical uncertainty: ±${uncertM.toFixed(2)}m.`
+      }
+    ];
+
+    assessment.criterion_scores = criterionScores;
+    assessment.suitability_score = round2(criterionScores.reduce((sum, c) => sum + c.weighted_contribution, 0));
+  }
+
+  assessment.explanation_summary = assessment.suitability_score !== null
+    ? `Suitability Score: ${assessment.suitability_score}/100 (${assessment.outcome}).`
+    : `Site assessment: ${assessment.outcome}.`;
+
+  return base;
 }
 
 export function decodeG6EvaluationResponse(

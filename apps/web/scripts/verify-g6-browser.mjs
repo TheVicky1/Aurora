@@ -180,7 +180,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(new URL("/explorer", origin).href);
   await page.getByRole("searchbox").fill(alpha);
-  await page.getByRole("button", { name: /Test Site Alpha.*Synthetic test site/ }).click();
+  await page.getByRole("button", { name: /Test Site Alpha.*(Candidate site|Synthetic test site)/ }).click();
   await inspector.waitFor();
   assert(await inspector.evaluate(panel => panel.scrollWidth <= panel.clientWidth), "Mobile G6 Inspector overflowed");
   await run(inspector, alpha, 10, "SUITABLE");

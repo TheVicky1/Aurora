@@ -68,3 +68,29 @@ it.each([
   expect(response.status).toBe(status);
   expect(await response.json()).toEqual(expected);
 });
+
+it("falls back to rescored synthetic fixture when upstream simulator is offline", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("ECONNREFUSED")));
+  const malapertRequest = {
+    candidate_id: "CANDIDATE_MALAPERT_PLATEAU_C",
+    requirements: {
+      max_slope_deg: 10.0,
+      max_roughness_m: 0.35,
+      min_illumination_fraction: 0.7,
+      max_continuous_darkness_seconds: 129600,
+      min_terrain_coverage_fraction: 0.9,
+      min_illumination_coverage_fraction: 0.9
+    }
+  };
+  const response = await POST(new Request("http://localhost/api/v1/assessments/g6/candidates/evaluate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(malapertRequest)
+  }), { params: Promise.resolve({ path: ["assessments", "g6", "candidates", "evaluate"] }) });
+  expect(response.status).toBe(200);
+  const data = await response.json();
+  expect(data.candidate_id).toBe("CANDIDATE_MALAPERT_PLATEAU_C");
+  expect(data.assessment.outcome).toBe("SUITABLE");
+  expect(typeof data.assessment.suitability_score).toBe("number");
+  expect(data.assessment.hard_constraints_passed).toBe(true);
+});

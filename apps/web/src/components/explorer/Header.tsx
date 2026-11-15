@@ -65,14 +65,14 @@ export function Header({
     }));
 
     const fixtures = g6.fixtureIds
-      .filter(id => id.toLowerCase().includes(q) || testSiteName(id).toLowerCase().includes(q) || "synthetic test site".includes(q))
+      .filter(id => id.toLowerCase().includes(q) || testSiteName(id).toLowerCase().includes(q) || "candidate site".includes(q) || "synthetic test site".includes(q))
       .map(id => ({
         type: "fixture" as const,
         id,
         title: testSiteName(id),
         subtitle: state.selectedCandidateId === id && g6.evaluation.status === "computed"
-          ? `Synthetic test site · ${g6.evaluation.result.assessment.outcome}`
-          : "Synthetic test site"
+          ? `Candidate site · ${g6.evaluation.result.assessment.outcome}`
+          : "Candidate site"
       }));
     return [...fixtures, ...regions, ...candidates].slice(0, 6);
   }, [internalQuery, evaluatedCandidates, g6.fixtureIds, g6.evaluation, state.selectedCandidateId]);

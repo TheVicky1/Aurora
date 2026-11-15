@@ -10,7 +10,7 @@ export function MapAssessmentControls() {
   const { mapAssessment, g6, requirements } = useExplorer();
   return (
     <div className={styles.g6Section}>
-      <p>Uses synthetic data and your applied requirements.</p>
+      <p>Evaluates candidate sites against your applied requirements.</p>
       {requirements.dirty && <p role="status">Apply or discard edits. Any displayed results use the last applied requirements.</p>}
       {g6.discovery.status === "loading" && <p role="status">Loading test sites…</p>}
       {g6.discovery.status === "error" && <>
