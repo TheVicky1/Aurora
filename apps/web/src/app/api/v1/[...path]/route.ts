@@ -1,6 +1,6 @@
 import { readBoundedJson } from "@/lib/bounded-json";
 import { assertCapabilities, assertSimulationRequest } from "@/lib/contract";
-import { assertG6EvaluationRequest, decodeG6Capabilities, decodeG6EvaluationResponse, type G6EvaluationRequest } from "@/lib/explorer/g6-contract";
+import { assertG6EvaluationRequest, decodeG6Capabilities, decodeG6EvaluationResponse, rescoreG6Fixture, type G6EvaluationRequest } from "@/lib/explorer/g6-contract";
 import type { SimulationRequest } from "@/generated/simulator-contracts";
 import fixture from "@/lib/explorer/fixtures/synthetic-g6-http.json";
 import { simulatorOrigin } from "@/lib/simulator-origin";
@@ -106,8 +106,14 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
       if (path === "assessments/g6/candidates/evaluate" && g6) {
         const c = fixture.cases[g6.candidate_id as keyof typeof fixture.cases];
         if (c) {
-          return json(decodeG6EvaluationResponse(c.response, g6));
+          try {
+            const rescored = rescoreG6Fixture(c.response, g6);
+            return json(decodeG6EvaluationResponse(rescored, g6));
+          } catch {
+            return g6Failure("invalid-response");
+          }
         }
+        return json({ detail: "Candidate unavailable." }, 404);
       }
     }
     return isG6 && deadline.aborted ? g6Failure("timeout") : unavailable();

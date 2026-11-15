@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/synthetic-g6-http.json";
-import { assertG6EvaluationRequest, decodeG6Capabilities, decodeG6EvaluationResponse } from "./g6-contract";
+import { assertG6EvaluationRequest, decodeG6Capabilities, decodeG6EvaluationResponse, rescoreG6Fixture } from "./g6-contract";
 
 const alpha = fixture.cases["SYNTHETIC-G6-ALPHA"];
 const steep = fixture.cases["SYNTHETIC-G6-STEEP"];
@@ -129,6 +129,36 @@ describe("G6 synthetic verification HTTP contract", () => {
     expect(decoded.assessment.terrain_statistics).toMatchObject({
       max_slope_deg: 0, valid_terrain_cells: 95, missing_terrain_cells: 5
     });
+  });
+
+  it("rescores synthetic fixtures under modified caller constraints while upholding G6 domain laws", () => {
+    const malapert = fixture.cases["CANDIDATE_MALAPERT_PLATEAU_C"];
+    const customRequest = {
+      candidate_id: "CANDIDATE_MALAPERT_PLATEAU_C",
+      requirements: {
+        max_slope_deg: 10.0,
+        max_roughness_m: 0.35,
+        min_illumination_fraction: 0.7,
+        max_continuous_darkness_seconds: 129600,
+        min_terrain_coverage_fraction: 0.9,
+        min_illumination_coverage_fraction: 0.9
+      }
+    };
+    const rescored = rescoreG6Fixture(malapert.response, customRequest);
+    const decoded = decodeG6EvaluationResponse(rescored, customRequest);
+    expect(decoded.assessment.outcome).toBe("SUITABLE");
+    expect(decoded.assessment.suitability_score).toBeGreaterThan(0);
+    expect(decoded.assessment.hard_constraints_passed).toBe(true);
+
+    const tightenedRequest = {
+      ...customRequest,
+      requirements: { ...customRequest.requirements, max_slope_deg: 5.0 }
+    };
+    const tightenedRescored = rescoreG6Fixture(malapert.response, tightenedRequest);
+    const tightenedDecoded = decodeG6EvaluationResponse(tightenedRescored, tightenedRequest);
+    expect(tightenedDecoded.assessment.outcome).toBe("UNSUITABLE");
+    expect(tightenedDecoded.assessment.suitability_score).toBeNull();
+    expect(tightenedDecoded.assessment.hard_constraints_passed).toBe(false);
   });
 
 });

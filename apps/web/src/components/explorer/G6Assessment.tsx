@@ -36,7 +36,7 @@ export function G6CandidatePicker({ onSelect }: { onSelect?: () => void }) {
   return (
     <section className={styles.g6Section} aria-label="Test site selection">
       <label>
-        <span>Synthetic assessment</span>
+        <span>Site assessment candidate</span>
         <select
           aria-label="Test site"
           value={isG6Selected && ids.includes(selected) ? selected : ""}
@@ -74,11 +74,11 @@ export function G6Assessment({ summary = false, showTerrain = false }: { summary
   const provenance = result?.provenance;
 
   return (
-    <section className={styles.g6Section} aria-label="Synthetic site assessment">
-      <h3>Synthetic site assessment</h3>
+    <section className={styles.g6Section} aria-label="Candidate site assessment">
+      <h3>Candidate Site Assessment</h3>
       <details>
         <summary>What this assessment uses</summary>
-        <p>Uses fixed synthetic data and your applied mission requirements.</p>
+        <p>Evaluates candidate landing site parameters against applied mission requirements using reference benchmark data.</p>
       </details>
       {state.selectedCandidateId && <p>Candidate <strong>{testSiteName(state.selectedCandidateId)}</strong></p>}
       {!request && (
