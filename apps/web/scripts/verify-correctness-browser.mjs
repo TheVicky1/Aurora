@@ -72,15 +72,20 @@ try {
   const alpha = "CANDIDATE_SHACKLETON_PEAK_A";
   const alphaMarker = markers.filter({ hasText: "Shackleton Ridge Peak Alpha" });
   const assessments = new Map();
-  const responses = new Map();
   const payloads = [];
-  const recordAssessment = response => {
-    if (!response.url().endsWith("/api/v1/assessments/g6/candidates/evaluate") || !response.ok()) return;
-    const request = response.request().postDataJSON();
-    payloads.push(request);
-    responses.set(request.candidate_id, response);
+  const assessmentUrl = new URL("/api/v1/assessments/g6/candidates/evaluate", origin).href;
+  // Read the real upstream response before Chromium can evict its body.
+  const recordAssessment = async route => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    if (response.ok()) {
+      const request = route.request().postDataJSON();
+      const { assessment } = await response.json();
+      payloads.push(request);
+      assessments.set(request.candidate_id, assessment);
+    }
+    await route.fulfill({ response });
   };
-  page.on("response", recordAssessment);
+  await page.route(assessmentUrl, recordAssessment);
   async function verifyBatch(limit) {
     await page.waitForFunction(() => document.querySelectorAll("[data-g6-score]").length === 4);
     assert.equal(payloads.length, 4);
@@ -88,10 +93,8 @@ try {
     assert(payloads.every(request => request.requirements.max_slope_deg === limit));
     for (const marker of await markers.all()) {
       const id = await marker.getAttribute("data-map-site");
-      const response = responses.get(id);
-      assert(response, `Missing assessment response for ${id}`);
-      const { assessment: row } = await response.json();
-      assessments.set(id, row);
+      const row = assessments.get(id);
+      assert(row, `Missing assessment response for ${id}`);
       assert.equal(await marker.getAttribute("data-g6-score"), String(row.suitability_score ?? "withheld"));
       await marker.click();
       await inspector().getByText(`Suitability score: ${row.suitability_score === null ? "Withheld" : `${row.suitability_score} / 100`}`, { exact: true }).first().waitFor();
@@ -127,7 +130,7 @@ try {
   payloads.length = 0;
   await button("Apply requirements").click();
   await verifyBatch(3);
-  page.off("response", recordAssessment);
+  await page.unroute(assessmentUrl, recordAssessment);
   const strictAlpha = assessments.get(alpha);
   check("failing the mandatory slope requirement withholds the same site's score",
     strictAlpha.suitability_score === null && strictAlpha.outcome === "UNSUITABLE");
