@@ -159,7 +159,7 @@ void main() {
 
   // Deep space fallback (#050507)
   vec3 fallbackColor = vec3(0.0196, 0.0196, 0.0274);
-  vec3 galaxySample = texture2D(uGalaxyTex, galaxyUv).rgb;
+  vec3 galaxySample = texture2D(uGalaxyTex, galaxyUv).rgb * 0.55;
   vec3 color = mix(fallbackColor, galaxySample, uGalaxyLoaded);
 
   // Layer A — Extremely distant stars (high count, tiny point size, low brightness, minimal shimmer 3.2-5.0s)
