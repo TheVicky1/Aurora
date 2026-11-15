@@ -42,7 +42,12 @@ try {
   await page.getByText("LOLA visual relief", { exact: true }).waitFor();
   await page.locator("#aurora-hero-loader").waitFor({ state: "hidden" });
   const globe = page.locator("canvas");
-  const initialGlobe = await globe.screenshot();
+  const screenshotGlobe = async () => {
+    const bounds = await globe.boundingBox();
+    check("globe canvas has dimensions", bounds && bounds.width > 0 && bounds.height > 0);
+    return page.screenshot({ clip: bounds, animations: "disabled", caret: "hide" });
+  };
+  const initialGlobe = await screenshotGlobe();
   let previousGlobe = initialGlobe;
   for (const [label, epoch] of [
     ["Advance 6 hours", "2026-11-13T06:00:00Z"],
@@ -53,7 +58,7 @@ try {
     await page.getByTitle(label, { exact: true }).click();
     await page.locator(`time[datetime="${new Date(epoch).toISOString()}"]`).waitFor();
     await page.waitForTimeout(650);
-    const image = await globe.screenshot();
+    const image = await screenshotGlobe();
     check(`${label} changes the rendered globe`, !image.equals(previousGlobe));
     previousGlobe = image;
   }
@@ -164,18 +169,18 @@ try {
     await speedControls.getByRole("button", { name: `${speed}×`, pressed: true }).waitFor();
     await page.waitForTimeout(550);
     const firstEpoch = await readEpoch();
-    const firstFrame = await globe.screenshot();
+    const firstFrame = await screenshotGlobe();
     await page.waitForTimeout(250);
-    const secondFrame = await globe.screenshot();
+    const secondFrame = await screenshotGlobe();
     check(`${speed}× keeps the clock and rendered globe moving between old playback steps`,
       await readEpoch() > firstEpoch && !secondFrame.equals(firstFrame));
   }
   await button("Pause preview").click();
   const pausedEpoch = await readEpoch();
-  const pausedFrame = await globe.screenshot();
+  const pausedFrame = await screenshotGlobe();
   await page.waitForTimeout(400);
   check("pausing holds the clock and rendered globe",
-    await readEpoch() === pausedEpoch && (await globe.screenshot()).equals(pausedFrame));
+    await readEpoch() === pausedEpoch && (await screenshotGlobe()).equals(pausedFrame));
   await speedControls.getByRole("button", { name: "1×" }).click();
 
   await button("Open visibility information").click();
