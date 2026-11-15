@@ -13,6 +13,8 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.transform import from_origin
 
+from simulator.assessment.candidate.models import LandingFootprint
+from simulator.assessment.terrain.staged_raster import extract_staged_terrain
 from simulator.contracts import LunarCoordinate
 from simulator.data_validation import OriginClass, RedistributionTier, sha256_file
 from simulator.geodesy import canonical_south_pole_crs, forward_polar_stereographic
@@ -612,3 +614,64 @@ def test_stage_c4_catalog_lookup_and_pre_commit_tamper_guards(tmp_path: Path) ->
                 strict_sess.verify_unchanged_before_commit()
         finally:
             os.chmod(admitted.raster_path, stat.S_IRUSR)
+
+
+@pytest.mark.parametrize(
+    ("origin_x", "missing_center", "total_cells", "valid_cells"),
+    [
+        (-105.0, False, 9, 9),
+        (-105.0, True, 9, 4),
+        (-5.0, False, 9, 3),
+        (100.0, False, 8, 0),
+    ],
+)
+def test_staged_footprint_coverage_requires_elevation_and_slope_support(
+    tmp_path: Path, origin_x: float, missing_center: bool, total_cells: int, valid_cells: int
+) -> None:
+    # 10 m pixels with a plane of rise/run = 0.2, entirely below -9999 m.
+    ramp = np.tile(-10100.0 + 2 * np.arange(21, dtype=float), (21, 1))
+    if missing_center:
+        ramp[10, 10] = -32768.0
+    dem = _write_geo_dem(
+        tmp_path / "control.tif",
+        ramp,
+        origin_x=origin_x,
+        origin_y=105.0,
+        pixel_size_m=10.0,
+        nodata=-32768.0,
+    )
+    spec = VerifiedRealRasterStore(tmp_path / "store").admit_raster(
+        dem,
+        "private-control",
+        expected_sha256=sha256_file(dem),
+        product_identifier="PGDA-78-5M",
+    )
+    footprint = LandingFootprint(
+        footprint_id="pole-control",
+        center_latitude_deg=-90,
+        center_longitude_deg=0,
+        radius_m=15.0,
+    )
+    with VerifiedRealRasterSession(spec) as session:
+        evidence = extract_staged_terrain(session, footprint, 15.0)
+        tighter = extract_staged_terrain(session, footprint, 10.0).statistics
+        oversized = footprint.model_copy(update={"radius_m": 10_000.0})
+        with pytest.raises(ValueError, match="terrain sampling budget"):
+            extract_staged_terrain(session, oversized, 15.0)
+
+    stats = evidence.statistics
+    assert evidence.source_sha256 == sha256_file(dem)
+    assert evidence.footprint == footprint
+    assert evidence.projected_center_m == (0.0, 0.0)
+    assert stats.total_footprint_cells == total_cells
+    assert stats.valid_terrain_cells == valid_cells
+    assert stats.missing_terrain_cells == total_cells - valid_cells
+    assert (
+        stats.terrain_coverage_fraction
+        == tighter.terrain_coverage_fraction
+        == valid_cells / total_cells
+    )
+    assert tighter.fraction_below_slope_threshold == 0.0
+    if valid_cells:
+        assert stats.mean_slope_deg == pytest.approx(np.degrees(np.arctan(0.2)))
+        assert stats.fraction_below_slope_threshold == 1.0

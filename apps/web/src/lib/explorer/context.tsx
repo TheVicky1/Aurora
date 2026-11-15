@@ -18,6 +18,8 @@ import {
 } from "./data";
 import { formatMissionDraft, missionFieldKeys, parseMissionDraft, type MissionDraft, type MissionField } from "./mission-requirements";
 import { parsePreviewEpochUtc, stepEpochUtc } from "./safety";
+import { anchorPreviewClock, DEFAULT_PREVIEW_EPOCH_UTC, MAX_PREVIEW_EPOCH_MS, type PreviewClock, type PreviewSpeed } from "./preview-clock";
+import { useG6Comparison } from "./useG6Comparison";
 import { useG6Assessment } from "./useG6Assessment";
 import type {
   CandidateAssessmentOutcome,
@@ -35,6 +37,7 @@ import type {
 interface ExplorerContextValue {
   state: ExplorerState;
   g6: ReturnType<typeof useG6Assessment> & { fixtureIds: string[] };
+  mapAssessment: ReturnType<typeof useG6Comparison> & { supportedIds: string[] };
   isG6Selected: boolean;
   selectG6Candidate: (id: string) => void;
   activeRegion: LunarRegion;
@@ -62,6 +65,8 @@ interface ExplorerContextValue {
   setLayerState: (layerId: ScientificLayerId, active: boolean) => void;
   selectCandidate: (candidateId: string | null) => void;
   toggleCompareCandidate: (candidateId: string) => void;
+  previewClock: PreviewClock;
+  setPreviewSpeed: (speed: PreviewSpeed) => void;
   setEpoch: (epochUtc: string) => void;
   stepPreviewEpoch: (hours: number) => void;
   setSimulatingEpoch: (simulating: boolean) => void;
@@ -287,7 +292,7 @@ export function evaluateCandidateUnderConstraints(
     criterionScores,
     outcome,
     suitabilityScore,
-    explanationSummary: hardConstraintsPassed ? "Client benchmark preview under current constraints; not a Python G6 assessment." : `Benchmark preview failed: ${failedConstraints.join("; ")}`,
+    explanationSummary: hardConstraintsPassed ? "Reference preview under your applied requirements." : `Benchmark preview failed: ${failedConstraints.join("; ")}`,
     assessmentSource: "CLIENT_PREVIEW_RESCORING"
   };
 }
@@ -331,19 +336,23 @@ export function ExplorerProvider({
     "CANDIDATE_SHACKLETON_PEAK_A",
     "CANDIDATE_MALAPERT_PLATEAU_C"
   ]);
-  const [activeEpochUtc, setActiveEpochUtc] = useState<string>("2026-11-13T00:00:00Z");
-  const [isSimulatingEpoch, setIsSimulatingEpoch] = useState<boolean>(false);
+  const [previewClock, setPreviewClock] = useState<PreviewClock>({
+    epochMs: Date.parse(DEFAULT_PREVIEW_EPOCH_UTC), startedAt: null, speed: 1, seek: 0
+  });
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(true);
   const [rightInspectorOpen, setRightInspectorOpen] = useState<boolean>(true);
   const [statusMessage, setStatusMessage] = useState<string>(
-    "AURORA EXPLORER // BENCHMARK MODE (PRESET DATA)"
+    "Reference preview"
   );
 
   const isG6Selected = g6CandidateId !== null && g6CandidateId === selectedCandidateId;
   const g6 = useG6Assessment(isG6Selected ? selectedCandidateId : null, constraints, dirty);
 
   const fixtureIds = useMemo(() => g6.capabilities?.supported_candidate_ids ?? [], [g6.capabilities]);
+
+  const supportedMapIds = LANDING_CANDIDATES.map(candidate => candidate.id).filter(id => fixtureIds.includes(id));
+  const mapComparison = useG6Comparison(supportedMapIds, constraints, g6.capabilities, g6.revision, true, dirty, true);
 
   const activeRegion = useMemo(() => {
     return (
@@ -465,7 +474,7 @@ export function ExplorerProvider({
     setSelectedCandidateId(id);
     setG6CandidateId(id);
     setRightInspectorOpen(true);
-    setStatusMessage("G6 SYNTHETIC VERIFICATION");
+    setStatusMessage("Synthetic test site");
   }, [fixtureIds]);
 
   const toggleCompareCandidate = useCallback((candidateId: string) => {
@@ -498,7 +507,12 @@ export function ExplorerProvider({
   }, []);
 
   const stepPreviewEpoch = useCallback((hours: number) => {
-    setActiveEpochUtc(previous => stepEpochUtc(previous, hours) ?? previous);
+    const now = performance.now();
+    setPreviewClock(previous => {
+      const anchor = anchorPreviewClock(previous, now);
+      const next = stepEpochUtc(new Date(anchor.epochMs).toISOString(), hours);
+      return next ? { ...anchor, epochMs: Date.parse(next), seek: anchor.seek + 1 } : previous;
+    });
   }, []);
 
   const state: ExplorerState = {
@@ -512,8 +526,8 @@ export function ExplorerProvider({
     selectedCandidateId,
     selectedWaypointId,
     comparisonCandidateIds,
-    activeEpochUtc,
-    isSimulatingEpoch,
+    activeEpochUtc: new Date(previewClock.epochMs).toISOString(),
+    isSimulatingEpoch: previewClock.startedAt !== null,
     searchQuery,
     leftPanelOpen,
     rightInspectorOpen,
@@ -523,6 +537,7 @@ export function ExplorerProvider({
   const contextValue: ExplorerContextValue = {
     state,
     g6: { ...g6, fixtureIds },
+    mapAssessment: { ...mapComparison, supportedIds: supportedMapIds },
     isG6Selected,
     selectG6Candidate,
     activeRegion,
@@ -541,12 +556,30 @@ export function ExplorerProvider({
     setLayerState,
     selectCandidate,
     toggleCompareCandidate,
+    previewClock,
+    setPreviewSpeed(speed) {
+      const now = performance.now();
+      setPreviewClock(previous => previous.speed === speed ? previous : {
+        ...anchorPreviewClock(previous, now), speed
+      });
+    },
     setEpoch(epochUtc) {
       const parsed = parsePreviewEpochUtc(epochUtc);
-      if (parsed) setActiveEpochUtc(parsed);
+      if (!parsed) return;
+      const now = performance.now();
+      setPreviewClock(previous => ({
+        ...anchorPreviewClock(previous, now), epochMs: Date.parse(parsed), seek: previous.seek + 1
+      }));
     },
     stepPreviewEpoch,
-    setSimulatingEpoch: setIsSimulatingEpoch,
+    setSimulatingEpoch(simulating) {
+      const now = performance.now();
+      setPreviewClock(previous => {
+        if (simulating === (previous.startedAt !== null)) return previous;
+        const anchor = anchorPreviewClock(previous, now);
+        return { ...anchor, startedAt: simulating && anchor.epochMs < MAX_PREVIEW_EPOCH_MS ? now : null };
+      });
+    },
     setSearchQuery,
     toggleLeftPanel,
     toggleRightInspector,

@@ -1268,3 +1268,14 @@ export const BENCHMARK_MISSION_SIMULATION: Record<string, MissionSimulationRepor
     }
   }
 };
+
+export function testSiteName(id: string): string {
+  const site = LANDING_CANDIDATES.find(candidate => candidate.id === id);
+  if (site) return site.name;
+  switch (id) {
+    case "SYNTHETIC-G6-ALPHA": return "Test Site Alpha";
+    case "SYNTHETIC-G6-STEEP": return "Steep Terrain Test";
+    case "SYNTHETIC-G6-NODATA": return "Missing Terrain Test";
+    default: return id;
+  }
+}

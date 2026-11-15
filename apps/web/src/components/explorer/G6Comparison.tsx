@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { testSiteName } from "@/lib/explorer/data";
 import { useExplorer } from "@/lib/explorer/context";
 import { comparisonLimit, compareScores, type ComparisonRow } from "@/lib/explorer/g6-comparison";
 import { formatMissionDraft, missionFieldKeys, missionFields } from "@/lib/explorer/mission-requirements";
@@ -19,15 +20,15 @@ export function G6Comparison({ enabled, onInspect }: { enabled: boolean; onInspe
   const scores = compareScores(rows);
   const applied = formatMissionDraft(state.constraints);
   const availability = g6.discovery.status === "error" ? errorMessages[g6.discovery.error]
-    : g6.discovery.status === "loading" ? "Checking G6 availability…" : "No G6 fixtures available.";
+    : g6.discovery.status === "loading" ? "Loading test sites…" : "No test sites found.";
   return (
-    <section className={styles.g6Section} aria-label="G6 synthetic comparison">
+    <section className={styles.g6Section} aria-label="Test site comparison">
       <h3>Compare synthetic assessments</h3>
-      <p>Every candidate is evaluated against the same applied requirements using fixed fixture evidence.</p>
+      <p>Uses the same mission requirements for every test site.</p>
       {g6.fixtureIds.length === 0 && <p role="status">{availability}</p>}
-      {g6.discovery.status === "error" && <button type="button" onClick={g6.refreshCapabilities}>Refresh G6 availability</button>}
+      {g6.discovery.status === "error" && <button type="button" onClick={g6.refreshCapabilities}>Retry loading test sites</button>}
       <fieldset>
-        <legend>Select 2–{comparisonLimit} fixtures ({ids.length} selected)</legend>
+        <legend>Select 2–{comparisonLimit} test sites ({ids.length} selected)</legend>
         {g6.fixtureIds.map(id => (
           <label key={id} className={styles.comparisonChoice}>
             <input type="checkbox" checked={ids.includes(id)}
@@ -36,7 +37,7 @@ export function G6Comparison({ enabled, onInspect }: { enabled: boolean; onInspe
                 const checked = event.target.checked;
                 setSelection(checked ? [...ids, id] : ids.filter(item => item !== id));
               }} />
-            <span>{id}</span>
+            <span>{testSiteName(id)}</span>
           </label>
         ))}
       </fieldset>
@@ -49,7 +50,7 @@ export function G6Comparison({ enabled, onInspect }: { enabled: boolean; onInspe
       {requirements.dirty && <p role="status">Apply or discard mission edits before running a comparison.</p>}
       <div className={styles.requirementActions}>
         <button type="button" disabled={!comparison.canRun} onClick={comparison.run}>
-          {comparison.batch ? "Run comparison again" : "Run G6 comparison"}
+          {comparison.batch ? "Run comparison again" : "Run comparison"}
         </button>
         {comparison.batch?.running && <button type="button" onClick={comparison.cancel}>Cancel comparison</button>}
       </div>
@@ -63,14 +64,14 @@ export function G6Comparison({ enabled, onInspect }: { enabled: boolean; onInspe
                     "Synthetic fixtures ordered by backend suitability score. Equal scores share a position."}
           </p>
           {scores.ranked.length > 0 && <ol aria-label="Synthetic score ordering">
-            {scores.ranked.map(row => <li key={row.id}>Position {row.rank}: {row.id} · {row.score} / 100</li>)}
+            {scores.ranked.map(row => <li key={row.id}>Position {row.rank}: {testSiteName(row.id)} · {row.score} / 100</li>)}
           </ol>}
           <div className={styles.comparisonGrid}>
             {ids.map((id, index) => (
-              <article key={id} aria-label={id} className={styles.comparisonCard}>
-                <h4>{id}</h4>
+              <article key={id} aria-label={testSiteName(id)} className={styles.comparisonCard}>
+                <h4>{testSiteName(id)}</h4>
                 <CandidateEvidence row={rows[index]} />
-                <button type="button" onClick={() => { selectG6Candidate(id); onInspect(); }}>Select fixture in Explorer</button>
+                <button type="button" onClick={() => { selectG6Candidate(id); onInspect(); }}>Open in Explorer</button>
               </article>
             ))}
           </div>

@@ -17,7 +17,7 @@ export function TerrainEvidence() {
       <h3>{evidence.source === "benchmark" ? "Benchmark Topography (illustrative)" : "Terrain evidence"}</h3>
       {evidence.source === "none" && <p>Select a candidate to view terrain evidence.</p>}
       {evidence.source === "pending" && (
-        <p role="status">G6 synthetic verification · {evidence.candidateId} · {evidence.status}.</p>
+        <p role="status">Synthetic data · {evidence.candidateId} · {evidence.status}.</p>
       )}
       {evidence.source === "benchmark" && (
         <>
@@ -48,8 +48,8 @@ function SyntheticTerrain({ evidence }: {
   const coverageStatus = assessment.constraint_evaluations.find(row => row.constraint_id === "C_MIN_TERRAIN_COVERAGE")?.status;
   return (
     <>
-      <p>G6 synthetic verification · {evidence.candidateId} · fixed fixture footprint</p>
-      {!hasCells && <p role="status">No valid terrain measurements. Slope, roughness, and elevation are unavailable.</p>}
+      <p>Synthetic data · {evidence.candidateId}</p>
+      {!hasCells && <p role="status">No valid terrain measurements.</p>}
       {hasCells && terrain.missing_terrain_cells > 0 && <p role="status">Partial terrain coverage. Statistics describe valid cells only.</p>}
       <dl className={styles.terrainMetrics}>
         {hasCells && (
@@ -59,19 +59,18 @@ function SyntheticTerrain({ evidence }: {
             <div><dt>Median / 95th-percentile slope</dt><dd>{terrain.p50_slope_deg}° / {terrain.p95_slope_deg}°</dd></div>
             <div><dt>Median-referenced RMS elevation dispersion</dt><dd>{terrain.mean_roughness_m} m</dd></div>
             <div><dt>Mean absolute / maximum absolute elevation deviation</dt><dd>{terrain.mad_roughness_m} m / {terrain.max_roughness_m} m</dd></div>
-            <div><dt>Vertical uncertainty</dt><dd>{terrain.vertical_uncertainty_m == null ? "Unavailable" : `${terrain.vertical_uncertainty_m} m`}</dd></div>
+            <div><dt>Vertical uncertainty</dt><dd>{terrain.vertical_uncertainty_m == null ? "—" : `${terrain.vertical_uncertainty_m} m`}</dd></div>
           </>
         )}
-        <div><dt>Observed terrain coverage</dt><dd>{terrain ? percent(terrain.terrain_coverage_fraction) : "Unavailable"}</dd></div>
+        <div><dt>Observed terrain coverage</dt><dd>{terrain ? percent(terrain.terrain_coverage_fraction) : "—"}</dd></div>
         <div><dt>Minimum terrain coverage in submitted requirements</dt><dd>{percent(threshold)} · {coverageStatus ?? "Unknown"}</dd></div>
-        <div><dt>Valid / missing / total footprint cells</dt><dd>{terrain ? `${terrain.valid_terrain_cells} / ${terrain.missing_terrain_cells} / ${terrain.total_footprint_cells}` : "Unavailable"}</dd></div>
-        <div><dt>Elevation, vertical datum and DEM resolution</dt><dd>Unavailable in this response</dd></div>
+        <div><dt>Valid / missing / total footprint cells</dt><dd>{terrain ? `${terrain.valid_terrain_cells} / ${terrain.missing_terrain_cells} / ${terrain.total_footprint_cells}` : "—"}</dd></div>
         <div><dt>Fixture dataset ID</dt><dd>{provenance.terrain_dataset_id}</dd></div>
         <div><dt>Terrain CRS</dt><dd>{provenance.terrain_crs}</dd></div>
         <div><dt>Fixture evidence timestamp (UTC)</dt><dd>{provenance.evaluation_timestamp_utc}</dd></div>
-        <div><dt>Assessment engine</dt><dd>{provenance.assessment_engine_version ?? "Unavailable"}</dd></div>
+        <div><dt>Assessment engine</dt><dd>{provenance.assessment_engine_version ?? "—"}</dd></div>
       </dl>
-      <p>Product version and terrain sampling scale are unavailable. Fixture statistics do not establish touchdown safety.</p>
+      <p>Synthetic terrain preview.</p>
       <ul aria-label="Terrain evidence warnings">
         {warnings.map((warning, index) => <li key={index}>{warning}</li>)}
       </ul>

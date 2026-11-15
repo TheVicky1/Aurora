@@ -18,7 +18,7 @@ export function AppliedBenchmarkRequirements() {
           <div key={key}><dt>{missionFields[key].label}</dt><dd>{applied[key]} {missionFields[key].unit}</dd></div>
         ))}
       </dl>
-      <p>Coverage thresholds are used by the G6 assessment. Benchmark coverage is unverified.</p>
+      <p>Reference coverage is unverified.</p>
       {requirements.dirty && <p>Apply your edits to update benchmark scores.</p>}
     </details>
   );
@@ -64,8 +64,8 @@ export function MissionRequirements({ onReview }: { onReview?: (trigger: HTMLBut
   }
 
   return (
-    <form ref={form} className={styles.requirements} onSubmit={apply} aria-label="G6 mission requirements">
-      <p>Applying changes updates benchmark scores and sets the inputs for your next G6 run.</p>
+    <form ref={form} className={styles.requirements} onSubmit={apply} aria-label="Mission requirements">
+      <p>Applying changes refreshes a map evaluation you already started. Run individual test assessments again after applying changes.</p>
       {missionFieldKeys.map(key => {
         const field = missionFields[key];
         const id = `${prefix}-${key}`;
@@ -100,8 +100,8 @@ export function MissionRequirements({ onReview }: { onReview?: (trigger: HTMLBut
         )}
       </div>
       <details>
-        <summary>Unavailable for G6</summary>
-        <p>Continuous sunlight, Earth visibility, communication outages, observer height, footprint edits, analysis start/end and sampling, and rover parameters require backend support. G6 uses a fixed server-owned footprint and evidence timestamp.</p>
+        <summary>Assessment inputs</summary>
+        <p>Assessments use a fixed footprint and observation time.</p>
       </details>
     </form>
   );

@@ -4,14 +4,13 @@ import { useMemo, useState } from "react";
 import { VisibilityAvailability } from "./VisibilityAvailability";
 import { MobilityAvailability } from "./MobilityAvailability";
 import { TerrainEvidence } from "./TerrainEvidence";
-import { AppliedBenchmarkRequirements } from "./MissionRequirements";
+import { MapAssessmentControls, MapSiteAssessment } from "./MapAssessment";
 import { G6Assessment } from "./G6Assessment";
 import styles from "./workspace.module.css";
 import { useExplorer } from "@/lib/explorer/context";
 import { BENCHMARK_MISSION_ANALYSIS, BENCHMARK_MISSION_SIMULATION } from "@/lib/explorer/data";
 import { useCandidateBenchmark } from "@/lib/explorer/useCandidateBenchmark";
 import type {
-  CandidateAssessmentOutcome,
   SimulationConstraintDetail,
   SimulationTimelineEvent
 } from "@/lib/explorer/types";
@@ -239,39 +238,6 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
     );
   }
 
-  const getOutcomeBadge = (outcome: CandidateAssessmentOutcome) => {
-    switch (outcome) {
-      case "SUITABLE":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-950/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            SUITABLE
-          </span>
-        );
-      case "CONDITIONALLY_SUITABLE":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-950/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-amber-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-            CONDITIONALLY SUITABLE
-          </span>
-        );
-      case "UNSUITABLE":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/50 bg-rose-950/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-rose-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
-            UNSUITABLE
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-600 bg-slate-900/80 px-2.5 py-0.5 text-xs font-mono font-semibold text-slate-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-            INSUFFICIENT DATA
-          </span>
-        );
-    }
-  };
-
   const handleCopyProvenance = async () => {
     if (!selectedCandidate) return;
     const json = JSON.stringify(selectedCandidate.provenance, null, 2);
@@ -308,7 +274,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
 
       {isG6Selected ? (
         <>
-          <nav className={styles.terrainTabs} aria-label="G6 Inspector views">
+          <nav className={styles.terrainTabs} aria-label="Test site views">
             <button type="button" aria-pressed={activeTab !== "terrain" && activeTab !== "illumination" && activeTab !== "mobility"} onClick={() => setActiveTab("overview")}>Assessment</button>
             <button type="button" aria-pressed={activeTab === "terrain"} onClick={() => setActiveTab("terrain")}>Terrain</button>
             <button type="button" aria-pressed={activeTab === "illumination"} onClick={() => setActiveTab("illumination")}>Visibility</button>
@@ -338,7 +304,6 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                   {selectedCandidate.name}
                 </h2>
               </div>
-              <div>{getOutcomeBadge(selectedCandidate.outcome)}</div>
             </div>
 
             <details className={styles.siteCoordinates}>
@@ -348,63 +313,13 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
               <p>X {selectedCandidate.polarStereoXM.toLocaleString()} m · Y {selectedCandidate.polarStereoYM.toLocaleString()} m</p>
             </details>
 
-            <p className={styles.provenanceNote}>Reference benchmark. These metrics describe a preset under your current requirements.</p>
-            <AppliedBenchmarkRequirements />
+            <MapSiteAssessment id={selectedCandidate.id} />
+            <MapAssessmentControls />
             {g6.fixtureIds.includes(selectedCandidate.id) && (
-              <button type="button" className="mt-2" onClick={() => selectG6Candidate(selectedCandidate.id)}>
-                Open G6 synthetic assessment
+              <button type="button" onClick={() => selectG6Candidate(selectedCandidate.id)}>
+                Open test assessment
               </button>
             )}
-            {/* Hero Metrics Row */}
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {/* Suitability Score Tile */}
-              <div
-                className={`rounded-lg border p-2.5 transition ${
-                  selectedCandidate.hardConstraintsPassed
-                    ? "border-emerald-500/40 bg-emerald-950/20"
-                    : "border-rose-500/40 bg-rose-950/20"
-                }`}
-              >
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  Suitability Score
-                </div>
-                <div className="mt-1 flex items-baseline gap-1">
-                  {selectedCandidate.hardConstraintsPassed &&
-                  selectedCandidate.suitabilityScore !== null ? (
-                    <>
-                      <span className="text-2xl font-bold font-mono text-emerald-300">
-                        {(selectedCandidate.suitabilityScore * 100).toFixed(1)}
-                      </span>
-                      <span className="text-xs text-slate-400 font-mono">/ 100</span>
-                    </>
-                  ) : (
-                    <span className="text-xs font-mono font-semibold text-rose-400 leading-tight">
-                      WITHHELD (HARD CONSTRAINT FAILED)
-                    </span>
-                  )}
-                </div>
-                <div className="mt-1 text-[10px] text-slate-400">
-                  {selectedCandidate.hardConstraintsPassed
-                    ? "Weighted multi-criteria composite"
-                    : "Stage 1 Hard Constraint Failure"}
-                </div>
-              </div>
-
-              {/* Evidential Spatial Coverage Tile (Replaces unsupported hardcoded certainty) */}
-              <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  Spatial coverage
-                </div>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-2xl font-bold font-mono text-cyan-300">
-                    Unverified
-                  </span>
-                </div>
-                <div className="mt-1 text-[10px] text-slate-400">
-                  Preset coverage: {(selectedCandidate.terrainStats.spatialCoverageFraction * 100).toFixed(0)}%
-                </div>
-              </div>
-            </div>
 
           </div>
 
@@ -412,8 +327,8 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
           <nav className={styles.inspectorTabs} aria-label="Site evidence">
             {[
               { id: "overview", label: "Overview" },
-              { id: "approach", label: "Approach (M4)" },
-              { id: "simulation", label: "Simulation (M5)" },
+              { id: "approach", label: "Approach" },
+              { id: "simulation", label: "Simulation" },
               { id: "terrain", label: "Terrain" },
               { id: "illumination", label: "Sun & PSR" },
               { id: "mobility", label: "Traverse" },
@@ -438,105 +353,18 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
 
           {/* Scrollable Tab Content */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-mono">
-            {/* OVERVIEW TAB */}
             {activeTab === "overview" && (
-              <div className="space-y-4">
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
-                    Assessment Summary
-                  </h4>
-                  <p className="mt-1 font-sans text-xs text-slate-300 leading-relaxed">
-                    {selectedCandidate.explanationSummary}
-                  </p>
-                </div>
-
-                {/* Hard Constraints Checklist */}
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
-                      Hard Constraints Check
-                    </h4>
-                    <span
-                      className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
-                        selectedCandidate.hardConstraintsPassed
-                          ? "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
-                          : "bg-rose-950 text-rose-300 border border-rose-500/40"
-                      }`}
-                    >
-                      {selectedCandidate.hardConstraintsPassed ? "ALL PASSED" : "FAILED"}
-                    </span>
-                  </div>
-
-                  <div className="mt-2 space-y-2">
-                    {selectedCandidate.constraintResults.map((c) => (
-                      <div
-                        key={c.constraintId}
-                        className={`p-2 rounded border flex items-center justify-between ${
-                          c.status === "PASSED"
-                            ? "border-emerald-900/40 bg-emerald-950/20 text-slate-200"
-                            : "border-rose-900/40 bg-rose-950/30 text-rose-200"
-                        }`}
-                      >
-                        <div>
-                          <div className="font-semibold text-xs flex items-center gap-1.5">
-                            <span>{c.status === "PASSED" ? "✓" : "✗"}</span>
-                            <span>{c.name}</span>
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            Threshold: {c.thresholdValue} {c.unit}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <span
-                            className={`font-bold ${
-                              c.status === "PASSED" ? "text-emerald-300" : "text-rose-400"
-                            }`}
-                          >
-                            {c.observedValue} {c.unit}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Conditions & Caveats */}
-                {selectedCandidate.conditionsAndCaveats.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-                      Operational Caveats & Notes
-                    </h4>
-                    <ul className="mt-1 space-y-1 text-slate-300 font-sans list-disc pl-4 text-xs">
-                      {selectedCandidate.conditionsAndCaveats.map((caveat, i) => (
-                        <li key={i}>{caveat}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
+              <p>Use Scoring to review the score and requirement checks.</p>
             )}
 
             {/* APPROACH CORRIDOR & MISSION DESIGN TAB (M4) */}
             {activeTab === "approach" && !missionAnalysis && (
               <div className={styles.provenanceNote} role={analysis.status === "error" ? "alert" : "status"}>
-                <strong>{loadingAnalysis ? "Loading M4 benchmark" : "M4 analysis unavailable"}</strong>
-                <p>{apiError ?? "Requesting the selected candidate’s benchmark record…"}</p>
-                <p>Live execution requires an approved frame-consistent trajectory and verified UTC/ET conversion. No benchmark substitution is performed.</p>
+                <strong>{loadingAnalysis ? "Loading approach preview…" : analysis.status === "error" ? "Could not load the approach preview." : "No approach preview for this site."}</strong>
               </div>
             )}
             {activeTab === "approach" && missionAnalysis && (
               <div className="space-y-4">
-                {/* Mandatory Boundary Disclaimer */}
-                <div className="p-2.5 rounded border border-amber-500/40 bg-amber-950/20 text-amber-200 text-[11px]">
-                  <div className="font-bold flex items-center gap-1.5 text-amber-300 mb-1">
-                    <span>⚠️</span>
-                    <span>MISSION DESIGN BOUNDARY NOTICE</span>
-                  </div>
-                  <p className="text-amber-200/80 leading-relaxed">
-                    Static benchmark only; these configuration controls do not recompute this record. Live analysis is unavailable without an approved frame-consistent trajectory and verified UTC/ET conversion. Analytical corridor and geometry analysis only. This analysis does not model spacecraft descent dynamics, thrust, guidance, or flight control, and does not constitute certified landing safety clearance.
-                  </p>
-                </div>
-
                 {/* Active Backend Service Status Bar */}
                 <div className="flex items-center justify-between p-2 rounded bg-slate-900/80 border border-cyan-900/50 text-[10px] font-mono">
                   <div className="flex items-center gap-1.5">
@@ -549,8 +377,8 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                     />
                     <span className="font-semibold text-slate-200">
                       {dataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
-                        ? "API RESPONSE · ATTRIBUTION UNVERIFIED"
-                        : "REFERENCE BENCHMARK PRESET"}
+                        ? "Unverified source"
+                        : "Reference preview"}
                     </span>
                   </div>
                   <button
@@ -567,10 +395,9 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                   <div className="p-3 rounded-lg border border-cyan-700/50 bg-slate-900/70 space-y-3">
                     <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
                       <span>Mission Parameters & Constraints</span>
-                      <span className="text-[10px] font-normal text-slate-400">Unavailable</span>
                     </div>
 
-                    <p>Custom approach requirements are unavailable for the reference benchmark.</p>
+                    <p>This preview uses fixed approach settings.</p>
 
                     <button
                       type="button"
@@ -694,7 +521,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                 {/* Candidate Operational Windows */}
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
-                    <span>Operational Windows (M4.5)</span>
+                    <span>Operational windows</span>
                     <span className="text-[10px] text-emerald-300 font-mono">
                       {missionAnalysis.operationalWindows.candidateWindows.length} COMPLIANT
                     </span>
@@ -729,7 +556,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                 {/* Provenance & Limitations */}
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2 text-[10px]">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
-                    M4 Provenance & Integrity
+                    Approach data sources
                   </div>
                   <div className="space-y-1 text-slate-300 font-mono">
                     <div>
@@ -760,9 +587,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
             {/* SIMULATION TAB (M5) */}
             {activeTab === "simulation" && !missionSimulation && (
               <div className={styles.provenanceNote} role={simulation.status === "error" ? "alert" : "status"}>
-                <strong>{loadingSimulation ? "Loading M5 benchmark" : "M5 simulation unavailable"}</strong>
-                <p>{simApiError ?? "Requesting the selected candidate’s benchmark record…"}</p>
-                <p>Live execution requires an approved complete scenario and verified scientific inputs. Current controls do not compute a scenario.</p>
+                <strong>{loadingSimulation ? "Loading simulation preview…" : simulation.status === "error" ? "Could not load the simulation preview." : "No simulation preview for this site."}</strong>
               </div>
             )}
             {activeTab === "simulation" && missionSimulation && (
@@ -779,8 +604,8 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                     />
                     <span className="font-semibold text-slate-200">
                       {simDataSourceMode === "LIVE_EMPIRICAL_SIMULATION"
-                        ? "LIVE SIMULATOR (PYTHON)"
-                        : "REFERENCE BENCHMARK PRESET"}
+                        ? "Simulator result"
+                        : "Reference preview"}
                     </span>
                   </div>
                   <button
@@ -803,11 +628,10 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                   <div className="p-3 rounded-lg border border-cyan-700/50 bg-slate-900/70 space-y-3">
                     <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
                       <span>Scenario & Rover Parameters</span>
-                      <span className="text-[10px] font-normal text-slate-400">Unavailable</span>
                     </div>
 
                     <div>
-                      <p>Custom battery and reserve requirements are unavailable for the reference benchmark.</p>
+                      <p>This preview uses fixed battery and reserve settings.</p>
                       <div className="pt-2">
                         <button
                           type="button"
@@ -875,7 +699,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                 {/* Resource Budget Metrics */}
                 <div>
                   <div className="text-xs font-semibold uppercase tracking-wider text-cyan-400 mb-2">
-                    Surface Resource Budget (M5.2)
+                    Surface resource budget
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
                     <div className="p-2.5 rounded bg-slate-900/60 border border-slate-800">
@@ -964,7 +788,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                 {/* Timeline Events Breakdown */}
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
-                    <span>Timeline Progression (M5.3)</span>
+                    <span>Timeline</span>
                     <span className="text-[10px] font-mono text-slate-400">
                       {missionSimulation.timeline.length} Events
                     </span>
@@ -1001,7 +825,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                 {/* Evaluated Constraints Checklist */}
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
-                    <span>Constraint Verifications (M5.4)</span>
+                    <span>Requirement checks</span>
                     <span className="text-[10px] font-mono text-emerald-300">
                       {missionSimulation.constraints.filter((c) => c.status === "SATISFIED").length} /{" "}
                       {missionSimulation.constraints.length} SATISFIED
@@ -1055,7 +879,7 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
                 {/* Provenance & Limitations */}
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40 space-y-2 text-[10px]">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
-                    M5 Provenance & Integrity
+                    Simulation data sources
                   </div>
                   <div className="space-y-1 text-slate-300 font-mono">
                     <div>
@@ -1189,63 +1013,17 @@ export function RightInspector({ navigation }: { navigation?: { tab: InspectorTa
 
             {activeTab === "mobility" && <MobilityAvailability />}
 
-            {/* SCORING BREAKDOWN TAB (G6) */}
-            {activeTab === "scoring" && (
-              <div className="space-y-4">
-                <div className="p-2.5 rounded border border-amber-500/40 bg-amber-950/20 text-amber-200 text-[11px]">
-                  <div className="font-bold flex items-center gap-1.5 text-amber-300 mb-1">
-                    <span>⚠️</span>
-                    <span>CLIENT PREVIEW RESCORING</span>
-                  </div>
-                  <p className="text-amber-200/80 leading-relaxed">
-                    Scores displayed reflect exploratory client-side preview evaluation under active mission constraints. Authoritative Gate G6 mission qualification requires running the Python SuitabilityScoringEngine backend.
-                  </p>
-                </div>
-
-                <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
-                  <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider mb-2">
-                    Criterion Scoring Breakdown
-                  </div>
-                  <div className="space-y-2">
-                    {selectedCandidate.criterionScores.map((c) => (
-                      <div key={c.criterionId} className="border-b border-slate-800 pb-2">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-slate-200">{c.name}</span>
-                          <span className="font-mono text-cyan-300">
-                            +{c.weightedContribution.toFixed(1)} pts
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
-                          <span>Weight: {(c.weight * 100).toFixed(0)}%</span>
-                          <span>Raw Score: {c.rawScore.toFixed(0)}%</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 font-sans mt-0.5">
-                          {c.rationale}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+            {activeTab === "scoring" && <MapSiteAssessment id={selectedCandidate.id} details />}
 
             {/* PROVENANCE AUDIT TAB */}
             {activeTab === "provenance" && (
               <div className="space-y-4">
-                <div className="p-2.5 rounded border border-cyan-500/30 bg-cyan-950/20 text-cyan-200 text-[11px]">
-                  <div className="font-bold flex items-center gap-1.5 text-cyan-300 mb-1">
-                    <span>ℹ️</span>
-                    <span>BENCHMARK PRESET RECORD (UNVERIFIED)</span>
-                  </div>
-                  <p className="text-cyan-200/80 leading-relaxed">
-                    This candidate record is a reference benchmark preset. Cryptographically authoritative provenance digests and empirical coverage proofs require full SPICE/LOLA pipeline execution.
-                  </p>
-                </div>
+                <p>Reference data for this site.</p>
 
                 <div className="border border-cyan-900/40 rounded-lg p-3 bg-slate-900/40">
                   <div className="flex items-center justify-between mb-2">
                     <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
-                      Scientific Provenance & Audit
+                      Data sources
                     </div>
                     <button
                       type="button"

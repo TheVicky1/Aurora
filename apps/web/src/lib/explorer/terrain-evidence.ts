@@ -8,7 +8,7 @@ export function selectTerrainEvidence({ state, isG6Selected, selectedCandidate, 
         evaluation.result.assessment.candidate_id === candidateId) {
       return { source: "synthetic", candidateId, result: evaluation.result, submitted: evaluation.submitted } as const;
     }
-    const status = !g6.request ? "Unavailable for this fixture"
+    const status = !g6.request ? "No terrain data for this test site"
       : evaluation.status === "loading" ? "Evaluating fixture"
         : evaluation.status === "error" ? "Evaluation failed"
           : evaluation.status === "cancelled" ? "Evaluation cancelled" : "Awaiting evaluation";

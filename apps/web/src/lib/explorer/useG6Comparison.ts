@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { assertG6EvaluationRequest } from "./g6-contract";
 import { buildG6EvaluationRequest } from "./mission-requirements";
 import { comparisonLimit, evaluateComparison, type ComparisonRow } from "./g6-comparison";
@@ -9,11 +9,12 @@ type Batch = { key: string; running: boolean; rows: Map<string, ComparisonRow> }
 
 export function useG6Comparison(
   ids: string[], applied: MissionConstraints, capabilities: G6Capabilities | null,
-  revision: number, enabled: boolean, dirty: boolean
+  revision: number, enabled: boolean, dirty: boolean, rerunOnApply = false
 ) {
   const [snapshot, setSnapshot] = useState<Batch>();
+  const [hasRun, setHasRun] = useState(false);
   const owner = useRef<AbortController | null>(null);
-  const allowed = enabled && capabilities && ids.length >= 2 && ids.length <= comparisonLimit &&
+  const allowed = enabled && capabilities && ids.length >= (rerunOnApply ? 1 : 2) && ids.length <= comparisonLimit &&
     new Set(ids).size === ids.length && ids.every(id => capabilities.supported_candidate_ids.includes(id));
   const requests = allowed ? ids.map(id => buildG6EvaluationRequest(id, applied)) : [];
   let key: string | null = null;
@@ -40,6 +41,7 @@ export function useG6Comparison(
   const batch = key !== null && snapshot?.key === key ? snapshot : undefined;
   async function run() {
     if (!key || dirty || owner.current) return;
+    setHasRun(true);
     const controller = new AbortController();
     owner.current = controller;
     setSnapshot({ key, running: true, rows: new Map(ids.map(id => [id, { status: "pending" }])) });
@@ -52,6 +54,11 @@ export function useG6Comparison(
       setSnapshot(current => current?.key === key ? { ...current, running: false } : current);
     }
   }
+  const rerun = useEffectEvent(run);
+  useEffect(() => {
+    if (rerunOnApply && hasRun && key && !dirty && !batch) void rerun();
+  }, [rerunOnApply, hasRun, key, dirty, batch]);
+
   function cancel() {
     const current = owner.current;
     if (!current || !batch) return;

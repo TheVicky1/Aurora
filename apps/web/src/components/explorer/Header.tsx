@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import styles from "./workspace.module.css";
+import { testSiteName } from "@/lib/explorer/data";
 import { useExplorer } from "@/lib/explorer/context";
 import { LUNAR_REGIONS } from "@/lib/explorer/data";
 
@@ -60,18 +61,18 @@ export function Header({
       type: "candidate" as const,
       id: c.id,
       title: c.name,
-      subtitle: `Candidate · ${c.outcome} · Lat ${c.latitudeDeg.toFixed(2)}°`
+      subtitle: `Candidate · Lat ${c.latitudeDeg.toFixed(2)}°`
     }));
 
     const fixtures = g6.fixtureIds
-      .filter(id => id.toLowerCase().includes(q) || "g6 synthetic verification".includes(q))
+      .filter(id => id.toLowerCase().includes(q) || testSiteName(id).toLowerCase().includes(q) || "synthetic test site".includes(q))
       .map(id => ({
         type: "fixture" as const,
         id,
-        title: id,
+        title: testSiteName(id),
         subtitle: state.selectedCandidateId === id && g6.evaluation.status === "computed"
-          ? `G6 synthetic verification · ${g6.evaluation.result.assessment.outcome}`
-          : "G6 synthetic verification"
+          ? `Synthetic test site · ${g6.evaluation.result.assessment.outcome}`
+          : "Synthetic test site"
       }));
     return [...fixtures, ...regions, ...candidates].slice(0, 6);
   }, [internalQuery, evaluatedCandidates, g6.fixtureIds, g6.evaluation, state.selectedCandidateId]);

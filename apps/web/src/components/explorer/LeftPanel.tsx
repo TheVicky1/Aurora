@@ -7,9 +7,9 @@ import styles from "./workspace.module.css";
 import { useEffect, useState, type JSX } from "react";
 
 import { useExplorer } from "@/lib/explorer/context";
-import { LAYER_METADATA_CATALOG, LUNAR_REGIONS, ROVER_PROFILES } from "@/lib/explorer/data";
+import { LUNAR_REGIONS, ROVER_PROFILES } from "@/lib/explorer/data";
 import { formatCoordinate } from "@/lib/explorer/safety";
-import type { MissionType, ScientificLayerId } from "@/lib/explorer/types";
+import type { MissionType } from "@/lib/explorer/types";
 
 export function LeftPanel({ onOpenGuidedWizard, onSelectFixture, onReviewAssessment, requirementsNavigation = 0 }: {
   onOpenGuidedWizard: () => void;
@@ -242,42 +242,10 @@ export function LeftPanel({ onOpenGuidedWizard, onSelectFixture, onReviewAssessm
               </div>
             </div>
 
-            <p>Profile preview only. G7 route planning is unavailable.</p>
           </div>
         )}
 
-        {/* TAB 4: GLOBAL TELEMETRY LAYERS (Matching Reference Video Switches!) */}
-        {activeTab === "layers" && (
-          <div className="space-y-2.5">
-            <div className="text-[11px] text-slate-400 uppercase tracking-wider mb-2">
-              Scientific overlays unavailable
-            </div>
-
-            <p>The current lunar visualizer has no scientific overlay support.</p>
-            {(Object.keys(LAYER_METADATA_CATALOG) as ScientificLayerId[]).map((layerId) => {
-              const meta = LAYER_METADATA_CATALOG[layerId];
-
-              return (
-                <div
-                  key={layerId}
-                  className="flex items-center justify-between p-2 rounded bg-slate-900/60 hover:bg-slate-900 border border-slate-800/80 transition-colors"
-                >
-                  <div className="flex-1 pr-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] px-1 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/60">
-                        {meta.gateSource}
-                      </span>
-                      <span className="font-semibold text-slate-200 text-[11px]">{meta.name}</span>
-                    </div>
-                    <div className="text-[10px] text-slate-500 truncate">{meta.description}</div>
-                  </div>
-
-                  <span className="text-slate-400">Unavailable</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {activeTab === "layers" && <p>No overlays for this view.</p>}
       </div>
 
       {/* Panel Footer */}
